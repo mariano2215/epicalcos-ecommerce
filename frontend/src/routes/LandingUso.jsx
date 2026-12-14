@@ -14,7 +14,7 @@ import { isSectionHidden } from '../config/site.js';
 import { categoryName } from '../data/categories.js';
 import { CATEGORY_COUNT } from '../data/catalogStats.js';
 import { formatPrice } from '../context/CartContext.jsx';
-import { priceForSize, sizeLabel, TRANSFER_PCT } from '../config/pricing.js';
+import { priceForSize, sizeLabel, TRANSFER_PCT, TRANSFER_DESDE, MINIMO_CALCOS, PACKS_TARJETAS } from '../config/pricing.js';
 import { useSeo } from '../lib/seo.js';
 import { trackViewItemList } from '../lib/analytics.js';
 
@@ -121,8 +121,11 @@ export default function LandingUso({ slug }) {
           </h1>
           <p className="text-white/80 mt-3 text-lg">{landing.promesa}</p>
           <p className="text-white/80 mt-2">
-            Desde <strong className="text-white">{formatPrice(unit)}</strong> por calco.{' '}
-            {TRANSFER_PCT}% off pagando por transferencia bancaria, desde 1 calco.
+            {/* Spec 047: packs desde el mínimo, con el precio que baja con la
+                cantidad (del Pack Inicial al más grande de las tarjetas). */}
+            Packs desde {MINIMO_CALCOS} calcos: <strong className="text-white">{formatPrice(unit)}</strong> c/u y
+            baja hasta <strong className="text-white">{formatPrice(PACKS_TARJETAS[PACKS_TARJETAS.length - 1].unitario)}</strong>{' '}
+            con la cantidad. {TRANSFER_PCT}% OFF pagando por transferencia {TRANSFER_DESDE}.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <a href="#disenos" className="btn-primary">Ver diseños</a>

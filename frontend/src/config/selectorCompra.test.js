@@ -2,59 +2,56 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HERO_SELECTOR, TIPOS } from './selectorCompra.js';
-import { SIZES, NEGOCIO, WHOLESALE_QTY, packCyberVigente } from './pricing.js';
+import { HERO_SELECTOR, TARJETAS_HERO } from './selectorCompra.js';
+import { MINIMO_CALCOS, PACKS_TARJETAS } from './pricing.js';
+import { shipping } from './site.js';
 import { formatPrice } from '../lib/formato.js';
 import { CATEGORY_COUNT } from '../data/catalogStats.js';
 import { validarConsulta, TOPES, CONSULTA_COTIZAR } from '../lib/contacto.js';
 
 /**
- * El selector del Home (spec 031, enmienda E-1): POR MENOR / POR MAYOR y sus
- * cuatro destinos, tal como los pidió Mariano el 5/10/2026.
+ * El hero del Home (spec 047, RF-HO1 a RF-HO4): H1, subtítulo y las dos
+ * tarjetas, con cada número leído del config.
  */
 const AQUI = dirname(fileURLToPath(import.meta.url));
 
-describe('selector del hero del Home', () => {
-  it('el H1 dice "calcos" (piso de SEO de la spec 015)', () => {
-    expect(HERO_SELECTOR.h1.join(' ').toLowerCase()).toContain('calcos');
+describe('hero del Home (spec 047)', () => {
+  it('H1 y subtítulo con el texto aprobado', () => {
+    expect(HERO_SELECTOR.h1.join(' ')).toBe('Calcos de vinilo premium para tu termo, tu marca o tu evento.');
+    expect(HERO_SELECTOR.subtitulo).toBe(
+      'Armá tu pack desde 10 unidades combinando +72 categorías o subiendo tu diseño. ' +
+        'Resistentes al agua y al sol, listos en 2 a 3 días hábiles.'
+        .replace('+72', `+${CATEGORY_COUNT}`)
+    );
   });
 
-  it('dos opciones, POR MENOR y POR MAYOR, con sus dos destinos cada una', () => {
-    expect(TIPOS.map((t) => t.label.toUpperCase())).toEqual(['POR MENOR', 'POR MAYOR']);
-    const destinos = Object.fromEntries(TIPOS.map((t) => [t.id, t.destinos.map((d) => [d.label.toUpperCase(), d.to])]));
-    expect(destinos.menor).toEqual([
-      ['TIENDA', '/categorias'],
-      ['PERSONALIZADOS', '/categorias#diseno-propio']
+  it('dos tarjetas: Pack Mixto → armador con n=10, Negocios → /negocio', () => {
+    expect(TARJETAS_HERO.map((t) => [t.titulo, t.to])).toEqual([
+      ['Armá tu Pack Mixto', `/armar-pack?n=${MINIMO_CALCOS}`],
+      ['Packs para Negocios y Marcas', '/negocio']
     ]);
-    expect(destinos.mayor).toEqual([
-      ['PARA MI NEGOCIO', '/negocio'],
-      ['COMPRAR MUCHAS EN CANTIDAD', '/mayorista']
-    ]);
+    expect(TARJETAS_HERO[0].etiqueta).toBe('Desde 10 calcos');
+    expect(TARJETAS_HERO[1].etiqueta).toBe('x50, x100 y x250');
   });
 
-  it('PERSONALIZADOS baja a una card que /categorias monta con ese id', () => {
-    const card = readFileSync(join(AQUI, '..', 'components', 'DisenoPropioCard.jsx'), 'utf8');
-    const categorias = readFileSync(join(AQUI, '..', 'routes', 'Categorias.jsx'), 'utf8');
-    expect(card).toContain('id="diseno-propio"');
-    expect(categorias).toContain('<DisenoPropioCard />');
-  });
-
-  it('precios y cantidades salen del config, no escritos a mano', () => {
-    const [menor, mayor] = TIPOS;
-    expect(menor.detalle.join(' ')).toContain(formatPrice(Math.min(...SIZES.map((s) => s.price))));
-    expect(mayor.detalle.join(' ')).toContain(`${NEGOCIO.qty} calcos`);
-    // Con el precio VIGENTE: del 2 al 8/11 el x100 de EPICYBER baja este "c/u", y
-    // comparar contra NEGOCIO a secas frenaría todo deploy de esa semana.
-    const precio100 = packCyberVigente(NEGOCIO.qty)?.price ?? NEGOCIO.price;
-    expect(mayor.detalle.join(' ')).toContain(formatPrice(Math.round(precio100 / NEGOCIO.qty)));
-    expect(menor.destinos[0].texto).toContain(String(CATEGORY_COUNT));
-    expect(mayor.destinos[1].texto).toContain(String(WHOLESALE_QTY));
+  it('precios, cantidades y plazos salen del config, no escritos a mano', () => {
+    const [mixto, negocio] = TARJETAS_HERO;
+    const masGrande = PACKS_TARJETAS[PACKS_TARJETAS.length - 1];
+    expect(mixto.texto.join(' ')).toContain(`Desde ${formatPrice(masGrande.unitario)} c/u`);
+    expect(negocio.texto.join(' ')).toContain(shipping.produccionVolumen);
+    expect(HERO_SELECTOR.subtitulo).toContain(shipping.production);
 
     const src = readFileSync(join(AQUI, 'selectorCompra.js'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
     expect(src).not.toMatch(/\$\s?\d/);
     expect(src).not.toMatch(/['"`]\s*\d{2,}/);
+  });
+
+  it('el hero no promete calcos sueltas', () => {
+    const todo = [HERO_SELECTOR.subtitulo, ...TARJETAS_HERO.flatMap((t) => [t.titulo, t.etiqueta, ...t.texto])].join(' ');
+    expect(todo).not.toMatch(/desde 1 calco/i);
+    expect(todo).not.toMatch(/por menor/i);
   });
 });
 

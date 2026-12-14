@@ -25,15 +25,21 @@ import { fileURLToPath } from 'node:url';
 import { site } from '../frontend/src/config/site.js';
 import { SPECIALS, categoryName } from '../frontend/src/data/categories.js';
 import {
-  DEFAULT_SIZE,
-  priceForSize,
+  ESCALERA,
+  MINIMO_CALCOS,
   WHOLESALE_QTY,
-  WHOLESALE_DISCOUNT,
-  NEGOCIO,
   TATUAJES,
   POLAROID,
   IMPRIMIBLE_PRINCIPAL
 } from '../frontend/src/config/pricing.js';
+
+/**
+ * Spec 047 (P-14): cada diseño se publica al precio por calco del Pack Inicial
+ * y la descripción dice el mínimo. Meta no tiene un campo de cantidad mínima:
+ * por eso va en el texto (para Google, `eligibleQuantity` en el JSON-LD).
+ */
+const PRECIO_CALCO = ESCALERA[0].unitario;
+const PACK_X100 = ESCALERA.find((e) => e.desde === WHOLESALE_QTY);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA = join(__dirname, '..', 'frontend', 'public', 'data');
@@ -140,10 +146,10 @@ for (const { slug } of catalog) {
     rows.push({
       id: sku,
       title: `${name} · Calco #${num}`,
-      description: `Calco premium de ${name}. Vinilo resistente al agua y al sol, disponible en 4, 6 y 9 cm. Hecho en Rosario, envíos a todo el país.`,
+      description: `Calco premium de ${name}. Vinilo resistente al agua y al sol, en 4 y 6 cm. Packs desde ${MINIMO_CALCOS} calcos, combinables entre categorías. Hecho en Rosario, envíos a todo el país.`,
       availability: 'in stock',
       condition: 'new',
-      price: `${priceForSize(DEFAULT_SIZE).toFixed(2)} ${CURRENCY}`,
+      price: `${PRECIO_CALCO.toFixed(2)} ${CURRENCY}`,
       link: `${SITE}/producto/${slug}/${num}`,
       image_link: feedImage(it.file),
       brand: BRAND,
@@ -161,12 +167,12 @@ for (const { slug } of catalog) {
 function specialPrice(slug) {
   switch (slug) {
     case 'personalizados':
-      // Sin mínimo de compra: un personalizado vale lo mismo que uno del catálogo.
-      return priceForSize(DEFAULT_SIZE);
+      // Un personalizado vale lo mismo que uno del catálogo: la escalera.
+      return PRECIO_CALCO;
     case 'mayorista':
-      return WHOLESALE_QTY * priceForSize(DEFAULT_SIZE) * (1 - WHOLESALE_DISCOUNT);
     case 'negocio':
-      return NEGOCIO.price;
+      // Spec 047: los dos son el Pack Mayorista / Marca x100 de la escalera.
+      return PACK_X100.desde * PACK_X100.unitario;
     case 'tatuajes':
       return TATUAJES.price;
     case 'polaroid':
@@ -174,7 +180,7 @@ function specialPrice(slug) {
     case 'archivos-imprimibles':
       return IMPRIMIBLE_PRINCIPAL.price;
     default:
-      return priceForSize(DEFAULT_SIZE);
+      return PRECIO_CALCO;
   }
 }
 

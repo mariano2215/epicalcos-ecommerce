@@ -210,7 +210,8 @@ describe('estadoCta — el CTA de tres estados (RF-C6, design §3.1)', () => {
     await esperar(() => estadoCta(b.leer()).tipo === 'agregar');
     b.marcarAgregado();
     expect(estadoCta(b.leer()).tipo).toBe('agregado');
-    expect(b.leer().agregado).toEqual({ disenos: 1, unidades: 1 });
+    // Las copias arrancan en 10 (el mínimo del pedido, spec 047).
+    expect(b.leer().agregado).toEqual({ disenos: 1, unidades: 10 });
     expect(b.leer().disenos).toHaveLength(0);
     expect(b.leer().tamano).toBe('6cm'); // la config queda para la próxima tanda
     b.limpiarAgregado();
@@ -221,7 +222,7 @@ describe('estadoCta — el CTA de tres estados (RF-C6, design §3.1)', () => {
     const b = crearBorrador();
     await b.agregarArchivos([archivo('a.png')]);
     expect(b.leer().vista).toBe('original');
-    b.setTamano('9cm');
+    b.setTamano('6cm');
     expect(b.leer().vista).toBe('calco');
     b.setVista('original');
     b.setTamano('4cm');
@@ -292,14 +293,14 @@ describe('borrador — sobrevive a navegar y a refrescar (RF-U9)', () => {
   it('guarda la config y los diseños subidos; una pestaña nueva los recupera', async () => {
     const storage = memoria();
     const b = crearBorrador({ subir: async () => 'https://x/a.png', storage });
-    b.setTamano('9cm');
+    b.setTamano('4cm');
     b.setCopias(5);
     await b.agregarArchivos([archivo('a.png')]);
     await esperar(() => b.leer().disenos[0].estado === 'listo');
     expect(storage.getItem(CLAVE_BORRADOR)).toContain('https://x/a.png');
 
     const otra = crearBorrador({ storage });
-    expect(otra.leer()).toMatchObject({ tamano: '9cm', copias: 5 });
+    expect(otra.leer()).toMatchObject({ tamano: '4cm', copias: 5 });
     expect(otra.leer().disenos[0]).toMatchObject({ estado: 'listo', url: 'https://x/a.png', previewUrl: 'https://x/a.png' });
   });
 
@@ -335,14 +336,14 @@ describe('borrador — sobrevive a navegar y a refrescar (RF-U9)', () => {
   });
 });
 
-describe('borrador — Vinilo Holográfico solo en 4 y 6 cm (enmienda 26/9/2026, RF-MAT13)', () => {
-  it('pasar a holográfico con 9 cm deselecciona el tamaño (no lo cambia solo: D-4)', async () => {
-    const b = crearBorrador({ subir: async () => 'https://x/a.png' });
-    await b.agregarArchivos([archivo('a.png')]);
-    b.setTamano('9cm');
-    b.setMaterial('vinilo-holografico');
-    expect(b.leer()).toMatchObject({ material: 'vinilo-holografico', tamano: null });
-    expect(estadoCta(b.leer()).tipo).toBe('crear');
+describe('borrador — 9 cm fuera de la web y holográfico por calco (spec 047)', () => {
+  it('9 cm no se puede elegir con ningún material', () => {
+    const b = crearBorrador();
+    for (const m of ['vinilo-blanco', 'dtf-uv', 'vinilo-holografico']) {
+      b.setMaterial(m);
+      b.setTamano('9cm');
+      expect(b.leer().tamano, m).toBeNull();
+    }
   });
 
   it('con 4 o 6 cm elegido, pasar a holográfico no toca el tamaño', () => {
@@ -352,28 +353,18 @@ describe('borrador — Vinilo Holográfico solo en 4 y 6 cm (enmienda 26/9/2026,
     expect(b.leer().tamano).toBe('4cm');
   });
 
-  it('con holográfico, 9 cm no se puede elegir; con otro material sí', () => {
-    const b = crearBorrador();
-    b.setMaterial('vinilo-holografico');
-    b.setTamano('9cm');
-    expect(b.leer().tamano).toBeNull();
-    b.setMaterial('dtf-uv');
-    b.setTamano('9cm');
-    expect(b.leer().tamano).toBe('9cm');
-  });
-
-  it('un borrador guardado en holográfico + 9 cm vuelve sin tamaño', () => {
+  it('un borrador guardado en 9 cm (de antes de la spec 047) vuelve sin tamaño', () => {
     const storage = memoria();
-    storage.setItem(CLAVE_BORRADOR, JSON.stringify({ tamano: '9cm', material: 'vinilo-holografico', corte: 'silueta', copias: 3, disenos: [] }));
-    expect(crearBorrador({ storage }).leer()).toMatchObject({ tamano: null, material: 'vinilo-holografico' });
+    storage.setItem(CLAVE_BORRADOR, JSON.stringify({ tamano: '9cm', material: 'dtf-uv', corte: 'silueta', copias: 3, disenos: [] }));
+    expect(crearBorrador({ storage }).leer()).toMatchObject({ tamano: null, material: 'dtf-uv' });
   });
 
-  it('el pack agregado cuenta 100 calcos, no diseños × copias', async () => {
+  it('el holográfico agregado cuenta diseños × copias, como cualquier material', async () => {
     const b = crearBorrador({ subir: async (f) => `https://x/${f.name}` });
     await b.agregarArchivos([archivo('a.png'), archivo('b.png')]);
     b.setTamano('6cm');
     b.setMaterial('vinilo-holografico');
-    b.setCopias(3);
+    b.setCopias(50);
     await esperar(() => estadoCta(b.leer()).tipo === 'agregar');
     b.marcarAgregado();
     expect(b.leer().agregado).toEqual({ disenos: 2, unidades: 100 });
@@ -381,11 +372,11 @@ describe('borrador — Vinilo Holográfico solo en 4 y 6 cm (enmienda 26/9/2026,
 });
 
 describe('avisoResolucion — avisa sin bloquear (RF-U13)', () => {
-  it('una imagen chica para 9 cm avisa; para 4 cm no', () => {
+  it('una imagen chica para 6 cm avisa; para 4 cm no', () => {
     const d = { ancho: 300, alto: 300 };
-    expect(avisoResolucion(d, '9cm')).toMatch(/531 px.*Podés agregarla igual/);
+    expect(avisoResolucion(d, '6cm')).toMatch(/354 px.*Podés agregarla igual/);
     expect(avisoResolucion(d, '4cm')).toBeNull();
-    expect(avisoResolucion({ ancho: null }, '9cm')).toBeNull();
+    expect(avisoResolucion({ ancho: null }, '6cm')).toBeNull();
     expect(avisoResolucion(d, null)).toBeNull();
   });
 });

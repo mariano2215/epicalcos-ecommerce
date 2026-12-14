@@ -8,13 +8,15 @@ import {
   shippingMethodLabel,
   contact
 } from '../config/site.js';
-import { TRANSFER_PCT } from '../config/pricing.js';
+import { TRANSFER_PCT, TRANSFER_MIN_SUBTOTAL, MINIMO_CALCOS } from '../config/pricing.js';
+import { formatPrice } from '../lib/formato.js';
 import AvisoNavidad from './AvisoNavidad.jsx';
 import { zonaNavidad } from '../lib/navidad.js';
 
 const paymentMethods = [
   { value: 'mercadopago', label: 'Mercado Pago', icon: '💳', blurb: 'Tarjetas, dinero en cuenta, Rapipago o Pago Fácil.' },
-  { value: 'transferencia', label: 'Transferencia bancaria', icon: '🏦', blurb: `${TRANSFER_PCT}% off en todo el pedido.` }
+  // Con su condición (spec 047, P-3 = A): nunca "10% off" a secas.
+  { value: 'transferencia', label: 'Transferencia bancaria', icon: '🏦', blurb: `${TRANSFER_PCT}% OFF desde ${formatPrice(TRANSFER_MIN_SUBTOTAL)}.` }
 ];
 
 const initial = {
@@ -59,8 +61,12 @@ function validate(form, digitalOnly = false) {
  * despachar y pedir una dirección para mandar un mail es fricción pura. El
  * método que viaja al backend pasa a ser 'digital' (ver `isDigitalOnly` en
  * netlify/functions/lib/pricing.js, que además lo re-decide del lado del server).
+ *
+ * `faltaTransferencia` = cuánto falta para el % por transferencia (0 si ya
+ * corre). `bloqueadoPorMinimo` / `faltanMinimo` (spec 047): debajo de las 10
+ * calcos el botón se deshabilita y dice por qué, SIN tocar lo tipeado.
  */
-export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMethodChange, onEmailValid, submitting, errorMsg, percentBlocked = false, digitalOnly = false, pedidoVolumen = false }) {
+export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMethodChange, onEmailValid, submitting, errorMsg, percentBlocked = false, faltaTransferencia = 0, bloqueadoPorMinimo = false, faltanMinimo = 0, digitalOnly = false, pedidoVolumen = false }) {
   // Con el mail del popup de EPICYBER: comprar con otro es la forma más fácil de
   // quedarse sin el regalo (spec 037, RF-9).
   const [form, setForm] = useState(() => ({ ...initial, email: leerMailRegalo() }));
@@ -302,6 +308,9 @@ export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMeth
                     ? `${m.blurb} Te mandamos los archivos cuando recibimos el comprobante.`
                     : 'Los archivos te llegan apenas se acredita el pago.'
                   : m.blurb}
+                {m.value === 'transferencia' && faltaTransferencia > 0 && (
+                  <span className="block text-white/60">Te faltan {formatPrice(faltaTransferencia)}.</span>
+                )}
               </div>
             </button>
           );
@@ -310,10 +319,16 @@ export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMeth
 
       {isTransfer && (
         <div className="rounded-xl p-4 border border-white/10 bg-white/5 space-y-2 text-sm">
-          {/* Spec 027: el % corre con cualquier pedido, desde 1 calco y también
-              con archivos — ya no hay un "te faltan N calcos". */}
+          {/* Spec 047 (P-3 = A): el % corre desde TRANSFER_MIN_SUBTOTAL en
+              productos, a precio de vidriera. Debajo, se puede pagar igual por
+              transferencia: solo no hay descuento. */}
           {percentBlocked ? (
             <div className="text-white/60">Ya tenés un cupón aplicado: no se le suma el {TRANSFER_PCT}% por transferencia.</div>
+          ) : faltaTransferencia > 0 ? (
+            <div className="text-white/70">
+              El {TRANSFER_PCT}% OFF por transferencia corre desde {formatPrice(TRANSFER_MIN_SUBTOTAL)}: te faltan{' '}
+              <strong className="text-white">{formatPrice(faltaTransferencia)}</strong>.
+            </div>
           ) : (
             <div className="text-emerald-400 font-semibold">🎉 Tu pedido tiene {TRANSFER_PCT}% off por transferencia.</div>
           )}
@@ -379,7 +394,18 @@ export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMeth
         ))}
       </ul>
 
-      <button type="submit" disabled={submitting} className="btn-primary w-full !py-4 text-base">
+      {bloqueadoPorMinimo && (
+        <p id="motivo-minimo-checkout" className="rounded-xl p-3 text-sm border border-brand-yellow/40 bg-brand-yellow/10 text-white/85" role="status">
+          Te faltan <strong className="text-white">{faltanMinimo} calco{faltanMinimo === 1 ? '' : 's'}</strong> para completar el mínimo de{' '}
+          {MINIMO_CALCOS} unidades. Sumalas desde las sugeridas de abajo sin perder lo que cargaste.
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={submitting || bloqueadoPorMinimo}
+        aria-describedby={bloqueadoPorMinimo ? 'motivo-minimo-checkout' : undefined}
+        className="btn-primary w-full !py-4 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+      >
         {submitting
           ? (isTransfer ? 'Confirmando pedido…' : 'Generando pago…')
           : (isTransfer ? '📤 Confirmar pedido por transferencia' : '🔒 Pagar seguro con Mercado Pago')}

@@ -1,8 +1,7 @@
 import { useRef } from 'react';
-import { TAMANOS, MATERIAL_HOLOGRAFICO_ID, PACK_HOLOGRAFICO, RECARGO_HOLOGRAFICO, tamanoPermitido } from '../../config/personalizados.js';
+import { TAMANOS, tamanoPermitido } from '../../config/personalizados.js';
 import { TAMANO, TAMANO_MAS_ELEGIDO } from '../../config/personalizadosLanding.js';
 import { usoCorto } from '../../lib/usosPorTamano.js';
-import { formatPrice } from '../../lib/formato.js';
 import { trackPersonalizedSizeSelected } from '../../lib/analytics.js';
 import { Swatch } from './swatches.jsx';
 import { IDS } from './acciones.js';
@@ -19,14 +18,12 @@ import { IDS } from './acciones.js';
  * tamaños: "6 cm" solo, no le dice nada a alguien que nunca midió una calco.
  * Es el ÚNICO selector de tamaño de la página (D-6).
  *
- * Con Vinilo Holográfico (enmienda 26/9/2026, RF-MAT13) 9 cm queda deshabilitado
- * y los tamaños que sí van muestran el precio del pack, no el "c/u": el
- * holográfico no tiene precio por unidad, y un "c/u" al lado del total del
- * pack se leería como un error.
+ * Desde la spec 047 las dos cards valen lo mismo, así que no muestran precio:
+ * el precio depende de cuántas calcos hay en el pedido, y lo dice el total de
+ * abajo. El 9 cm salió de la web (se pide por WhatsApp).
  */
 export default function SelectorTamano({ valor, material, onElegir }) {
   const refs = useRef([]);
-  const esHolografico = material === MATERIAL_HOLOGRAFICO_ID;
   const habilitado = (id) => tamanoPermitido(id, material);
 
   const elegir = (id) => {
@@ -55,7 +52,7 @@ export default function SelectorTamano({ valor, material, onElegir }) {
       <div className="font-display font-extrabold text-sm" id="titulo-tamano">
         {TAMANO.titulo}
       </div>
-      <div role="radiogroup" aria-labelledby="titulo-tamano" className="grid grid-cols-3 gap-2 mt-3">
+      <div role="radiogroup" aria-labelledby="titulo-tamano" className="grid grid-cols-2 gap-2 mt-3">
         {TAMANOS.map((t, i) => {
           const activo = valor === t.id;
           const disponible = habilitado(t.id);
@@ -83,13 +80,7 @@ export default function SelectorTamano({ valor, material, onElegir }) {
               <span className="font-display font-extrabold text-base mt-1">{t.label}</span>
               {!disponible ? (
                 <span className="text-[10px] text-white/70 leading-tight mt-0.5">No disponible en holográfico</span>
-              ) : esHolografico ? (
-                <span className="text-[11px] text-white/70">
-                  {PACK_HOLOGRAFICO.qty} por {formatPrice(PACK_HOLOGRAFICO.precio + RECARGO_HOLOGRAFICO.precio)}
-                </span>
-              ) : (
-                <span className="text-[11px] text-white/70">{formatPrice(t.precio)} c/u</span>
-              )}
+              ) : null}
               {disponible && <span className="text-[10px] text-white/45 leading-tight mt-0.5">{usoCorto(t.id)}</span>}
             </button>
           );

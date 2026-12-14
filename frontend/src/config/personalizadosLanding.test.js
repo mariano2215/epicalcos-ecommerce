@@ -4,7 +4,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as copy from './personalizadosLanding.js';
 import { ARCHIVO, formatosLegibles, formatosCortos } from './personalizados.js';
-import { SIZES, NEGOCIO } from './pricing.js';
+import { SIZES, ESCALERA } from './pricing.js';
+import { RECARGO_HOLOGRAFICO } from './personalizados.js';
 import { shipping } from './site.js';
 import { formatPrice } from '../lib/formato.js';
 import { FOTOS } from '../data/personalizadosFotos.js';
@@ -52,8 +53,15 @@ describe('copy de /personalizados — lo que no se dice (requirements §12, RF-L
 });
 
 describe('copy de /personalizados — ningún número a mano', () => {
-  it('todo precio del copy es un precio de SIZES o de NEGOCIO', () => {
-    const permitidos = new Set([...SIZES.map((s) => s.price), NEGOCIO.price].map(formatPrice));
+  it('todo precio del copy sale de la escalera, de SIZES o del recargo tornasolado', () => {
+    const permitidos = new Set(
+      [
+        ...SIZES.map((s) => s.price),
+        ...ESCALERA.map((e) => e.unitario),
+        ...ESCALERA.map((e) => e.desde * e.unitario),
+        RECARGO_HOLOGRAFICO.porCalco
+      ].map(formatPrice)
+    );
     for (const t of TODO) {
       for (const m of t.match(/\$\s?\d{1,3}(?:\.\d{3})*/g) || []) {
         // `\s` también toma el espacio duro que pone Intl ("$\u00a01.600").
@@ -77,9 +85,14 @@ describe('copy de /personalizados — ningún número a mano', () => {
     expect(formatosCortos()).toBe('JPG · PNG · WEBP · PDF · SVG · AI');
   });
 
-  it('la oferta de Negocio sale de NEGOCIO', () => {
-    expect(copy.OFERTA_NEGOCIO).toContain(String(NEGOCIO.qty));
-    expect(copy.OFERTA_NEGOCIO).toContain(formatPrice(NEGOCIO.price));
+  it('la oferta de negocio sale del pack x100 de la escalera', () => {
+    const x100 = ESCALERA.find((e) => e.desde === 100);
+    expect(copy.OFERTA_NEGOCIO).toContain(formatPrice(x100.desde * x100.unitario));
+    expect(copy.OFERTA_NEGOCIO).toContain(formatPrice(x100.unitario));
+  });
+
+  it('no dice "sin mínimo" (spec 047: mínimo de 10 por pedido)', () => {
+    for (const t of TODO) expect(t, `"${t}"`).not.toMatch(/sin m[ií]nimo/i);
   });
 });
 

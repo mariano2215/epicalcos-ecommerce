@@ -1,29 +1,23 @@
 /**
  * Configurador de calcos personalizados — ÚNICA fuente de verdad del frontend.
  *
- * Modelo de precio (simple a propósito): un calco personalizado vale lo MISMO
- * que uno del catálogo, según su tamaño.
- *   unitario = precio(tamaño)   →  4 cm $1.600 · 6 cm $2.100 · 9 cm $2.650 (spec 029)
- *   total    = unitario × cantidad
- *
- * NO hay mínimo de compra (antes eran 10) — salvo en Vinilo Holográfico, que
- * va en packs de 100 (ver abajo). El cliente elige TAMAÑO + CORTE + MATERIAL,
- * sube su archivo y listo.
+ * Modelo de precio (spec 047): un calco personalizado vale lo MISMO que una del
+ * catálogo, y el precio sale de la escalera de packs con TODAS las calcos del
+ * carrito (catálogo + personalizadas). 4 y 6 cm valen lo mismo; el 9 cm se
+ * pide por WhatsApp. El pedido mínimo de la tienda es de 10 calcos en total.
  *
  * MATERIAL (enmienda 22/9/2026, spec 023 §7.9): Vinilo Blanco y DTF UV no
- * cambian el precio de arriba. Vinilo Holográfico NO tiene precio por unidad:
- * desde la enmienda del 26/9/2026 se vende SOLO en packs de 100
- * (`PACK_HOLOGRAFICO`, más abajo) + `RECARGO_HOLOGRAFICO` por pack — ver
- * `cotizarPackHolografico()` en `lib/precioPersonalizados.js`.
+ * cambian el precio. Vinilo Holográfico (tornasolado) suma
+ * `RECARGO_HOLOGRAFICO.porCalco` a CADA calco y solo se puede pedir con
+ * `RECARGO_HOLOGRAFICO.minimo` calcos o más en el pedido (spec 047, P-8).
+ * Hasta la 047 iba en packs de 100 a precio de Negocio + un recargo fijo.
  *
- * ⚠️ ESPEJO OBLIGATORIO: la rama `custom` de `netlify/functions/lib/pricing.js`
- * re-precia con el MISMO SIZE_PRICES, y `FIXED_PRICES['material-holografico']`
- * espeja `RECARGO_HOLOGRAFICO.precio`. Si cambiás un precio de tamaño o el
- * recargo, cambialo en `config/pricing.js`/acá Y en el espejo del backend, o
- * el checkout se rechaza con `price_mismatch`. El test
- * `src/lib/precioPersonalizados.test.js` verifica que ambos lados coincidan.
+ * ⚠️ ESPEJO OBLIGATORIO: la escalera, el recargo y su mínimo viven en
+ * `config/pricing.js` y en `netlify/functions/lib/pricing.js`. El test
+ * `src/lib/precioPersonalizados.test.js` verifica el configurador contra el
+ * servidor.
  */
-import { SIZES, NEGOCIO } from './pricing.js';
+import { SIZES, RECARGO_TORNASOLADO_POR_CALCO, TORNASOLADO_MINIMO_CALCOS } from './pricing.js';
 
 /**
  * Tamaños: se derivan de SIZES (`config/pricing.js`) para no duplicar la lista de
@@ -46,13 +40,11 @@ export const CORTES = [
 
 /**
  * Materiales (enmienda 22/9/2026, spec 023 §7.9). Vinilo Blanco y DTF UV NO
- * cambian el precio (valen lo mismo que el tamaño); Vinilo Holográfico va en
- * packs de 100 (`PACK_HOLOGRAFICO`) + `RECARGO_HOLOGRAFICO` — ver `precioPersonalizados.js`.
+ * cambian el precio; Vinilo Holográfico suma `RECARGO_HOLOGRAFICO.porCalco` por
+ * calco, desde `RECARGO_HOLOGRAFICO.minimo` calcos en el pedido (spec 047).
  *
- * ⚠️ ESPEJO OBLIGATORIO: `RECARGO_HOLOGRAFICO.precio` está espejado en
- * `netlify/functions/lib/pricing.js` (`FIXED_PRICES['material-holografico']`).
- * Los tres ids son además una allowlist que el servidor valida contra el id de
- * la línea `custom:` — un id de material que no esté acá el servidor lo rechaza.
+ * Los tres ids son una allowlist que el servidor valida contra el id de la
+ * línea `custom:` — un id de material que no esté acá el servidor lo rechaza.
  */
 export const MATERIALES = [
   { id: 'vinilo-blanco', label: 'Vinilo Blanco', descripcion: 'El clásico. Resistente al agua y al sol.' },
@@ -61,17 +53,25 @@ export const MATERIALES = [
 ];
 
 export const MATERIAL_POR_DEFECTO = 'vinilo-blanco';
+
+/** Corte de las calcos de /negocio: un logo se corta siguiendo su forma. */
+export const CORTE_NEGOCIO = 'silueta';
 export const MATERIAL_HOLOGRAFICO_ID = 'vinilo-holografico';
 
 /**
- * Recargo del Vinilo Holográfico: UNO por pack de 100 (enmienda 26/9/2026 —
- * hasta entonces era uno por diseño, con cualquier cantidad). `id` es el id
- * del producto de precio fijo (línea `fixed:material-holografico:{ts}`), NO el
- * id del material (`MATERIAL_HOLOGRAFICO_ID`) — son dos ids distintos a
- * propósito: uno identifica el material que elige el cliente, el otro la
- * línea de cobro que ese material dispara.
+ * Recargo del Vinilo Holográfico (tornasolado). Desde la spec 047 va POR CALCO,
+ * dentro de la misma línea `custom:` (el servidor lo suma por el material del
+ * id), y solo con `minimo` calcos o más en el pedido.
+ *
+ * `id` es el de la línea fija que se usaba hasta la 047
+ * (`fixed:material-holografico:{ts}`, $20.000 por pack): ya no se crea, pero el
+ * CartContext lo usa para sacarla de los carritos guardados.
  */
-export const RECARGO_HOLOGRAFICO = { id: 'material-holografico', precio: 20000 };
+export const RECARGO_HOLOGRAFICO = {
+  id: 'material-holografico',
+  porCalco: RECARGO_TORNASOLADO_POR_CALCO,
+  minimo: TORNASOLADO_MINIMO_CALCOS
+};
 
 /**
  * Imagen de la línea del recargo en el carrito, el checkout y /carrito: un
@@ -87,24 +87,19 @@ export const IMAGEN_HOLOGRAFICO =
   );
 
 /**
- * Pack holográfico (enmienda 26/9/2026, spec 023 RF-MAT11…15). Mariano: "el
- * recargo holográfico de $15.000 es por 100 calcos en el pedido de $39.999,
- * no por cada sticker. La compra mínima para HOLOGRÁFICOS es de 100 calcos."
- * Solo en 4 y 6 cm, y con varios diseños las 100 son EN TOTAL, repartidas.
- * (Spec 027, 26/9/2026: con el +20 % el pack pasó a $47.999 + $18.000.)
- *
- * `qty` y `precio` salen de `NEGOCIO` a propósito, no de un número propio: el
- * pack viaja como una línea `negocio:vinilo-holografico:{tamano}:{ts}` y el
- * servidor la cobra con NEGOCIO_PRICE. Un precio escrito acá aparte podría
- * quedar distinto del que cobra el servidor y trabar el checkout.
- *
- * ⚠️ ESPEJO OBLIGATORIO: `tamanos` = `HOLOGRAFICO_TAMANOS` en
- * `netlify/functions/lib/pricing.js` (lo verifica `precioPersonalizados.test.js`).
+ * Tamaños en los que se hace el holográfico (enmienda 26/9/2026). Desde la
+ * spec 047 son los dos de la web; se deja la lista por si vuelve un tamaño que
+ * no lo admita.
  */
-export const PACK_HOLOGRAFICO = { qty: NEGOCIO.qty, precio: NEGOCIO.price, tamanos: ['4cm', '6cm'] };
+export const TAMANOS_HOLOGRAFICO = ['4cm', '6cm'];
 
-/** Cantidad: SIN mínimo de compra. El tope espeja MAX_QTY_PER_LINE del backend. */
-export const CANTIDAD = { min: 1, max: 1000, default: 1 };
+/**
+ * Copias de cada diseño. El mínimo de 10 es del PEDIDO entero (spec 047), no de
+ * cada diseño: 1 copia de un logo + 9 calcos del catálogo es un pedido válido.
+ * Por eso arranca en 10 —lo que alcanza solo—, pero se puede bajar. El tope
+ * espeja MAX_QTY_PER_LINE del backend.
+ */
+export const CANTIDAD = { min: 1, max: 1000, default: 10 };
 
 /**
  * Reglas de validación del archivo (cliente).
@@ -188,7 +183,7 @@ export const getMaterial = (id) => MATERIALES.find((m) => m.id === id) || null;
 
 /** ¿Se puede pedir este tamaño en este material? El holográfico, solo 4 y 6 cm. */
 export const tamanoPermitido = (tamano, material) =>
-  Boolean(getTamano(tamano)) && (material !== MATERIAL_HOLOGRAFICO_ID || PACK_HOLOGRAFICO.tamanos.includes(tamano));
+  Boolean(getTamano(tamano)) && (material !== MATERIAL_HOLOGRAFICO_ID || TAMANOS_HOLOGRAFICO.includes(tamano));
 
 /** Cantidad saneada dentro de los límites (entero, sin mínimo comercial). */
 export const clampCantidad = (n) =>

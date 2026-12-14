@@ -1,87 +1,68 @@
 /**
- * El selector con el que arranca el Home (spec 031, enmienda E-1, 5/10/2026).
+ * El hero del Home desde la spec 047 (escalera de packs, 14/12/2026).
  *
- * Pedido de Mariano: "Que el HERO arranque con un SELECTOR: POR MENOR / POR
- * MAYOR. Si es por menor: TIENDA / PERSONALIZADOS. Si es por mayor: PARA MI
- * NEGOCIO / COMPRAR MUCHAS EN CANTIDAD." Reemplaza al hero del termo (spec
- * 028), que eligió sacar entero.
+ * Historia: del 5/10/2026 al 14/12/2026 fue un selector de dos pasos, POR MENOR /
+ * POR MAYOR (spec 031, enmienda E-1). Con el mínimo de 10 calcos ya no existe
+ * "por menor": todo pedido es un pack. Quedan dos caminos, que son las dos
+ * tarjetas de abajo — armar un pack mixto o pedir calcos con tu logo.
  *
- * Por qué dos preguntas y no cuatro botones de una: la primera decisión del
- * que entra es CÓMO compra (una calco o cien), y recién después QUÉ. Cuatro
- * botones juntos mezclan las dos preguntas y el de negocio se pierde entre los
- * del catálogo.
- *
- * ⚠️ Ni un precio ni una cantidad a mano: salen de config/pricing.js (espejado
- * en el servidor) y de la lista de categorías. Lo verifica `selectorCompra.test.js`.
- * Una opción cuya sección esté en HIDDEN_SECTIONS no se muestra.
+ * ⚠️ Ni un precio, ni una cantidad, ni un plazo a mano: salen de
+ * config/pricing.js (espejado en el servidor), de config/site.js y del
+ * catálogo. Lo verifica `selectorCompra.test.js`. Una tarjeta cuya sección
+ * esté en HIDDEN_SECTIONS no se muestra.
  */
-import { SIZES, NEGOCIO, WHOLESALE_QTY, packCyberVigente } from './pricing.js';
-import { isSectionHidden } from './site.js';
+import { MINIMO_CALCOS, PACKS_TARJETAS } from './pricing.js';
+import { isSectionHidden, shipping } from './site.js';
 import { formatPrice } from '../lib/formato.js';
 import { CATEGORY_COUNT } from '../data/catalogStats.js';
 
-const PRECIO_SUELTA_MINIMO = Math.min(...SIZES.map((s) => s.price));
-// Durante EPICYBER (spec 036) el x100 aprobado baja este "c/u": si no, el Home se
-// contradice entre el hero y la oferta de campaña.
-const PRECIO_POR_MAYOR = Math.round((packCyberVigente(NEGOCIO.qty)?.price ?? NEGOCIO.price) / NEGOCIO.qty);
+// RF-HO3: "desde $X c/u" es el precio del pack más grande de las TARJETAS (hoy
+// $450). Los escalones de 500 y 1.000 (P-7) existen en el carrito, pero no se
+// anuncian en el hero.
+const PACK_MAS_GRANDE = PACKS_TARJETAS[PACKS_TARJETAS.length - 1];
+// "x50, x100 y x250": los packs de las tarjetas que se piden con logo.
+const PACKS_NEGOCIO = PACKS_TARJETAS.filter((p) => p.desde >= 50).map((p) => `x${p.desde}`);
+const listaPacks = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0]);
 
 export const HERO_SELECTOR = {
-  // Partido en dos: el hero resalta la segunda mitad con `gradient-text`. El H1
-  // dice "calcos" (piso de SEO de la spec 015).
-  h1: ['Calcos para vos', 'o para tu negocio.'],
-  pregunta: '¿Cómo querés comprar?'
+  // RF-HO1. El H1 dice "calcos" (piso de SEO de la spec 015) y es el LCP: texto
+  // puro, sin esperar imágenes ni chunks. El hero resalta la segunda mitad.
+  h1: ['Calcos de vinilo premium', 'para tu termo, tu marca o tu evento.'],
+  // RF-HO2. Plazo: P-6 = B. "2 a 3 días hábiles" es la producción de siempre;
+  // la tarjeta de negocios dice el de 100+.
+  subtitulo:
+    `Armá tu pack desde ${MINIMO_CALCOS} unidades combinando +${CATEGORY_COUNT} categorías o subiendo tu diseño. ` +
+    `Resistentes al agua y al sol, listos en ${shipping.production}.`
 };
 
 /**
- * `seccion` = el slug de HIDDEN_SECTIONS que apaga la opción.
- * `to` de Personalizados: la card de "Diseño propio" de /categorias (pedido de
- * Mariano), no el configurador directo.
+ * Las dos tarjetas del hero (RF-HO3). `seccion` = el slug de HIDDEN_SECTIONS
+ * que la apaga. `pack` = el id de la tarjeta para `select_promotion`.
  */
-const TODOS = [
+const TODAS = [
   {
-    id: 'menor',
-    label: 'Por menor',
-    detalle: ['Desde 1 calco', `desde ${formatPrice(PRECIO_SUELTA_MINIMO)} c/u`],
-    destinos: [
-      {
-        id: 'tienda',
-        label: 'Tienda',
-        texto: `${CATEGORY_COUNT} categorías de diseños listos para elegir`,
-        to: '/categorias'
-      },
-      {
-        id: 'personalizados',
-        label: 'Personalizados',
-        texto: 'Tu foto, tu dibujo o tu logo, desde 1 calco',
-        to: '/categorias#diseno-propio',
-        seccion: 'personalizados'
-      }
-    ]
+    id: 'pack-mixto',
+    titulo: 'Armá tu Pack Mixto',
+    etiqueta: `Desde ${MINIMO_CALCOS} calcos`,
+    texto: [
+      'Combiná diseños del catálogo o subí los tuyos',
+      `Desde ${formatPrice(PACK_MAS_GRANDE.unitario)} c/u según cantidad`
+    ],
+    to: `/armar-pack?n=${MINIMO_CALCOS}`,
+    seccion: 'armar-pack',
+    destacada: true
   },
   {
-    id: 'mayor',
-    label: 'Por mayor',
-    detalle: [`Desde ${NEGOCIO.qty} calcos`, `${formatPrice(PRECIO_POR_MAYOR)} c/u`],
-    destinos: [
-      {
-        id: 'negocio',
-        label: 'Para mi negocio',
-        texto: 'Calcos con tu logo para tus pedidos, tu packaging o tus productos',
-        to: '/negocio',
-        seccion: 'negocio'
-      },
-      {
-        id: 'mayorista',
-        label: 'Comprar muchas en cantidad',
-        texto: `Packs desde ${WHOLESALE_QTY} calcos, del catálogo o con tus diseños`,
-        to: '/mayorista',
-        seccion: 'mayorista'
-      }
-    ]
+    id: 'negocio',
+    titulo: 'Packs para Negocios y Marcas',
+    etiqueta: listaPacks(PACKS_NEGOCIO),
+    texto: [
+      'Tu logo troquelado en vinilo blanco o tornasolado',
+      `Producción en ${shipping.produccionVolumen}`
+    ],
+    to: '/negocio',
+    seccion: 'negocio'
   }
 ];
 
-export const TIPOS = TODOS.map((t) => ({
-  ...t,
-  destinos: t.destinos.filter((d) => !d.seccion || !isSectionHidden(d.seccion))
-}));
+export const TARJETAS_HERO = TODAS.filter((t) => !isSectionHidden(t.seccion));

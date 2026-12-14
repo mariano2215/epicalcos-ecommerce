@@ -19,7 +19,8 @@ import {
   isCyberActive as isCyberActiveServidor,
   precioHabitualPack as precioHabitualServidor,
   precioPackCyber as precioPackServidor,
-  validateAndPriceOrder
+  validateAndPriceOrder,
+  cotizarCalcos as cotizarServidor
 } from '../../../netlify/functions/lib/pricing.js';
 import { calcosDeLinea, esPedidoVolumen } from './plazoProduccion.js';
 import { calcosDeLinea as calcosServidor } from '../../../netlify/functions/lib/plazoProduccion.js';
@@ -36,9 +37,14 @@ import {
 
 /**
  * Spec 036. Los interruptores vienen apagados: acá se prenden LOS DOS objetos
- * del espejo y se corre el flujo real contra `validateAndPriceOrder`. Si se
- * saltearan con `it.runIf`, como los del 3x2, justo el camino que se va a
- * publicar quedaría sin probar hasta el día que se prende.
+ * del espejo y se prueba la vidriera.
+ *
+ * ⚠️ DESDE LA SPEC 047 (14/12/2026) el servidor ya NO cobra el precio de
+ * campaña: una línea `pack:cyber:{t}:{n}:{ts}` se cobra como n calcos de la
+ * escalera, igual que cualquier carrito guardado. Por eso se borraron los casos
+ * que compraban a precio Cyber contra `validateAndPriceOrder`: probaban una rama
+ * que ya no existe. Volver a hacer una EPICYBER pide reponer esa rama en el
+ * servidor y sus tests, no solo prender `activa`.
  *
  * ⚠️ Los costos viven SOLO acá: `config/pricing.js` se publica en el bundle.
  * Fórmula de Mariano (30/10/2026), con el fijo una vez por pedido.
@@ -149,11 +155,13 @@ describe('EPICYBER — ninguna oferta miente', () => {
     });
   });
 
-  it('el habitual desde 100 es la escala, no la lista', () => {
-    expect(precioHabitualPack({ qty: 100, size: '4cm' })).toBe(52999);
-    expect(precioHabitualPack({ qty: 200, size: '6cm' })).toBe(105998);
-    expect(precioHabitualPack({ qty: 500, size: '4cm' })).toBe(211999);
-    expect(precioHabitualPack({ qty: 10, size: '4cm' })).toBe(priceForSize('4cm') * 10);
+  it('el habitual es lo que cobra la escalera (spec 047), con el tope incluido', () => {
+    expect(precioHabitualPack({ qty: 10, size: '4cm' })).toBe(16900);
+    expect(precioHabitualPack({ qty: 100, size: '4cm' })).toBe(55900);
+    // 200 calcos: escalón x100 ($559), todavía abajo del tope (que arranca en 202).
+    expect(precioHabitualPack({ qty: 200, size: '6cm' })).toBe(200 * 559);
+    expect(precioHabitualPack({ qty: 500, size: '4cm' })).toBe(500 * 424);
+    expect(precioHabitualPack({ qty: 30, size: '4cm' })).toBe(precioHabitualServidor({ qty: 30, size: '4cm' }));
   });
 
   it('el costo no está en el código que se publica', () => {
@@ -180,10 +188,10 @@ describe('EPICYBER — apagada', () => {
     expect(packsCyberVigentes()).toEqual([]);
   });
 
-  it('el servidor rechaza el precio de campaña y acepta el habitual', () => {
+  it('el servidor no cobra el precio de campaña: cobra la escalera', () => {
     enFecha(MARTES);
     expect(validateAndPriceOrder(orden(linea(10), P(10))).error).toBe('price_mismatch');
-    expect(validateAndPriceOrder(orden(linea(10), 16000)).ok).toBe(true);
+    expect(validateAndPriceOrder(orden(linea(10), cotizarServidor(10).total)).ok).toBe(true);
   });
 });
 
@@ -197,12 +205,11 @@ describe('EPICYBER — ventana, en los cuatro bordes', () => {
     ['un ms después', CYBER_END_MS + 1, false]
   ])('%s', (_, ms, vigente) => {
     enFecha(ms);
-    const esperado = vigente ? P(10) : 16000;
+    const esperado = vigente ? P(10) : precioHabitualPack({ qty: 10, size: '4cm' });
     expect(isCyberActive()).toBe(vigente);
     expect(isCyberActiveServidor()).toBe(vigente);
     expect(precioPackCyber({ qty: 10, size: '4cm' })).toBe(esperado);
     expect(precioPackServidor({ qty: 10, size: '4cm' })).toBe(esperado);
-    expect(validateAndPriceOrder(orden(linea(10), esperado)).ok).toBe(true);
   });
 });
 
@@ -211,9 +218,7 @@ describe('EPICYBER — aprobación por pack', () => {
     prender({ sinAprobar: [15] });
     enFecha(MARTES);
     expect(packsCyberVigentes().map((p) => p.qty)).not.toContain(15);
-    expect(precioPackCyber({ qty: 15, size: '4cm' })).toBe(24000);
-    expect(validateAndPriceOrder(orden(linea(15), P(15))).error).toBe('price_mismatch');
-    expect(validateAndPriceOrder(orden(linea(15), 24000)).ok).toBe(true);
+    expect(precioPackCyber({ qty: 15, size: '4cm' })).toBe(precioHabitualPack({ qty: 15, size: '4cm' }));
   });
 
   it('sin ningún pack aprobado no hay campaña', () => {
@@ -224,110 +229,42 @@ describe('EPICYBER — aprobación por pack', () => {
   });
 });
 
-describe('EPICYBER — compra contra el servidor', () => {
-  beforeEach(() => {
-    prender();
-    enFecha(MARTES);
-  });
+describe('EPICYBER — líneas guardadas, cobradas por escalera (spec 047)', () => {
+  beforeEach(() => enFecha(MARTES));
 
-  it.each(CYBER.packs.map((p) => [p.qty, p.price]))('x%i cobra exacto $%i', (qty, price) => {
-    for (const size of CYBER.sizes) {
-      const res = validateAndPriceOrder(orden(linea(qty, size), price));
-      expect(res.ok).toBe(true);
-      expect(res.itemsTotal).toBe(price);
-    }
-  });
-
-  it('la vidriera y el servidor dan el mismo precio', () => {
-    const id = linea(30, '6cm');
-    const line = { id, basePrice: precioBaseVigente({ id, basePrice: 0 }) };
-    expect(precioVidrieraLinea(line)).toBe(P(30));
-    expect(line.basePrice).toBe(63000);
-  });
-
-  it('la transferencia corre sobre el precio de campaña', () => {
-    const unit = round(P(10) * (1 - TRANSFER_DISCOUNT));
-    const res = validateAndPriceOrder(orden(linea(10), unit, { paymentMethod: 'transferencia' }));
+  it.each([10, 25, 30, 50, 100, 250])('un pack:cyber de %i se cobra como %i calcos', (qty) => {
+    const cot = cotizarServidor(qty);
+    expect(cot.relleno).toBe(0);
+    const res = validateAndPriceOrder(orden(linea(qty), cot.total));
     expect(res.ok).toBe(true);
+    expect(res.itemsTotal).toBe(cot.total);
   });
 
-  it('EPICA10 no toca el pack', () => {
-    expect(validateAndPriceOrder(orden(linea(10), P(10), { couponCode: 'EPICA10' })).ok).toBe(true);
-    expect(validateAndPriceOrder(orden(linea(10), round(P(10) * 0.9), { couponCode: 'EPICA10' })).error).toBe('price_mismatch');
-  });
-
-  it('EPI50 no toca el pack y anula la transferencia', () => {
-    const res = validateAndPriceOrder(
-      orden(linea(10), P(10), { couponCode: 'EPI50', paymentMethod: 'transferencia' })
-    );
+  it('suma con las calcos sueltas para el escalón', () => {
+    // 20 del pack + 5 sueltas = 25: Pack Termo, $1.196 c/u.
+    const u = cotizarServidor(25).unitario;
+    const res = validateAndPriceOrder({
+      items: [
+        { id: linea(20), title: 'Pack Cyber', quantity: 1, unit_price: 20 * u },
+        { id: 'sticker:anime-1:4cm', title: 'Goku', quantity: 5, unit_price: u }
+      ],
+      shipping: retiro
+    });
     expect(res.ok).toBe(true);
+    expect(res.itemsTotal).toBe(25 * u);
   });
 
   it.each([
     ['9 cm', 'pack:cyber:9cm:10:1', 1],
-    ['cantidad fuera de tabla', 'pack:cyber:4cm:12:1', 1],
-    ['sin cantidad', 'pack:cyber:4cm', 1]
+    ['sin cantidad', 'pack:cyber:4cm', 1],
+    ['dos unidades en una línea', 'pack:cyber:4cm:10:1', 2]
   ])('rechaza %s', (_, id, quantity) => {
     const res = validateAndPriceOrder({
-      items: [{ id, title: 'x', quantity, unit_price: P(10) }],
+      items: [{ id, title: 'x', quantity, unit_price: cotizarServidor(10).total }],
       shipping: retiro
     });
     expect(res.ok).toBe(false);
     expect(res.error).toBe('item_invalid');
-  });
-
-  it('rechaza dos unidades en una misma línea', () => {
-    const res = validateAndPriceOrder({
-      items: [{ id: linea(10), title: 'x', quantity: 2, unit_price: P(10) }],
-      shipping: retiro
-    });
-    expect(res.error).toBe('item_invalid');
-  });
-
-  it('el envío sigue las reglas de siempre', () => {
-    expect(validateAndPriceOrder({ ...orden(linea(30), P(30)), shipping: rosario }).shippingCost).toBe(4500);
-    expect(validateAndPriceOrder({ ...orden(linea(30), P(30)), shipping: interior }).shippingCost).toBe(8500);
-    expect(validateAndPriceOrder({ ...orden(linea(100), P(100)), shipping: rosario }).shippingCost).toBe(0);
-    expect(validateAndPriceOrder({ ...orden(linea(100), P(100)), shipping: interior }).shippingCost).toBe(8500);
-    expect(validateAndPriceOrder({ ...orden(linea(200), P(200)), shipping: interior }).shippingCost).toBe(0);
-  });
-
-  it('dos packs en el carrito son dos líneas válidas', () => {
-    const res = validateAndPriceOrder({
-      items: [
-        { id: linea(10, '4cm', 1), title: 'a', quantity: 1, unit_price: P(10) },
-        { id: linea(20, '6cm', 2), title: 'b', quantity: 1, unit_price: P(20) }
-      ],
-      shipping: retiro
-    });
-    expect(res.itemsTotal).toBe(P(10) + P(20));
-  });
-
-  it('de 1 a 9 calcos sueltas el precio no cambia', () => {
-    const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:anime-1:4cm', title: 'Goku', quantity: 7, unit_price: priceForSize('4cm') }],
-      shipping: retiro
-    });
-    expect(res.itemsTotal).toBe(priceForSize('4cm') * 7);
-  });
-});
-
-describe('EPICYBER — carrito guardado después de la campaña', () => {
-  it('vale el habitual y compra sin error', () => {
-    prender();
-    enFecha(CYBER_END_MS + 3_600_000);
-    const id = linea(20);
-    const line = { id, basePrice: 32000, quantity: 1 };
-    expect(precioVidrieraLinea(line)).toBe(32000);
-    expect(validateAndPriceOrder(orden(id, 32000)).ok).toBe(true);
-    expect(validateAndPriceOrder(orden(id, P(20))).error).toBe('price_mismatch');
-  });
-
-  it('el pack de 100 vuelve a $52.999, no a la lista', () => {
-    prender();
-    enFecha(CYBER_END_MS + 1);
-    expect(precioPackCyber({ qty: 100, size: '4cm' })).toBe(52999);
-    expect(validateAndPriceOrder(orden(linea(100), 52999)).ok).toBe(true);
   });
 });
 
@@ -412,7 +349,7 @@ describe('EPICYBER — línea y upsell', () => {
   it('con 7 calcos de 4 cm, el pack de 10 es más barato y lo dice', () => {
     const s = sugerenciaCyber([sticker('a', '4cm', 4), sticker('b', '4cm', 3)], packs);
     expect(s.pack.qty).toBe(10);
-    expect(s.diferencia).toBe(P(10) - 7 * 1600);
+    expect(s.diferencia).toBe(P(10) - 7 * priceForSize('4cm'));
     expect(s.diferencia).toBeLessThan(0);
     expect(s.semilla.size).toBe('4cm');
     expect(s.semilla.items).toHaveLength(2);
@@ -421,7 +358,7 @@ describe('EPICYBER — línea y upsell', () => {
 
   it('con 2 calcos, muestra cuánto más sale el pack', () => {
     const s = sugerenciaCyber([sticker('a', '6cm', 2)], packs);
-    expect(s.diferencia).toBe(P(10) - 4200);
+    expect(s.diferencia).toBe(P(10) - 2 * priceForSize('6cm'));
   });
 
   it('el 9 cm queda afuera y con tamaños mezclados siembra el que más pesa', () => {

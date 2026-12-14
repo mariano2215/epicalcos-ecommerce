@@ -61,7 +61,14 @@ import {
   precioPolaroidLista,
   precioPolaroidPack,
   descuentoPolaroidVolumen,
-  esPolaroid
+  esPolaroid,
+  cotizarCalcos,
+  calcosDeLinea,
+  calcosPorUnidad,
+  tamanoRelleno,
+  precioCalcoLinea,
+  TRANSFER_MIN_SUBTOTAL,
+  MINIMO_CALCOS
 } from '../config/pricing.js';
 // Backend: el que re-precia el checkout (rechaza si no coincide).
 import {
@@ -110,7 +117,7 @@ import {
   POLAROID_VOLUMEN_OFF_PACK as BE_POLAROID_OFF_PACK
 } from '../../../netlify/functions/lib/pricing.js';
 
-const PROMO_ELIGIBLE = new Set(['sticker', 'custom']);
+const PROMO_ELIGIBLE = new Set(['sticker', 'custom', 'relleno']);
 // Ventana de la 3x2: jue 20/8 23:00 → vie 28/8 23:59 (hora Argentina).
 const BEFORE_PROMO = new Date('2026-08-20T22:59:00-03:00'); // jue 20/8 22:59, un minuto antes
 // ⚠️ Spec 017: las promos arrancan el 7/9/2026 y NO vencen. "Durante" es
@@ -161,20 +168,51 @@ afterEach(() => vi.useRealTimers());
  */
 const P4 = priceForSize('4cm');
 const P6 = priceForSize('6cm');
-const P9 = priceForSize('9cm');
 const T = TRANSFER_DISCOUNT;
+/**
+ * Precio por calco del escalón que alcanza un carrito de `n` calcos (spec 047).
+ * Desde la escalera el precio de una línea depende del carrito ENTERO: un
+ * Goku de 6 cm vale $1.690 con 10 calcos y $559 con 113.
+ */
+const U = (n) => cotizarCalcos(n).unitario;
 
-/** Espejo de CartContext.pricedItems: arma el payload que MANDA el cliente. */
-function clientItems(cart, { paymentMethod = 'mercadopago', coupon = '' } = {}) {
+/**
+ * Espejo de CartContext (`derived` + `pricedItems`): arma el payload que MANDA
+ * el cliente. Primero la escalera (spec 047): cada línea de calcos toma el
+ * precio del escalón del carrito entero y, si el tope cobra el pack siguiente,
+ * se suma la línea derivada del relleno.
+ */
+function clientItems(cartIn, { paymentMethod = 'mercadopago', coupon = '' } = {}) {
+  const calcos = cartIn.reduce((a, l) => a + calcosDeLinea(l), 0);
+  const cot = cotizarCalcos(calcos);
+  const cart = cartIn.map((l) =>
+    calcosPorUnidad(l.id) ? { ...l, basePrice: precioCalcoLinea(l.id, cot.unitario) } : l
+  );
+  if (cot.relleno > 0) {
+    cart.push({
+      id: `relleno:${tamanoRelleno(cartIn)}`,
+      title: 'Calcos sorpresa',
+      type: 'relleno',
+      basePrice: cot.unitario,
+      quantity: cot.relleno
+    });
+  }
+  const vidriera = cart.reduce(
+    (a, l) => a + (calcosPorUnidad(l.id) ? l.basePrice : precioVidrieraLinea(l)) * l.quantity,
+    0
+  );
   const promoActive = feActive();
   const bundle = couponBundle(coupon); // cupón N x M (EMOJI50): anula todos los %
   const anulaTodo = couponAnulaTodo(coupon); // bundle o cupón exclusivo (EPI50)
   const incluyeCustom = couponIncluyeCustom(coupon);
   const promo2x1Active = fe2x1Active();
   const algunaPromoNxM = promoActive || promo2x1Active;
-  // Spec 027: transferencia 15 % sin umbral, a todo producto (antes 10 % con
-  // ≥ 10 líneas sticker). Un cupón que anula todo también la anula.
-  const transferRate = !anulaTodo && paymentMethod === 'transferencia' ? TRANSFER_DISCOUNT : 0;
+  // Transferencia: 10 % a todo producto desde TRANSFER_MIN_SUBTOTAL a precio de
+  // vidriera (spec 047). Un cupón que anula todo también la anula.
+  const transferRate =
+    !anulaTodo && paymentMethod === 'transferencia' && vidriera >= TRANSFER_MIN_SUBTOTAL
+      ? TRANSFER_DISCOUNT
+      : 0;
   // ⚠️ Spec 017: el cupón de % SÍ se acumula con la promo (antes se anulaba).
   const couponRate = bundle ? 0 : findCoupon(coupon)?.discount || 0;
   const cap = algunaPromoNxM && !anulaTodo ? PROMO_3X2.percentCap : MAX_STICKER_DISCOUNT;
@@ -208,7 +246,7 @@ function clientItems(cart, { paymentMethod = 'mercadopago', coupon = '' } = {}) 
       ? Math.min(percentRate + PROMO_ARGENTINA.discount, MAX_STICKER_DISCOUNT)
       : percentRate;
 
-  const alcanza = (l) => l.type === 'sticker' || (incluyeCustom && l.type === 'custom');
+  const alcanza = (l) => l.type === 'sticker' || l.type === 'relleno' || (incluyeCustom && l.type === 'custom');
 
   return cart.map((l) => {
     let price;
@@ -217,15 +255,21 @@ function clientItems(cart, { paymentMethod = 'mercadopago', coupon = '' } = {}) 
     // El resto (packs, negocio, fijos, digitales, custom sin `incluyeCustom`
     // fuera de promo): solo la transferencia, sobre el precio de vidriera
     // (Polaroid con su descuento por volumen), igual que CartContext.
-    else price = transferRate ? round(precioVidrieraLinea(l) * (1 - transferRate)) : precioVidrieraLinea(l);
-    return { id: l.id, title: l.title, quantity: l.quantity, unit_price: price };
+    else {
+      const vid = calcosPorUnidad(l.id) ? l.basePrice : precioVidrieraLinea(l);
+      price = transferRate ? round(vid * (1 - transferRate)) : vid;
+    }
+    return { id: l.id, title: l.title || l.id, quantity: l.quantity, unit_price: price };
   });
 }
 
-// Carrito de prueba: catálogo (2×6cm + 1×9cm) + personalizados (10× vinilo 4cm) + un pack (excluido).
+// Carrito de prueba: catálogo (2×6cm + 1×4cm) + personalizados (10× vinilo 4cm)
+// + un pack mayorista guardado de antes (excluido de cupones). 113 calcos: el
+// escalón x100. El 9 cm salió de la web con la spec 047.
+const CART_CALCOS = 113;
 const cart = [
   { id: 'sticker:goku:6cm', title: 'Goku 6cm', type: 'sticker', basePrice: priceForSize('6cm'), quantity: 2 },
-  { id: 'sticker:naruto:9cm', title: 'Naruto 9cm', type: 'sticker', basePrice: priceForSize('9cm'), quantity: 1 },
+  { id: 'sticker:naruto:4cm', title: 'Naruto 4cm', type: 'sticker', basePrice: priceForSize('4cm'), quantity: 1 },
   { id: 'custom:4cm:silueta:1', title: 'Custom 4cm x10', type: 'custom', basePrice: priceForSize('4cm'), quantity: 10 },
   { id: 'pack:mayorista:6cm:1', title: 'Pack Mayorista', type: 'pack', basePrice: round(priceForSize('6cm') * 0.5), quantity: 100 }
 ];
@@ -299,14 +343,14 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
   con3x2('promo activa, sin cupón (MP): 3x2 y el server acepta', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
-    // 13 elegibles → 4 gratis (los 4 más baratos = 4 de 4 cm).
-    const base = 2 * P6 + P9 + 10 * P4;
-    const keep = (base - 4 * P4) / base;
+    // 13 elegibles → 4 gratis; con la escalera valen todas lo mismo.
+    const u = U(CART_CALCOS);
+    const keep = 9 / 13;
     const items = clientItems(cart);
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * keep));
-    expect(price(items, 'sticker:naruto:9cm')).toBe(round(P9 * keep));
-    expect(price(items, 'custom:4cm:silueta:1')).toBe(round(P4 * keep));
-    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(P6 * 0.5)); // pack intacto (MP: sin transferencia)
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(u * keep));
+    expect(price(items, 'sticker:naruto:4cm')).toBe(round(u * keep));
+    expect(price(items, 'custom:4cm:silueta:1')).toBe(round(u * keep));
+    expect(price(items, 'pack:mayorista:6cm:1')).toBe(u); // pack intacto (MP: sin transferencia)
 
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
@@ -316,11 +360,13 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     // El 2x1 sigue vivo, pero ninguna de estas es de sus categorías: nada gratis.
+    // Todas las calcos al precio del escalón x100 (113 calcos en el carrito).
+    const u = U(CART_CALCOS);
     const items = clientItems(cart);
-    expect(price(items, 'sticker:goku:6cm')).toBe(P6);
-    expect(price(items, 'sticker:naruto:9cm')).toBe(P9);
-    expect(price(items, 'custom:4cm:silueta:1')).toBe(P4);
-    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(P6 * 0.5));
+    expect(price(items, 'sticker:goku:6cm')).toBe(u);
+    expect(price(items, 'sticker:naruto:4cm')).toBe(u);
+    expect(price(items, 'custom:4cm:silueta:1')).toBe(u);
+    expect(price(items, 'pack:mayorista:6cm:1')).toBe(u);
 
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
@@ -361,51 +407,55 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     const items = clientItems(cart, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
     // Spec 027: el calco suma transferencia + cupón (25 %); el custom, sin
     // cupón, solo la transferencia; el pack, ningún cupón pero sí la transferencia.
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * (1 - (T + 0.1))));
-    expect(price(items, 'custom:4cm:silueta:1')).toBe(round(P4 * (1 - T)));
-    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(round(P6 * 0.5) * (1 - T)));
+    const u = U(CART_CALCOS);
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(u * (1 - (T + 0.1))));
+    expect(price(items, 'custom:4cm:silueta:1')).toBe(round(u * (1 - T)));
+    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(u * (1 - T)));
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10' });
     expect(res.ok).toBe(true);
   });
 
   // Era un solo test hasta el 1/10/2026. Se partió en dos para que la mitad
   // "fuera de promo" siga corriendo con el 3x2 apagado.
-  const bulkCart = [{ id: 'sticker:goku:6cm', title: 'Goku x10', type: 'sticker', basePrice: P6, quantity: 10 }];
+  // 25 calcos (spec 047): el Pack Termo, $29.900, justo el umbral de la
+  // transferencia. Con 10 ($16.900) la transferencia no correría.
+  const bulkCart = [{ id: 'sticker:goku:6cm', title: 'Goku x25', type: 'sticker', basePrice: P6, quantity: 25 }];
 
   it('fuera de promo: 10 % + EPICA10 = 20 % acumulable', () => {
     // Transferencia 10% + EPICA10 10% = 20% (tope 90%).
     vi.useFakeTimers();
     vi.setSystemTime(AFTER_PROMO);
     const items = clientItems(bulkCart, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * 0.8));
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(U(25) * 0.8));
     expect(validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10' }).ok).toBe(true);
   });
 
   con3x2('en promo: 3x2 y encima el %, bajo el tope de 30 %', () => {
-    // 10 unidades → 3 gratis (keep = 0.7). El tope es 30 % desde la spec 029,
+    // 25 unidades → 8 gratis (keep = 17/25). El tope es 30 % desde la spec 029,
     // así que transferencia (10 % desde el 5/10/2026) + EPICA10 (10 %) entran
     // los dos enteros encima del 3x2.
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     const items = clientItems(bulkCart, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * 0.7 * 0.8));
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(U(25) * (17 / 25) * 0.8));
     expect(validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10' }).ok).toBe(true);
   });
 
   con3x2('promo activa + transferencia con 12 calcos: el 3x2 SÍ se combina con el % por transferencia', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
-    // 12 calcos de catálogo de 6cm por transferencia: corre el 3x2 y encima el % (T).
-    const doce = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', type: 'sticker', basePrice: P6, quantity: 12 }];
-    const keep = (12 - 4) / 12; // 12 unidades → 4 gratis, todas del mismo precio
+    // 30 calcos de catálogo de 6cm por transferencia: corre el 3x2 y encima el % (T).
+    // (Eran 12; con la escalera 12 calcos no llegan al umbral de la transferencia.)
+    const doce = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', type: 'sticker', basePrice: P6, quantity: 30 }];
+    const keep = (30 - 10) / 30; // 30 unidades → 10 gratis, todas del mismo precio
     const items = clientItems(doce, { paymentMethod: 'transferencia' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * keep * (1 - T)));
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(U(30) * keep * (1 - T)));
     expect(validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia' }).ok).toBe(true);
 
     // Con un cupón encima el precio baja más (spec 017): 10 % de transferencia
     // + 10 % del cupón = 20 %, bajo el tope de 30 % (spec 029).
     const conCupon = clientItems(doce, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
-    expect(price(conCupon, 'sticker:goku:6cm')).toBe(round(P6 * keep * 0.8));
+    expect(price(conCupon, 'sticker:goku:6cm')).toBe(round(U(30) * keep * 0.8));
     expect(validateAndPriceOrder({ items: conCupon, shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10' }).ok).toBe(true);
   });
 
@@ -434,10 +484,10 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     vi.setSystemTime(BEFORE_PROMO);
     // El deploy es antes de las 23:00: hasta esa hora el precio válido es el de lista.
     const items = clientItems(cart);
-    expect(price(items, 'sticker:goku:6cm')).toBe(P6);
+    expect(price(items, 'sticker:goku:6cm')).toBe(U(CART_CALCOS));
     expect(validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' }).ok).toBe(true);
 
-    const conPromo = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 3, unit_price: round(P6 * 2 / 3) }];
+    const conPromo = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 12, unit_price: round(U(12) * 2 / 3) }];
     const res = validateAndPriceOrder({ items: conPromo, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(false);
     expect(res.error).toBe('price_mismatch');
@@ -473,13 +523,13 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     // El carrito se cotiza a precio de lista aunque el cliente mande el código.
     const bulkCart = [{ id: 'sticker:goku:6cm', title: 'Goku x10', type: 'sticker', basePrice: P6, quantity: 10 }];
     const items = clientItems(bulkCart, { coupon: 'EMOJI50' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(P6);
+    expect(price(items, 'sticker:goku:6cm')).toBe(U(10));
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EMOJI50' });
     expect(res.ok).toBe(true);
     expect(res.couponApplied).toBeNull();
 
     // Y si intenta cobrarse un 2x1 con un cupón que no existe, el server lo rechaza.
-    const conBundle = bulkCart.map((l) => ({ id: l.id, title: l.title, quantity: l.quantity, unit_price: round(P6 / 2) }));
+    const conBundle = bulkCart.map((l) => ({ id: l.id, title: l.title, quantity: l.quantity, unit_price: round(U(10) / 2) }));
     const rechazado = validateAndPriceOrder({ items: conBundle, shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EMOJI50' });
     expect(rechazado.ok).toBe(false);
     expect(rechazado.error).toBe('price_mismatch');
@@ -488,7 +538,7 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     expect(findCoupon('EPICA10')?.discount).toBe(0.10);
     expect(beCouponActive('EPICA10')).toBe(true);
     const conEpica = clientItems(bulkCart, { coupon: 'EPICA10' });
-    expect(price(conEpica, 'sticker:goku:6cm')).toBe(round(P6 * 0.9));
+    expect(price(conEpica, 'sticker:goku:6cm')).toBe(round(U(10) * 0.9));
     expect(
       validateAndPriceOrder({ items: conEpica, shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EPICA10' }).couponApplied
     ).toBe('EPICA10');
@@ -508,106 +558,81 @@ describe('checkout end-to-end: lo que manda el cliente == lo que valida el serve
     }
   });
 
-  it('la promo mayorista (100 calcos a $39.999) está espejada frontend ↔ backend', () => {
-    // Spec 017: sin fecha de fin, las dos puntas son NaN. Se comparan como
-    // "ninguno tiene fin" porque NaN !== NaN daría un falso rojo.
+  it('la promo mayorista x100 quedó APAGADA de los dos lados (spec 047, P-11)', () => {
+    // La reemplaza el Pack Mayorista / Marca de la escalera. Las constantes
+    // siguen espejadas para que prenderla en un solo lado no pase en silencio.
     expect(Number.isFinite(PROMO_MAYORISTA_END_MS)).toBe(false);
     expect(Number.isFinite(MAYORISTA100_END_MS)).toBe(false);
     expect(PROMO_MAYORISTA_START_MS).toBe(MAYORISTA100_START_MS);
     expect(PROMO_MAYORISTA_100.price).toBe(MAYORISTA100_PRICE);
     expect(PROMO_MAYORISTA_100.qty).toBe(MAYORISTA100_QTY);
     expect(PROMO_MAYORISTA_100.sizes).toEqual(MAYORISTA100_SIZES);
-    // El interruptor manual también está espejado: apagarlo solo en el frontend
-    // dejaría al servidor aceptando la línea del pack.
     expect(PROMO_MAYORISTA_100.activa).toBe(MAYORISTA100_ACTIVA);
+    expect(PROMO_MAYORISTA_100.activa).toBe(false);
 
     // Solo 4 y 6 cm: el 9 cm queda afuera a propósito.
     expect(isMayoristaPromoSize('4cm')).toBe(true);
     expect(isMayoristaPromoSize('6cm')).toBe(true);
     expect(isMayoristaPromoSize('9cm')).toBe(false);
 
-
-    // El % que se muestra es el real contra el precio de lista de cada tamaño.
-    expect(mayoristaPromoOff('4cm')).toBe(Math.round((1 - MAYORISTA100_PRICE / (P4 * 100)) * 100));
-    expect(mayoristaPromoOff('6cm')).toBe(Math.round((1 - MAYORISTA100_PRICE / (P6 * 100)) * 100));
-    // El "HASTA X% OFF" de la card del hero es el mayor de los dos, calculado.
-    expect(mayoristaPromoOffMax()).toBe(Math.max(mayoristaPromoOff('4cm'), mayoristaPromoOff('6cm')));
-
-    // El copy sale del config y trae el precio ya formateado.
-    expect(PROMO_MAYORISTA_100.id).toBe('mayorista100');
-    expect(PROMO_MAYORISTA_100.titulo).toContain(String(PROMO_MAYORISTA_100.qty));
-    expect(PROMO_MAYORISTA_100.titulo).toContain('52.999'); // spec 029 (47.999 desde la 027, antes 39.999)
-
+    // Apagada aunque el reloj caiga en su ventana.
     vi.useFakeTimers();
     vi.setSystemTime(DURING_MAYORISTA);
-    expect(isMayoristaPromoActive()).toBe(true);
-    expect(isMayorista100Active()).toBe(true);
-    vi.setSystemTime(AFTER_MAYORISTA);
     expect(isMayoristaPromoActive()).toBe(false);
     expect(isMayorista100Active()).toBe(false);
   });
 
-  it('promo mayorista: el server acepta el pack de 100 a precio fijo en 4 y 6 cm', () => {
+  it('un pack x100 guardado de antes se cobra por la escalera, con el resto del carrito', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_MAYORISTA);
-    // 1 línea = 1 pack de 100 calcos. Convive con calcos sueltos, que siguen a precio de lista.
-    const items = [
-      { id: 'pack:mayorista100:4cm:1', title: 'Pack Mayorista PROMO x100 · 4 cm', quantity: 1, unit_price: MAYORISTA100_PRICE },
-      { id: 'pack:mayorista100:6cm:2', title: 'Pack Mayorista PROMO x100 · 6 cm', quantity: 1, unit_price: MAYORISTA100_PRICE },
-      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 2, unit_price: P6 }
+    // 2 packs de 100 + 2 calcos = 202 → el tope cobra el Pack x250 y suma 48 sorpresa.
+    const carrito = [
+      { id: 'pack:mayorista100:4cm:1', title: 'Pack x100 · 4 cm', type: 'pack', quantity: 1 },
+      { id: 'pack:mayorista100:6cm:2', title: 'Pack x100 · 6 cm', type: 'pack', quantity: 1 },
+      { id: 'sticker:goku:6cm', title: 'Goku 6cm', type: 'sticker', basePrice: P6, quantity: 2 }
     ];
+    const items = clientItems(carrito);
+    expect(price(items, 'relleno:6cm')).toBe(U(250));
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(MAYORISTA100_PRICE * 2 + P6 * 2);
+    expect(res.itemsTotal).toBe(cotizarCalcos(202).total);
+    expect(cotizarCalcos(202).total).toBe(250 * 450);
   });
 
-  it('promo mayorista: el pack no recibe cupón, pero SÍ el % por transferencia (spec 027)', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(DURING_MAYORISTA);
+  it('pack guardado de antes: no recibe cupón, pero SÍ el % por transferencia', () => {
     const linea = (unit_price) => [
-      { id: 'pack:mayorista100:4cm:1', title: 'Pack Mayorista PROMO x100', quantity: 1, unit_price }
+      { id: 'pack:mayorista100:4cm:1', title: 'Pack x100', quantity: 1, unit_price }
     ];
-    const conTransferencia = round(MAYORISTA100_PRICE * (1 - T));
+    const lista = cotizarCalcos(100).total; // $55.900, el Pack Mayorista / Marca
+    const conTransferencia = round(lista * (1 - T));
     expect(
       validateAndPriceOrder({ items: linea(conTransferencia), shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10' }).ok
     ).toBe(true);
 
     // Al precio de lista, pagando por transferencia, ya no pasa (le toca el %)…
-    const sinDescuento = validateAndPriceOrder({ items: linea(MAYORISTA100_PRICE), shipping: retiro, paymentMethod: 'transferencia' });
+    const sinDescuento = validateAndPriceOrder({ items: linea(lista), shipping: retiro, paymentMethod: 'transferencia' });
     expect(sinDescuento.error).toBe('price_mismatch');
-    // …y el cupón no se le suma: con transferencia + cupón tampoco. Sale de las
-    // constantes: escrito a mano (0.75) dejó de probar esto con la spec 029.
+    // …y el cupón no se le suma.
     const conCupon = validateAndPriceOrder({
-      items: linea(round(MAYORISTA100_PRICE * (1 - T - COUPONS.EPICA10.discount))), shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
+      items: linea(round(lista * (1 - T - COUPONS.EPICA10.discount))), shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
     });
     expect(conCupon.error).toBe('price_mismatch');
-    // Con Mercado Pago, precio fijo sin nada.
-    expect(validateAndPriceOrder({ items: linea(MAYORISTA100_PRICE), shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EPICA10' }).ok).toBe(true);
+    // Con Mercado Pago, el precio de la escalera sin nada.
+    expect(validateAndPriceOrder({ items: linea(lista), shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EPICA10' }).ok).toBe(true);
   });
 
-  it('promo mayorista: el server rechaza 9 cm y rechaza la promo vencida', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(DURING_MAYORISTA);
-    const nueveCm = [
-      { id: 'pack:mayorista100:9cm:1', title: 'Pack Mayorista PROMO x100 · 9 cm', quantity: 1, unit_price: MAYORISTA100_PRICE }
-    ];
-    expect(validateAndPriceOrder({ items: nueveCm, shipping: retiro, paymentMethod: 'mercadopago' }).error).toBe(
-      'item_invalid'
-    );
-
-    // Vencida: aunque quede una línea vieja en el localStorage de alguien, no se cobra.
-    vi.setSystemTime(AFTER_MAYORISTA);
-    const vencida = [
-      { id: 'pack:mayorista100:4cm:1', title: 'Pack Mayorista PROMO x100', quantity: 1, unit_price: MAYORISTA100_PRICE }
-    ];
-    expect(validateAndPriceOrder({ items: vencida, shipping: retiro, paymentMethod: 'mercadopago' }).error).toBe(
-      'item_invalid'
-    );
-
-    // Y el pack mayorista de siempre (50% off, sin promo) sigue funcionando.
-    const normal = [
-      { id: 'pack:mayorista:4cm:1', title: 'Pack Mayorista x100 · 4 cm', quantity: 100, unit_price: round(P4 * 0.5) }
-    ];
+  it('el 9 cm se rechaza en cualquier línea, con un mensaje que dice adónde ir', () => {
+    for (const id of ['pack:mayorista100:9cm:1', 'sticker:goku:9cm', 'custom:9cm:silueta:1']) {
+      const res = validateAndPriceOrder({
+        items: [{ id, title: 'x', quantity: id.startsWith('pack') ? 1 : 12, unit_price: 1 }],
+        shipping: retiro,
+        paymentMethod: 'mercadopago'
+      });
+      expect(res.error, id).toBe('item_invalid');
+      expect(res.detail, id).toMatch(/WhatsApp/);
+    }
+    // Y el pack mayorista de siempre (líneas de 1 calco) se cobra por escalera.
+    const normal = [{ id: 'pack:mayorista:4cm:1', title: 'Pack Mayorista x100 · 4 cm', quantity: 100, unit_price: U(100) }];
     expect(validateAndPriceOrder({ items: normal, shipping: retiro, paymentMethod: 'mercadopago' }).ok).toBe(true);
   });
 
@@ -664,7 +689,7 @@ describe('archivos imprimibles (producto digital)', () => {
     expect(res.methodValue).toBe('digital');
   });
 
-  it('NO acepta cupones ni la promo 3x2; el % por transferencia SÍ (spec 027)', () => {
+  it('NO acepta cupones ni la promo 3x2; el % por transferencia SÍ, desde el umbral (spec 047)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO); // 3x2 vigente: igual no lo toca
 
@@ -675,13 +700,18 @@ describe('archivos imprimibles (producto digital)', () => {
     });
     expect(conCupon.error).toBe('price_mismatch');
 
-    // Por transferencia: el %, y nada más (el cupón no se suma).
+    // Solo, no llega a TRANSFER_MIN_SUBTOTAL: por transferencia, precio de lista.
+    expect(pack.price).toBeLessThan(TRANSFER_MIN_SUBTOTAL);
+    expect(validateAndPriceOrder({ items: [linea()], shipping: retiro, paymentMethod: 'transferencia' }).ok).toBe(true);
+
+    // Con 25 calcos al lado el pedido pasa el umbral: el %, y nada más (el cupón no se suma).
+    const calcos = { id: 'sticker:goku:6cm', title: 'Goku', quantity: 25, unit_price: round(U(25) * (1 - T - COUPONS.EPICA10.discount)) };
     const conTransferencia = validateAndPriceOrder({
-      items: [linea(round(pack.price * (1 - T)))], shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
+      items: [calcos, linea(round(pack.price * (1 - T)))], shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
     });
     expect(conTransferencia.ok).toBe(true);
     const conLosDos = validateAndPriceOrder({
-      items: [linea(round(pack.price * (1 - T - COUPONS.EPICA10.discount)))], shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
+      items: [calcos, linea(round(pack.price * (1 - T - COUPONS.EPICA10.discount)))], shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
     });
     expect(conLosDos.error).toBe('price_mismatch');
   });
@@ -689,15 +719,15 @@ describe('archivos imprimibles (producto digital)', () => {
   it('no entra en la bolsa del 3x2: no regala calcos ni se lleva un calco gratis', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
-    // 2 calcos + 1 archivo: si el archivo contara como tercera unidad elegible,
-    // el 3x2 regalaría uno. No cuenta, así que los dos calcos van a precio lleno.
+    // 11 calcos + 1 archivo: si el archivo contara como unidad elegible, el
+    // 3x2 regalaría una más. No cuenta (y el archivo tampoco suma al mínimo).
     const items = [
-      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 2, unit_price: P6 },
+      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 11, unit_price: U(11) },
       linea()
     ];
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(P6 * 2 + pack.price);
+    expect(res.itemsTotal).toBe(U(11) * 11 + pack.price);
   });
 
   it('no acerca al envío gratis: el umbral mira solo lo que se despacha', () => {
@@ -705,14 +735,20 @@ describe('archivos imprimibles (producto digital)', () => {
     // y JUSTO arriba sumándole el pack digital. Los montos se derivan del umbral
     // y no se escriben a mano: con un carrito fijo, mover el umbral deja el test
     // pasando pero midiendo otra cosa.
-    const unidad = P9; // calco de 9 cm
-    const cantidad = Math.ceil((FREE_SHIPPING_THRESHOLD_ROSARIO - pack.price) / unidad);
-    const fisico = unidad * cantidad;
+    // 10 calcos (Pack Inicial, $16.900) + el archivo pasan $35.000 solo si el
+    // archivo contara. Se busca la cantidad con la escalera, sin escribirla a mano.
+    let cantidad = MINIMO_CALCOS;
+    while (cotizarCalcos(cantidad + 1).total < FREE_SHIPPING_THRESHOLD_ROSARIO &&
+           cotizarCalcos(cantidad + 1).total + pack.price < FREE_SHIPPING_THRESHOLD_ROSARIO) cantidad++;
+    cantidad++;
+    const cot = cotizarCalcos(cantidad);
+    const fisico = cot.total;
+    expect(cot.relleno).toBe(0);
     expect(fisico).toBeLessThan(FREE_SHIPPING_THRESHOLD_ROSARIO);
     expect(fisico + pack.price).toBeGreaterThanOrEqual(FREE_SHIPPING_THRESHOLD_ROSARIO);
 
     const items = [
-      { id: 'sticker:goku:9cm', title: 'Goku 9cm', quantity: cantidad, unit_price: unidad },
+      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: cantidad, unit_price: cot.unitario },
       linea()
     ];
     const res = validateAndPriceOrder({ items, shipping: envioRosario, paymentMethod: 'mercadopago' });
@@ -723,7 +759,7 @@ describe('archivos imprimibles (producto digital)', () => {
 
   it('con productos físicos en el carrito, el envío se cobra normal', () => {
     const items = [
-      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 1, unit_price: P6 },
+      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 10, unit_price: U(10) },
       linea()
     ];
     const res = validateAndPriceOrder({ items, shipping: envioRosario, paymentMethod: 'mercadopago' });
@@ -734,7 +770,7 @@ describe('archivos imprimibles (producto digital)', () => {
 
   it("un carrito con físicos que se declara 'digital' se rechaza (envío gratis trucho)", () => {
     const items = [
-      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 1, unit_price: P6 },
+      { id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 10, unit_price: U(10) },
       linea()
     ];
     const res = validateAndPriceOrder({
@@ -802,37 +838,38 @@ describe('EPI50 — cupón exclusivo de 50 % off por menor (spec 009)', () => {
     return items;
   };
 
-  it('deja los calcos de catálogo a mitad de precio en los tres tamaños', () => {
+  it('deja los calcos de catálogo a mitad de precio en los dos tamaños', () => {
     sinPromos();
-    for (const [size, esperado] of [['4cm', round(P4 / 2)], ['6cm', round(P6 / 2)], ['9cm', round(P9 / 2)]]) {
-      const items = cotizar([catalogo(size)], { coupon: 'EPI50' });
+    for (const [size, esperado] of [['4cm', round(U(10) / 2)], ['6cm', round(U(10) / 2)]]) {
+      const items = cotizar([catalogo(size, 10)], { coupon: 'EPI50' });
       expect(price(items, `sticker:goku:${size}`)).toBe(esperado);
     }
   });
 
   it('alcanza también a los personalizados sueltos (`custom`)', () => {
     sinPromos();
-    const items = cotizar([personalizado('6cm', 3)], { coupon: 'EPI50' });
-    expect(price(items, 'custom:6cm:silueta:1')).toBe(round(P6 / 2));
+    const items = cotizar([personalizado('6cm', 10)], { coupon: 'EPI50' });
+    expect(price(items, 'custom:6cm:silueta:1')).toBe(round(U(10) / 2));
   });
 
   it('NO se acumula con el % por transferencia', () => {
     sinPromos();
-    const carrito = [catalogo('6cm', 12)];
+    // 25 calcos: el pedido pasa el umbral de la transferencia, y aun así no suma.
+    const carrito = [catalogo('6cm', 25)];
     const porTransferencia = cotizar(carrito, { coupon: 'EPI50', paymentMethod: 'transferencia' });
     const porMercadoPago = cotizar(carrito, { coupon: 'EPI50', paymentMethod: 'mercadopago' });
-    // 50 %, no 70 %: el descuento del cupón no depende del medio de pago.
-    expect(price(porTransferencia, 'sticker:goku:6cm')).toBe(round(P6 / 2));
-    expect(price(porMercadoPago, 'sticker:goku:6cm')).toBe(round(P6 / 2));
+    // 50 %, no 60 %: el descuento del cupón no depende del medio de pago.
+    expect(price(porTransferencia, 'sticker:goku:6cm')).toBe(round(U(25) / 2));
+    expect(price(porMercadoPago, 'sticker:goku:6cm')).toBe(round(U(25) / 2));
   });
 
   it('EPICA10 sigue acumulando y sigue sin tocar los personalizados (la transferencia sí)', () => {
     sinPromos();
     // El test que protege de que los flags de EPI50 se filtren al otro cupón.
-    const carrito = [catalogo('6cm', 12), personalizado('6cm', 2)];
+    const carrito = [catalogo('6cm', 25), personalizado('6cm', 2)];
     const items = cotizar(carrito, { coupon: 'EPICA10', paymentMethod: 'transferencia' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 * 0.8)); // 10 % + 10 % = 20 %
-    expect(price(items, 'custom:6cm:silueta:1')).toBe(round(P6 * (1 - T))); // el cupón no, la transferencia sí
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(U(27) * 0.8)); // 10 % + 10 % = 20 %
+    expect(price(items, 'custom:6cm:silueta:1')).toBe(round(U(27) * (1 - T))); // el cupón no, la transferencia sí
     expect(couponAnulaTodo('EPICA10')).toBe(false);
     expect(couponIncluyeCustom('EPICA10')).toBe(false);
   });
@@ -847,11 +884,14 @@ describe('EPI50 — cupón exclusivo de 50 % off por menor (spec 009)', () => {
       { id: 'fixed:tatuajes-hoja', title: 'Tatuajes', type: 'fixed', basePrice: TATUAJES.price, quantity: 1 },
       { id: 'digital:pack-stickers', title: 'Pack imprimible', type: 'digital', basePrice: IMPRIMIBLE_PRINCIPAL.price, quantity: 1 }
     ];
+    // 2 + 100 + 10 + 100 = 212 calcos: el tope cobra el Pack x250.
     const items = cotizar(carrito, { coupon: 'EPI50' });
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 / 2)); // el único descontado
-    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(P6 * 0.5));
-    expect(price(items, 'pack:personalizados:6cm:1')).toBe(round(P6 * 0.9));
-    expect(price(items, 'negocio:1')).toBe(NEGOCIO.price);
+    const u = U(250);
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(u / 2)); // descontado
+    expect(price(items, 'relleno:6cm')).toBe(round(u / 2)); // las sorpresa son calcos de catálogo
+    expect(price(items, 'pack:mayorista:6cm:1')).toBe(u);
+    expect(price(items, 'pack:personalizados:6cm:1')).toBe(u);
+    expect(price(items, 'negocio:1')).toBe(100 * u);
     expect(price(items, 'fixed:tatuajes-hoja')).toBe(TATUAJES.price);
     expect(price(items, 'digital:pack-stickers')).toBe(IMPRIMIBLE_PRINCIPAL.price);
   });
@@ -860,19 +900,19 @@ describe('EPI50 — cupón exclusivo de 50 % off por menor (spec 009)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE_ARG);
     expect(isArgentinaPromoActive()).toBe(true);
-    const items = cotizar([catalogo('6cm', 2, 'argentina-72')], { coupon: 'EPI50' });
+    const items = cotizar([catalogo('6cm', 10, 'argentina-72')], { coupon: 'EPI50' });
     // Sin cupón la promo ya lo deja a mitad de precio; con EPI50 sigue ahí y no
     // al 10 %: el cupón exclusivo REEMPLAZA a la promo, no se le suma.
-    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(P6 / 2));
+    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(U(10) / 2));
   });
 
   con3x2('con la promo 3x2 viva da 50 % y no aplica el N x M', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     expect(feActive()).toBe(true);
-    const items = cotizar([catalogo('6cm', 3)], { coupon: 'EPI50' });
+    const items = cotizar([catalogo('6cm', 12)], { coupon: 'EPI50' });
     // Con EPI50 manda el cupón: mitad de precio, sin el 3x2 encima.
-    expect(price(items, 'sticker:goku:6cm')).toBe(round(P6 / 2));
+    expect(price(items, 'sticker:goku:6cm')).toBe(round(U(12) / 2));
   });
 
   it('el interruptor `activa` lo apaga en los dos lados', () => {
@@ -892,12 +932,12 @@ describe('EPI50 — cupón exclusivo de 50 % off por menor (spec 009)', () => {
     BE_COUPONS.EPI50.activa = false;
     try {
       expect(beCouponActive('EPI50')).toBe(false);
-      const conDescuento = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 2, unit_price: round(P6 / 2) }];
+      const conDescuento = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 10, unit_price: round(U(10) / 2) }];
       const rechazado = validateAndPriceOrder({ items: conDescuento, shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EPI50' });
       expect(rechazado.ok).toBe(false);
       expect(rechazado.error).toBe('price_mismatch');
 
-      const aLista = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 2, unit_price: P6 }];
+      const aLista = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 10, unit_price: U(10) }];
       const aceptado = validateAndPriceOrder({ items: aLista, shipping: retiro, paymentMethod: 'mercadopago', couponCode: 'EPI50' });
       expect(aceptado.ok).toBe(true);
       expect(aceptado.couponApplied).toBeNull();
@@ -909,7 +949,7 @@ describe('EPI50 — cupón exclusivo de 50 % off por menor (spec 009)', () => {
 
   it('el servidor rechaza el precio con descuento si no viene el cupón', () => {
     sinPromos();
-    const items = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 2, unit_price: round(P6 / 2) }];
+    const items = [{ id: 'sticker:goku:6cm', title: 'Goku 6cm', quantity: 10, unit_price: round(U(10) / 2) }];
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(false);
     expect(res.error).toBe('price_mismatch');
@@ -993,7 +1033,7 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
     for (const t of [ANTES, DESPUES]) {
       vi.setSystemTime(t);
       const items = clientItems(carritoAr);
-      expect(price(items, 'sticker:argentina-72:6cm')).toBe(P6);
+      expect(price(items, 'sticker:argentina-72:6cm')).toBe(U(112));
       const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
       expect(res.ok).toBe(true);
     }
@@ -1002,10 +1042,12 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
   it('durante la promo: Argentina a mitad de precio y el resto intacto', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
+    // 6 + 6 + 100 = 112 calcos: todas al precio del escalón x100.
+    const u = U(112);
     const items = clientItems(carritoAr);
-    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(P6 / 2));
-    expect(price(items, 'sticker:anime-3:6cm')).toBe(P6);
-    expect(price(items, 'pack:mayorista:6cm:1')).toBe(round(P6 * 0.5)); // el pack ya traía su 50 %, no se toca
+    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(u / 2));
+    expect(price(items, 'sticker:anime-3:6cm')).toBe(u);
+    expect(price(items, 'pack:mayorista:6cm:1')).toBe(u); // el pack no entra en la promo
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
   });
@@ -1014,8 +1056,8 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
     const items = clientItems(carritoAr, { paymentMethod: 'transferencia' });
-    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(P6 * 0.4));
-    expect(price(items, 'sticker:anime-3:6cm')).toBe(round(P6 * 0.9));
+    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(U(112) * 0.4));
+    expect(price(items, 'sticker:anime-3:6cm')).toBe(round(U(112) * 0.9));
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia' });
     expect(res.ok).toBe(true);
   });
@@ -1024,8 +1066,8 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
     const items = clientItems(carritoAr, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
-    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(P6 * 0.3));
-    expect(price(items, 'sticker:anime-3:6cm')).toBe(round(P6 * 0.8));
+    expect(price(items, 'sticker:argentina-72:6cm')).toBe(round(U(112) * 0.3));
+    expect(price(items, 'sticker:anime-3:6cm')).toBe(round(U(112) * 0.8));
     const res = validateAndPriceOrder({
       items, shipping: retiro, paymentMethod: 'transferencia', couponCode: 'EPICA10'
     });
@@ -1038,19 +1080,19 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
     vi.setSystemTime(DURANTE);
     const items = clientItems(carritoAr, { paymentMethod: 'transferencia', coupon: 'EPICA10' });
     const unit = price(items, 'sticker:argentina-72:6cm');
-    expect(unit).toBeGreaterThanOrEqual(round(P6 * (1 - MAX_STICKER_DISCOUNT)));
+    expect(unit).toBeGreaterThanOrEqual(round(U(112) * (1 - MAX_STICKER_DISCOUNT)));
   });
 
   it('un precio de Argentina sin el descuento se rechaza (y con él, se acepta)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
-    const base = [{ id: 'sticker:argentina-72:6cm', title: 'Argentina #72', quantity: 2, unit_price: P6 }];
+    const base = [{ id: 'sticker:argentina-72:6cm', title: 'Argentina #72', quantity: 10, unit_price: U(10) }];
     const malo = validateAndPriceOrder({ items: base, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(malo.ok).toBe(false);
     expect(malo.error).toBe('price_mismatch');
 
     const bueno = validateAndPriceOrder({
-      items: [{ ...base[0], unit_price: round(P6 / 2) }], shipping: retiro, paymentMethod: 'mercadopago'
+      items: [{ ...base[0], unit_price: round(U(10) / 2) }], shipping: retiro, paymentMethod: 'mercadopago'
     });
     expect(bueno.ok).toBe(true);
   });
@@ -1059,7 +1101,7 @@ describe('promo ARGENTINA 50% (lun 17 · mar 18 · mié 19 de agosto de 2026)', 
     vi.useFakeTimers();
     vi.setSystemTime(DESPUES);
     const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:argentina-72:6cm', title: 'Argentina #72', quantity: 2, unit_price: round(P6 / 2) }],
+      items: [{ id: 'sticker:argentina-72:6cm', title: 'Argentina #72', quantity: 10, unit_price: round(U(10) / 2) }],
       shipping: retiro,
       paymentMethod: 'mercadopago'
     });
@@ -1141,8 +1183,9 @@ describe('el carrito muestra lo que el cliente paga (spec 001)', () => {
     vi.setSystemTime(DURANTE);
     for (const l of [enPromo, otraCategoria]) {
       const visto = precioVidrieraLinea(l);
+      // 10 calcos: el mínimo (spec 047), y su escalón es el precio de lista.
       const res = validateAndPriceOrder({
-        items: [{ id: l.id, title: 'x', quantity: 1, unit_price: visto }],
+        items: [{ id: l.id, title: 'x', quantity: 10, unit_price: visto }],
         shipping: retiro,
         paymentMethod: 'mercadopago'
       });
@@ -1151,17 +1194,18 @@ describe('el carrito muestra lo que el cliente paga (spec 001)', () => {
     }
   });
 
-  it('T-5 · con transferencia (desde 1 unidad), vidriera − ahorro == lo que cobra el server', () => {
+  it('T-5 · con transferencia (desde $29.900), vidriera − ahorro == lo que cobra el server', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
-    const l = { ...enPromo, quantity: 1 };
+    // 25 calcos: el Pack Termo, justo el umbral de la transferencia (spec 047).
+    const l = { ...enPromo, basePrice: U(25), quantity: 25 };
     const visto = precioVidrieraLinea(l); // mitad de precio
     // Sin 3x2 los % se SUMAN: el ahorro por transferencia es el 15 % de lista.
     const ahorro = l.basePrice - round(l.basePrice * (1 - T));
     const esperado = visto - ahorro;
 
     const res = validateAndPriceOrder({
-      items: [{ id: l.id, title: 'x', quantity: 1, unit_price: esperado }],
+      items: [{ id: l.id, title: 'x', quantity: 25, unit_price: esperado }],
       shipping: retiro,
       paymentMethod: 'transferencia'
     });
@@ -1215,13 +1259,13 @@ describe('el carrito muestra lo que el cliente paga (spec 001)', () => {
     expect(rate).toBeLessThan(MAX_STICKER_DISCOUNT);
 
     const res = validateAndPriceOrder({
-      items: [{ id: enPromo.id, title: 'x', quantity: 10, unit_price: round(P6 * (1 - rate)) }],
+      items: [{ id: enPromo.id, title: 'x', quantity: 25, unit_price: round(U(25) * (1 - rate)) }],
       shipping: retiro,
       paymentMethod: 'transferencia',
       couponCode: 'EPICA10'
     });
     expect(res.ok).toBe(true);
-    expect(res.items[0].unit_price).toBe(round(P6 * 0.3));
+    expect(res.items[0].unit_price).toBe(round(U(25) * 0.3));
   });
 
   it('T-7 · packs, custom, negocio, fixed y digital NO reciben el 50%', () => {
@@ -1240,7 +1284,7 @@ describe('el carrito muestra lo que el cliente paga (spec 001)', () => {
   it('T-8 · el carrito y la grilla muestran el MISMO precio', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURANTE);
-    for (const size of ['4cm', '6cm', '9cm']) {
+    for (const size of ['4cm', '6cm']) {
       const l = linea('sticker:argentina-72:' + size, size);
       expect(precioVidrieraLinea(l)).toBe(precioVidriera('argentina-72', size).price);
     }
@@ -1267,7 +1311,7 @@ describe('el carrito muestra lo que el cliente paga (spec 001)', () => {
     expect(visto).toBe(P6);
 
     const res = validateAndPriceOrder({
-      items: [{ id: guardada.id, title: 'x', quantity: 1, unit_price: visto }],
+      items: [{ id: guardada.id, title: 'x', quantity: 10, unit_price: visto }],
       shipping: retiro,
       paymentMethod: 'mercadopago'
     });
@@ -1290,11 +1334,12 @@ describe('las guardas del payload (spec 003)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(SIN_PROMOS);
   });
+  // 10 calcos por defecto: el mínimo del pedido (spec 047).
   const item = (extra = {}) => ({
     id: 'sticker:goku:6cm',
     title: 'Goku 6cm',
-    quantity: 1,
-    unit_price: priceForSize('6cm'),
+    quantity: 10,
+    unit_price: U(10),
     ...extra
   });
   const validar = (items) => validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
@@ -1308,7 +1353,7 @@ describe('las guardas del payload (spec 003)', () => {
 
   it('más de 130 líneas → too_many_lines', () => {
     // El tope deja pasar los 100 archivos del configurador + calcos de catálogo.
-    expect(validar(Array.from({ length: 130 }, () => item())).ok).toBe(true);
+    expect(validar(Array.from({ length: 130 }, () => item({ unit_price: U(1300) }))).ok).toBe(true);
     const res = validar(Array.from({ length: 131 }, () => item()));
     expect(res.ok).toBe(false);
     expect(res.error).toBe('too_many_lines');
@@ -1326,15 +1371,16 @@ describe('las guardas del payload (spec 003)', () => {
     // `Number(raw.quantity)` convierte antes de validar, así que un cliente que
     // mande "3" en vez de 3 no queda afuera. Sigue verificándose que sea entero
     // y esté en rango, así que la coacción no abre ningún agujero.
-    const res = validar([item({ quantity: '3' })]);
+    const res = validar([item({ quantity: '12' })]);
     expect(res.ok).toBe(true);
-    expect(res.items[0].quantity).toBe(3);
+    expect(res.items[0].quantity).toBe(12);
   });
 
-  it('el borde de la cantidad: 1 y 1000 se aceptan', () => {
-    expect(validar([item({ quantity: 1 })]).ok).toBe(true);
-    // 1000 unidades de un calco: el precio unitario no cambia por cantidad.
-    expect(validar([item({ quantity: 1000 })]).ok).toBe(true);
+  it('el borde de la cantidad: 1 y 1000 se aceptan en una línea', () => {
+    // 1 sola calco en una línea vale, si el pedido llega al mínimo con otras.
+    expect(validar([item({ quantity: 1 }), item({ id: 'sticker:naruto:6cm', quantity: 9 })]).ok).toBe(true);
+    // 1000 calcos: el último escalón de la escalera.
+    expect(validar([item({ quantity: 1000, unit_price: U(1000) })]).ok).toBe(true);
   });
 
   it('precios que no son números → price_invalid', () => {
@@ -1478,7 +1524,7 @@ describe('spec 017 — paridad front ↔ server de las promos simultáneas', () 
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     const ahora = Date.now();
-    const carrito = [{ id: 'sticker:goku:6cm', title: 'Goku', type: 'sticker', basePrice: P6, quantity: 3 }];
+    const carrito = [{ id: 'sticker:goku:6cm', title: 'Goku', type: 'sticker', basePrice: P6, quantity: 10 }];
 
     // El cliente ya no lo aplica (ventana cerrada), así que manda el precio SIN
     // cupón; el servidor tiene que aceptar ese mismo precio.
@@ -1498,7 +1544,7 @@ describe('spec 017 — paridad front ↔ server de las promos simultáneas', () 
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     const ahora = Date.now();
-    const carrito = [{ id: 'sticker:goku:6cm', title: 'Goku', type: 'sticker', basePrice: P6, quantity: 3 }];
+    const carrito = [{ id: 'sticker:goku:6cm', title: 'Goku', type: 'sticker', basePrice: P6, quantity: 10 }];
     const items = clientItems(carrito, { paymentMethod: 'mercadopago', coupon: 'EPICA10' });
     const res = validateAndPriceOrder({
       items,
@@ -1511,10 +1557,12 @@ describe('spec 017 — paridad front ↔ server de las promos simultáneas', () 
     expect(res.couponApplied).toBe('EPICA10');
   });
 
+  // Eran 3 + 2. Desde la spec 047 el pedido arranca en 10 calcos: 6 + 4.
   const carritoCF10 = [
-    { id: 'sticker:disney-141:6cm', title: 'Disney', type: 'sticker', basePrice: P6, quantity: 3 },
-    { id: 'sticker:marvel-3:6cm', title: 'Marvel', type: 'sticker', basePrice: P6, quantity: 2 }
+    { id: 'sticker:disney-141:6cm', title: 'Disney', type: 'sticker', basePrice: P6, quantity: 6 },
+    { id: 'sticker:marvel-3:6cm', title: 'Marvel', type: 'sticker', basePrice: P6, quantity: 4 }
   ];
+  const sumaCliente = (items) => items.reduce((a, i) => a + i.unit_price * i.quantity, 0);
 
   it.runIf(PROMO_3X2.activa && PROMO_2X1.activa)('CF-10 · el caso aprobado, de punta a punta contra el servidor', () => {
     vi.useFakeTimers();
@@ -1522,7 +1570,8 @@ describe('spec 017 — paridad front ↔ server de las promos simultáneas', () 
     const items = clientItems(carritoCF10, { paymentMethod: 'mercadopago' });
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(5 * P6 - 2 * P6); // 5 calcos, 2 gratis
+    expect(res.itemsTotal).toBe(sumaCliente(items));
+    expect(res.itemsTotal).toBeLessThan(10 * U(10)); // algo regaló
   });
 
   it.runIf(!PROMO_3X2.activa && PROMO_2X1.activa)('CF-10 con el 3x2 apagado: el 2x1 corre solo y Marvel paga lista', () => {
@@ -1531,17 +1580,18 @@ describe('spec 017 — paridad front ↔ server de las promos simultáneas', () 
     const items = clientItems(carritoCF10, { paymentMethod: 'mercadopago' });
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(5 * P6 - P6); // el par de Disney da 1 gratis; el trío ya no existe
+    expect(res.itemsTotal).toBe(sumaCliente(items));
+    expect(res.itemsTotal).toBeLessThan(10 * U(10)); // los pares de Disney regalan
   });
 
   sinNinguna('CF-10 sin ninguna promo N x M: las 5 a precio de lista', () => {
     vi.useFakeTimers();
     vi.setSystemTime(DURING_PROMO);
     const items = clientItems(carritoCF10, { paymentMethod: 'mercadopago' });
-    expect(price(items, 'sticker:disney-141:6cm')).toBe(P6);
+    expect(price(items, 'sticker:disney-141:6cm')).toBe(U(10));
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(5 * P6);
+    expect(res.itemsTotal).toBe(10 * U(10));
   });
 });
 

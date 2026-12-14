@@ -9,7 +9,7 @@ import CategoryCard from '../components/CategoryCard.jsx';
 import AntesDespues from '../components/AntesDespues.jsx';
 import MetricasConfianza from '../components/MetricasConfianza.jsx';
 import Beneficios from '../components/Beneficios.jsx';
-import OfertaPrincipal from '../components/OfertaPrincipal.jsx';
+import SeccionPacks from '../components/SeccionPacks.jsx';
 import Testimonials from '../components/Testimonials.jsx';
 import GaleriaUGC from '../components/GaleriaUGC.jsx';
 import MarcasConfiaron from '../components/MarcasConfiaron.jsx';
@@ -49,6 +49,12 @@ const FEATURED_SLUGS = ['argentina', 'anime', 'disney', 'escudos-futbol', 'harry
  * Con eso se fue también `IntentSelector` ("¿Qué querés hacer?", tres cards):
  * hacía la misma pregunta una pantalla más abajo. El componente queda en el
  * repo por si se lo quiere volver a montar.
+ *
+ * DESDE EL 14/12/2026 (spec 047, escalera de packs) el hero son dos caminos
+ * —Pack Mixto y Negocios— y la OFERTA sube: las cinco tarjetas de packs van
+ * pegadas al hero, arriba del buscador y de "Los más elegidos" (RF-S6). Sale
+ * `OfertaPrincipal`, que era la promo x100 retirada (P-11): queda en el repo sin
+ * montar.
  */
 export default function Home() {
   const [catalog, setCatalog] = useState({});
@@ -125,6 +131,10 @@ export default function Home() {
       {/* ── ELECCIÓN ─────────────────────────────────────────────────────── */}
       <HeroSelector />
 
+      {/* ── OFERTA ───────────────────────────────────────────────────────── */}
+      {/* La escalera de packs (spec 047): es la oferta, y va arriba. */}
+      <SeccionPacks />
+
       {/* ── DESCUBRIMIENTO ───────────────────────────────────────────────── */}
       {/* Con más de 60 categorías el buscador es el mecanismo de navegación
           real del sitio. */}
@@ -191,15 +201,12 @@ export default function Home() {
       <MetricasConfianza />
       <Beneficios />
 
-      {/* ── OFERTA ───────────────────────────────────────────────────────── */}
-      {/* Una sola oferta dominante: durante EPICYBER, la de campaña. Si no, el
-          Home diría "100 calcos a $52.999" debajo de una oferta más barata. */}
-      {mayoristas.length > 0 ? (
+      {/* Packs de campaña (EPICYBER, spec 036): solo con una campaña viva. La
+          oferta de siempre ya está arriba (SeccionPacks). */}
+      {mayoristas.length > 0 && (
         <Suspense fallback={<div className="min-h-[440px]" />}>
           <CyberMayoristas soloPrioritarios />
         </Suspense>
-      ) : (
-        <OfertaPrincipal />
       )}
 
       {/* ── PRUEBA ───────────────────────────────────────────────────────── */}

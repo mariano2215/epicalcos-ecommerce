@@ -1,5 +1,4 @@
-import { SIZES, PROMO_ARGENTINA, esCategoriaEnPromoArgentina, round } from '../config/pricing.js';
-import { formatPrice } from '../context/CartContext.jsx';
+import { SIZES, PROMO_ARGENTINA, MINIMO_CALCOS, esCategoriaEnPromoArgentina } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { usoCorto } from '../lib/usosPorTamano.js';
 
@@ -18,13 +17,13 @@ import { usoCorto } from '../lib/usosPorTamano.js';
  * componente vive en la ficha de producto y en las landings, o sea NO en la
  * pantalla donde se toca "+". Los textos salen de lib/usosPorTamano.js, que es
  * la misma fuente que lee la guía.
+ *
+ * SIN PRECIO desde la spec 047: 4 y 6 cm valen lo mismo (P-2) y el precio
+ * depende de la cantidad del pedido, no del tamaño. Lo dice cada card.
  */
 export default function SizePicker({ className = '', categoria }) {
   const [size, setSize] = useTamanoElegido();
-  // En la categoría en promo, los precios del selector son los de la promo: si
-  // mostrara los de lista contradiría a las cards que tiene justo abajo.
   const enPromo = esCategoriaEnPromoArgentina(categoria);
-  const precioDe = (s) => (enPromo ? round(s.price * (1 - PROMO_ARGENTINA.discount)) : s.price);
 
   return (
     <div className={`card-glass p-3 flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
@@ -40,8 +39,8 @@ export default function SizePicker({ className = '', categoria }) {
               onClick={() => setSize(s.id)}
               aria-pressed={active}
               // `aria-label` completo: leído a secas, el botón dice "6 cm
-              // $1.600 Termo · notebook" en tres nodos sueltos.
-              aria-label={`${s.label}, ${formatPrice(precioDe(s))}${uso ? `, ideal para ${uso.replace(' · ', ' o ')}` : ''}`}
+              // Termo · notebook" en nodos sueltos.
+              aria-label={`${s.label}${uso ? `, ideal para ${uso.replace(' · ', ' o ')}` : ''}`}
               className={`flex-1 min-h-[44px] px-1.5 py-1.5 rounded-xl border flex flex-col items-center justify-center leading-none transition-colors ${
                 active
                   ? 'border-brand-fuchsia bg-brand-fuchsia/15 text-white'
@@ -49,12 +48,6 @@ export default function SizePicker({ className = '', categoria }) {
               }`}
             >
               <span className="text-xs font-bold">{s.label}</span>
-              <span className="text-[10px] text-white/50 mt-0.5">
-                {formatPrice(precioDe(s))}
-                {enPromo && (
-                  <span className="ml-1 line-through text-white/30">{formatPrice(s.price)}</span>
-                )}
-              </span>
               {/* `text-[9px]` y `leading-tight`: a 375 px cada botón mide
                   ~110 px y "Termo · notebook" tiene que entrar sin partir la
                   fila. Es decorativo — el aria-label de arriba ya lo dice. */}
@@ -73,7 +66,7 @@ export default function SizePicker({ className = '', categoria }) {
       <p className="basis-full text-[11px] text-white/40 leading-snug">
         {enPromo
           ? `${PROMO_ARGENTINA.titulo} — ya aplicado. Se agrega a todos los calcos que sumes; podés mezclar tamaños volviendo a cambiarlo.`
-          : 'Se aplica a todos los calcos que agregues. Podés mezclar tamaños volviendo a cambiarlo.'}
+          : `Mismo precio en los dos tamaños, y podés mezclarlos. Mínimo ${MINIMO_CALCOS} calcos por pedido: cuantas más, menos pagás cada una.`}
       </p>
     </div>
   );

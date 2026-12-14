@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useCart, formatPrice } from '../context/CartContext.jsx';
+import { useCart, usePrecioCalco, formatPrice } from '../context/CartContext.jsx';
 import { precioVidriera, sizeLabel } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { trackSelectItem } from '../lib/analytics.js';
@@ -16,15 +16,28 @@ import { trackSelectItem } from '../lib/analytics.js';
  * cantidad se resuelve tocando "+" las veces que haga falta —o desde el
  * carrito—, que es más rápido que un stepper de 44 px por card.
  *
+ * PRECIO (spec 047): el de la escalera para lo que YA tiene el carrito
+ * (`usePrecioCalco`): con el carrito vacío, el del Pack Inicial; con 30 calcos,
+ * el del Pack Termo. Es lo que cuesta cada calco que se suma, y baja sola con
+ * la cantidad. 4 y 6 cm valen lo mismo (P-2).
+ *
+ * `botonSumar` (Home, "Los más elegidos"): botón ancho "+ Sumar al pack" en
+ * lugar del "+" compacto de la grilla.
+ *
  * @param {{ id:string, image:string, name:string, category:string, categoryLabel:string }} sticker
  */
-export default function StickerCard({ sticker, listName = 'catalog', mostrarTamano = false }) {
+export default function StickerCard({ sticker, listName = 'catalog', mostrarTamano = false, botonSumar = false }) {
   const { addSticker, items } = useCart();
   const [size] = useTamanoElegido();
+  const precioPack = usePrecioCalco();
 
-  // Precio de vidriera: durante la promo de Argentina, la mitad. Sin esto la
-  // grilla anunciaría $1.600 mientras el carrito cobra $800.
-  const { price: unit, listPrice, enPromo } = precioVidriera(sticker.id, size);
+  // Durante una promo por categoría (Argentina), el precio de la promo. Si no,
+  // el de la escalera. Sin esto la grilla anunciaría un precio que el carrito no
+  // cobra.
+  const vidriera = precioVidriera(sticker.id, size);
+  const enPromo = vidriera.enPromo;
+  const unit = enPromo ? vidriera.price : precioPack;
+  const listPrice = vidriera.listPrice;
   const href = `/producto/${sticker.category}/${sticker.id.split('-').pop()}`;
 
   // Cuántas ya lleva de ESTE diseño en ESTE tamaño. Sin el contador, tocar "+"
@@ -103,6 +116,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
         <div className="mt-0.5 flex items-center justify-between gap-1">
           <p className="text-xs sm:text-sm font-bold text-white leading-none tabular-nums min-w-0">
             {formatPrice(unit)}
+            <span className="ml-0.5 text-[10px] font-normal text-white/45">c/u</span>
             {enPromo && (
               <span className="block text-[10px] font-normal text-white/40 line-through leading-none mt-0.5">
                 {formatPrice(listPrice)}
@@ -113,6 +127,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
           {/* `openDrawer: false` — tocando "+" varias veces seguidas, abrir el
               carrito en cada toque tapa la grilla y corta la elección. El toast
               y el contador sobre la imagen alcanzan como devolución. */}
+          {!botonSumar && (
           <button
             type="button"
             onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
@@ -130,7 +145,22 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
               +
             </span>
           </button>
+          )}
         </div>
+        {botonSumar && (
+          <button
+            type="button"
+            onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
+            aria-label={
+              enCarrito > 0
+                ? `Sumar otro ${sticker.name} de ${sizeLabel(size)} al pack (llevás ${enCarrito})`
+                : `Sumar ${sticker.name} de ${sizeLabel(size)} al pack`
+            }
+            className="mt-2 w-full min-h-[44px] rounded-lg bg-brand-fuchsia/15 border border-brand-fuchsia/40 text-sm font-semibold text-white hover:bg-brand-fuchsia/25 active:scale-[.98] transition"
+          >
+            + Sumar al pack
+          </button>
+        )}
       </div>
     </article>
   );

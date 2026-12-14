@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import StickerCard from './StickerCard.jsx';
 import Reveal from './Reveal.jsx';
 import { categoryName } from '../data/categories.js';
-import { DEFAULT_SIZE, priceForSize, CATEGORIAS_2X1 } from '../config/pricing.js';
+import { DEFAULT_SIZE, priceForSize, CATEGORIAS_2X1, MINIMO_CALCOS } from '../config/pricing.js';
 import { trackViewItemList } from '../lib/analytics.js';
 
 /**
@@ -26,13 +26,29 @@ const FEATURED_CATEGORIES = CATEGORIAS_2X1;
  * sección. Cambiarlo parte la serie en dos y el informe deja de comparar.
  *
  * ⚠️ HALLAZGO (spec 014): ni "más vendidos" ni "más elegidos" salen de un dato
- * de ventas — son cuatro diseños AL AZAR de cuatro categorías, uno por carga.
+ * de ventas — son ocho diseños AL AZAR de cuatro categorías (dos de cada una
+ * desde la spec 047), nuevos en cada carga.
  * Se mantuvo la promesa que ya estaba viva en producción, pero para sostenerla
  * de verdad haría falta el ranking real de ventas.
  */
 const LISTA_GA4 = 'Los más vendidos';
 
-const pickRandom = (items) => items[Math.floor(Math.random() * items.length)];
+/**
+ * Cuántos diseños por categoría (spec 047: 8 en total, 2 de cada una de las 4).
+ * Con cuatro, en el celular la sección era una fila y media: poco para "armar
+ * un pack" desde el Home.
+ */
+const POR_CATEGORIA = 2;
+
+/** `n` elementos distintos al azar (o todos, si hay menos). */
+function elegirAlAzar(items, n) {
+  const copia = [...items];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia.slice(0, n);
+}
 
 export default function FeaturedStickers() {
   const [stickers, setStickers] = useState([]);
@@ -44,22 +60,25 @@ export default function FeaturedStickers() {
       FEATURED_CATEGORIES.map((slug) =>
         fetch(`/data/${slug}.json`)
           .then((r) => (r.ok ? r.json() : []))
-          .then((items) => {
-            if (!items.length) return null;
-            const it = pickRandom(items);
-            return {
+          .then((items) =>
+            elegirAlAzar(items, POR_CATEGORIA).map((it) => ({
               id: it.id,
               image: it.file,
               name: `${categoryName(slug)} #${it.id.split('-').pop()}`,
               category: slug,
               categoryLabel: categoryName(slug),
-            };
-          })
-          .catch(() => null)
+            }))
+          )
+          .catch(() => [])
       )
-    ).then((picks) => {
+    ).then((porCategoria) => {
       if (cancelled) return;
-      const elegidos = picks.filter(Boolean);
+      // Intercalados (uno de cada categoría, después el segundo de cada una):
+      // así la primera fila del celular ya muestra categorías distintas.
+      const elegidos = [];
+      for (let i = 0; i < POR_CATEGORIA; i++) {
+        for (const lista of porCategoria) if (lista[i]) elegidos.push(lista[i]);
+      }
       setStickers(elegidos);
       setLoading(false);
       // Primera lista de productos que ve cualquiera que entra al Home: sin este
@@ -82,7 +101,14 @@ export default function FeaturedStickers() {
         {/* Un solo elemento dominante: el título. El badge "🔥 Tendencia" que
             había encima competía con él y no agregaba información. */}
         <div className="seccion-encabezado flex items-end justify-between gap-4">
-          <h2 className="font-display font-extrabold text-3xl md:text-5xl">Los más elegidos</h2>
+          <div>
+            <h2 className="font-display font-extrabold text-3xl md:text-5xl">Los más elegidos</h2>
+            {/* El precio por calco sale de la escalera: el del pack al que
+                llega lo que ya tenés en el carrito. */}
+            <p className="mt-2 text-sm text-white/60">
+              Sumalos a tu pack: desde {MINIMO_CALCOS} calcos, combinando categorías. Cuantas más, menos pagás cada una.
+            </p>
+          </div>
           <Link to="/categorias" className="btn-ghost hidden sm:inline-flex shrink-0">
             Ver todos →
           </Link>
@@ -91,7 +117,7 @@ export default function FeaturedStickers() {
         {/* Grid */}
         {loading ? (
           <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
-            {Array.from({ length: FEATURED_CATEGORIES.length }).map((_, i) => (
+            {Array.from({ length: FEATURED_CATEGORIES.length * POR_CATEGORIA }).map((_, i) => (
               <div key={i} className="card-glass aspect-square animate-pulse rounded-2xl" />
             ))}
           </div>
@@ -100,7 +126,7 @@ export default function FeaturedStickers() {
             {stickers.map((s, i) => (
               <Reveal key={s.id} delay={i * 60} className="h-full">
                 {/* El Home no tiene SizePicker: la card tiene que decir de qué tamaño es ese precio. */}
-                <StickerCard sticker={s} listName={LISTA_GA4} mostrarTamano />
+                <StickerCard sticker={s} listName={LISTA_GA4} mostrarTamano botonSumar />
               </Reveal>
             ))}
           </div>

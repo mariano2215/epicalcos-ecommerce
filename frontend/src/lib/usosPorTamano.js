@@ -30,12 +30,8 @@ export const USOS_POR_TAMANO = {
     tag: 'Mediana · la más elegida',
     corto: 'Termo · notebook',
     para: ['termo', 'notebook', 'botella', 'mate']
-  },
-  '9cm': {
-    tag: 'Grande',
-    corto: 'Auto · casco',
-    para: ['auto', 'casco', 'vidriera', 'objetos grandes']
   }
+  // El 9 cm salió de la web con la spec 047 (P-2): se pide por WhatsApp.
 };
 
 /**

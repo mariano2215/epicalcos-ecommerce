@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as copy from './negocios.js';
-import { NEGOCIO, priceForSize } from './pricing.js';
+import { ESCALERA, MINIMO_CALCOS, PACKS_TARJETAS } from './pricing.js';
 import { shipping, footerLinks, COTIZAR_FORM_HREF } from './site.js';
 import { formatPrice } from '../lib/formato.js';
 import { MARCAS } from '../data/marcas.js';
@@ -57,8 +57,13 @@ describe('copy de negocios — lo que no se dice (RF-CO1, RF-CO2)', () => {
     expect(copy.MUESTRA_GRATIS.aclaracion).toMatch(/vista previa digital/i);
   });
 
-  it('no promete "más cantidad, más barato" mientras el precio sea plano desde 100 (spec 032 sin implementar)', () => {
-    for (const t of TODO) expect(t, `"${t}"`).not.toMatch(/cuant[ao]s? m[aá]s .*(barat|mejor el precio|menos pag)/i);
+  // Hasta la spec 047 este test PROHIBÍA "cuantas más, más barato": el precio
+  // era plano desde 100. Con la escalera es verdad, así que el guardarraíl se da
+  // vuelta: la promesa solo puede estar si el precio por calco de verdad baja.
+  it('"cuantas más, menos pagás" solo si la escalera de verdad baja (spec 047)', () => {
+    const promete = TODO.some((t) => /cuant[ao]s? m[aá]s .*(barat|mejor el precio|menos pag)/i.test(t));
+    const baja = PACKS_TARJETAS.every((p, i) => i === 0 || p.unitario < PACKS_TARJETAS[i - 1].unitario);
+    if (promete) expect(baja).toBe(true);
   });
 
   it('RAE: pronombre pegado sin tilde', () => {
@@ -77,11 +82,17 @@ describe('ningún número escrito a mano (RF-CO3)', () => {
     expect(src).not.toMatch(/['"`]\s*\d{2,}/); // "100", "35" sueltos al principio de un texto
   });
 
-  it('el "desde" del hero es el precio de Negocio por calco, y la suelta la del tamaño de Negocio', () => {
-    expect(copy.DESDE).toBe(NEGOCIO.qty);
-    expect(copy.PRECIO_POR_CALCO_DESDE).toBe(Math.round(NEGOCIO.price / NEGOCIO.qty));
+  // Spec 047: el "desde" es el pack más grande de las tarjetas (x250) y la
+  // referencia, el Pack Inicial. El mínimo es el de toda la tienda.
+  it('el "desde" del hero es el x250 por calco, contra el Pack Inicial', () => {
+    expect(copy.DESDE).toBe(MINIMO_CALCOS);
+    expect(copy.PRECIO_POR_CALCO_DESDE).toBe(PACKS_TARJETAS[PACKS_TARJETAS.length - 1].unitario);
     expect(copy.HERO.precio.principal).toContain(formatPrice(copy.PRECIO_POR_CALCO_DESDE));
-    expect(copy.HERO.precio.referencia).toContain(formatPrice(priceForSize(NEGOCIO.size)));
+    expect(copy.HERO.precio.referencia).toContain(formatPrice(ESCALERA[0].unitario));
+  });
+
+  it('la muestra gratis dice que es con 100+ (con el mínimo en 10, si no, se la esperaría siempre)', () => {
+    expect(copy.MUESTRA_GRATIS.aclaracion).toContain(`${shipping.produccionVolumenDesde}+`);
   });
 
   it('la barra de confianza lee el plazo de 100+ y la cantidad de marcas', () => {

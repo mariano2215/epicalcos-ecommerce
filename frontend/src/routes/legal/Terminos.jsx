@@ -1,6 +1,7 @@
 import LegalLayout from '../../components/LegalLayout.jsx';
 import { useSeo } from '../../lib/seo.js';
 import { devoluciones } from '../../config/site.js';
+import { MINIMO_CALCOS } from '../../config/pricing.js';
 
 export default function Terminos() {
   useSeo({
@@ -33,7 +34,12 @@ export default function Terminos() {
         <li>Los productos publicados son <strong>calcomanías, stickers, vinilos y fotos</strong> de fabricación propia.</li>
         <li>Los precios están expresados en <strong>pesos argentinos (ARS)</strong> e incluyen impuestos cuando corresponda.</li>
         <li>Los precios pueden actualizarse sin previo aviso. El precio aplicable es el vigente al momento de generar la orden de pago.</li>
-        <li><strong>No hay pedido mínimo</strong>: podés comprar desde una unidad.</li>
+        {/* Spec 047 (RF-X2): hasta el 14/12/2026 decía "No hay pedido mínimo". */}
+        <li>
+          <strong>El pedido mínimo es de {MINIMO_CALCOS} calcos</strong>, combinables entre diseños del catálogo y
+          propios. El precio por calco depende de la cantidad total del pedido. Las fotos Polaroid y los tatuajes
+          temporales se venden en sus propios packs.
+        </li>
       </ul>
 
       <h2>4. Forma de pago</h2>

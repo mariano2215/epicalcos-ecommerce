@@ -2,6 +2,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
 import FreeShippingProgress from './FreeShippingProgress.jsx';
 import AvisoTransferencia from './AvisoTransferencia.jsx';
+import ProgresoPack from './ProgresoPack.jsx';
+import { MINIMO_CALCOS } from '../config/pricing.js';
 import OrderBump from './OrderBump.jsx';
 import { CyberUpsellCarrito } from './cyber/CyberAvisos.jsx';
 import { useCuponEnCarrito, CuponEnCarritoLinea } from './popup/CuponEnCarrito.jsx';
@@ -9,14 +11,18 @@ import { useCuponEnCarrito, CuponEnCarritoLinea } from './popup/CuponEnCarrito.j
 // `custom`: cada línea es UN diseño personalizado y su cantidad son las copias.
 const EDITABLE = new Set(['sticker', 'fixed', 'custom']);
 
-// Mismo criterio que routes/Cart.jsx: el recargo del Vinilo Holográfico
-// (enmienda 22/9/2026) no se edita ni se quita por su cuenta, va con su diseño.
-const esRecargoMaterial = (id) => String(id).startsWith('fixed:material-holografico:');
+// Mismo criterio que routes/Cart.jsx: las calcos sorpresa (spec 047) son una
+// línea DERIVADA de la escalera: no se editan ni se quitan, se van solas
+// cuando el pedido sale del tope del pack.
+const esRelleno = (item) => item.type === 'relleno';
+
+/** El motivo del botón deshabilitado (lo lee `aria-describedby`). */
+const MOTIVO_MINIMO_ID = 'motivo-minimo-drawer';
 
 export default function CartDrawer() {
   const {
     drawerOpen, closeDrawer, items, removeItem, setQty, subtotal, physicalSubtotal, clear,
-    digitalOnly,
+    digitalOnly, bloqueadoPorMinimo,
     algunaPromoNxM, promoProxima,
     promoFreeUnits, promoSavings, promoUnits, promoToNextFree
   } = useCart();
@@ -28,6 +34,7 @@ export default function CartDrawer() {
   if (!drawerOpen) return null;
 
   const goCheckout = () => {
+    if (bloqueadoPorMinimo) return;
     closeDrawer();
     navigate('/checkout');
   };
@@ -66,14 +73,14 @@ export default function CartDrawer() {
               <div className="flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <h4 className="font-semibold text-sm leading-snug">{item.name}</h4>
-                  {!esRecargoMaterial(item.id) && (
+                  {!esRelleno(item) && (
                     <button onClick={() => removeItem(item.id)} className="text-white/40 hover:text-white text-sm" aria-label="Quitar">
                       ✕
                     </button>
                   )}
                 </div>
                 <div className="mt-2 flex items-center gap-2">
-                  {EDITABLE.has(item.type) && !esRecargoMaterial(item.id) ? (
+                  {EDITABLE.has(item.type) ? (
                     <>
                       <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(item.id, item.quantity - 1)} aria-label="Restar">–</button>
                       <span className="w-8 text-center text-sm">{item.quantity}</span>
@@ -81,8 +88,8 @@ export default function CartDrawer() {
                     </>
                   ) : (
                     <span className="text-xs text-white/50">
-                      {esRecargoMaterial(item.id)
-                        ? 'Con tu diseño'
+                      {esRelleno(item)
+                        ? `🎁 ${item.quantity} de regalo`
                         : item.type === 'digital'
                           ? '📩 Por mail'
                           : item.meta?.qty
@@ -154,6 +161,7 @@ export default function CartDrawer() {
                     El progreso de envío va sobre el subtotal FÍSICO: los
                     archivos digitales no viajan en la caja y no acercan a nadie
                     al umbral (mismo criterio que Cart.jsx). */}
+                <ProgresoPack compacto id={MOTIVO_MINIMO_ID} origen="drawer" onNavegar={closeDrawer} />
                 <FreeShippingProgress subtotal={physicalSubtotal} compacto />
                 <AvisoTransferencia compacto />
               </>
@@ -180,8 +188,15 @@ export default function CartDrawer() {
                 El medio de pago y tu cupón (si tenés uno) se aplican en el checkout.
               </p>
             )}
-            <button onClick={goCheckout} className="btn-primary w-full">
-              Ir al checkout →
+            {/* Debajo del mínimo (spec 047) el botón queda deshabilitado y dice
+                por qué con `aria-describedby`: el motivo es el aviso de arriba. */}
+            <button
+              onClick={goCheckout}
+              disabled={bloqueadoPorMinimo}
+              aria-describedby={bloqueadoPorMinimo ? MOTIVO_MINIMO_ID : undefined}
+              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {bloqueadoPorMinimo ? `Completá el mínimo de ${MINIMO_CALCOS} calcos` : 'Ir al checkout →'}
             </button>
             <button onClick={clear} className="btn-ghost w-full justify-center">Vaciar carrito</button>
           </div>

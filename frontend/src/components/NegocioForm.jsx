@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
-import { NEGOCIO } from '../config/pricing.js';
+import { cotizarCalcos, ahorroVsInicial, MINIMO_CALCOS } from '../config/pricing.js';
 import { contact } from '../config/site.js';
 import { MATERIAL_HOLOGRAFICO_ID, RECARGO_HOLOGRAFICO, getMaterial } from '../config/personalizados.js';
-import { lineasNegocio } from '../lib/lineasNegocio.js';
+import { lineaNegocio, validarNegocio, CANTIDADES_NEGOCIO } from '../lib/lineasNegocio.js';
 import SubidaArchivo from './personalizados/SubidaArchivo.jsx';
 
 const NEGOCIO_IMG =
@@ -13,9 +13,6 @@ const NEGOCIO_IMG =
     `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' rx='24' fill='#202020'/><text x='50%' y='52%' font-size='72' text-anchor='middle' dominant-baseline='middle'>🏪</text></svg>`
   );
 
-/** % de descuento contra el precio de lista, para el badge. */
-const NEGOCIO_OFF = Math.round((1 - NEGOCIO.price / NEGOCIO.listPrice) * 100);
-
 /** Vinilo Holográfico: nombre y descripción salen del mismo lugar que en /personalizados. */
 const HOLOGRAFICO = getMaterial(MATERIAL_HOLOGRAFICO_ID);
 
@@ -23,28 +20,43 @@ const HOLOGRAFICO = getMaterial(MATERIAL_HOLOGRAFICO_ID);
 const MUESTRA_SRC = '/images/negocio-muestra.webp';
 
 /**
- * Promo Negocio: 100 calcos de un solo diseño (el logo del cliente) en 6 cm a $39.999
- * (precio de lista $96.999). El logo se sube acá (va con el pedido) o, si no, se
- * coordina por WhatsApp después de la compra.
+ * Calcos con el logo del cliente, en 6 cm. Desde la spec 047 el cliente elige
+ * la cantidad (50 / 100 / 250 u otra desde 10) y el precio es el de la
+ * escalera con el carrito entero — el mismo que pagaría por calcos del
+ * catálogo. Hasta la 047 era la "Promo Negocio": 100 fijas a precio cerrado,
+ * con un precio de lista tachado.
  *
- * Tornasolado (spec 033): opcional y apagado. Suma el recargo del Vinilo
- * Holográfico como línea aparte —las líneas las arma `lineasNegocio()`, que
- * explica por qué—. El precio grande de la card sigue siendo el de la promo:
- * el recargo se ve en la opción y en el total.
+ * Tornasolado (spec 033): opcional y apagado. Suma `RECARGO_HOLOGRAFICO.porCalco`
+ * a cada calco y solo se puede con 100 calcos o más en el pedido.
  *
  * `conFoto={false}` (spec 031): /negocio ya muestra esta misma foto en su hero,
  * y repetida dos pantallas más abajo no suma nada. El título es `h2` porque el
  * `h1` de la página es el del hero.
  */
 export default function NegocioForm({ conFoto = true }) {
-  const { addNegocio, addFixed } = useCart();
+  const { addCustom, calcos } = useCart();
   const navigate = useNavigate();
   const [business, setBusiness] = useState('');
   const [error, setError] = useState('');
   const [muestraOk, setMuestraOk] = useState(true);
   const [archivos, setArchivos] = useState([]); // [{ nombre, pesoMB, url }]
   const [tornasolado, setTornasolado] = useState(false);
-  const total = NEGOCIO.price + (tornasolado ? RECARGO_HOLOGRAFICO.precio : 0);
+  // `?n=` viene de las tarjetas x100 / x250 del Home ("Con tu logo", spec 047).
+  // Cualquier entero de 1 a 1.000 vale; si no, arranca en el x100.
+  const [params] = useSearchParams();
+  const [cantidad, setCantidad] = useState(() => {
+    const n = parseInt(params.get('n') || '', 10);
+    return n >= 1 && n <= 1000 ? n : 100;
+  });
+
+  // El precio de la escalera con lo que ya hay en el carrito + estas calcos:
+  // es lo que el carrito va a decir apenas se agregan.
+  const cot = cotizarCalcos(calcos + cantidad);
+  const recargo = tornasolado ? RECARGO_HOLOGRAFICO.porCalco : 0;
+  const unitario = cot.unitario + recargo;
+  const total = unitario * cantidad;
+  const off = ahorroVsInicial(cot.unitario);
+  const valida = validarNegocio({ cantidad, tornasolado, calcosEnCarrito: calcos });
 
   const onArchivosChange = useCallback((items) => setArchivos(items), []);
 
@@ -54,9 +66,10 @@ export default function NegocioForm({ conFoto = true }) {
       setError('Poné el nombre de tu negocio');
       return;
     }
-    const { linea, recargo } = lineasNegocio({ business, archivos, tornasolado, imagen: NEGOCIO_IMG });
-    addNegocio(linea);
-    if (recargo) addFixed(recargo, 1);
+    if (!valida.ok) return;
+    const linea = lineaNegocio({ business, archivos, tornasolado, cantidad, imagen: NEGOCIO_IMG });
+    if (!linea) return;
+    addCustom(linea, { openDrawer: false });
     navigate('/carrito');
   };
 
@@ -82,23 +95,19 @@ export default function NegocioForm({ conFoto = true }) {
         )}
         <div className="p-6 md:p-8">
         <span className="badge badge-new mb-3">Para tu negocio</span>
-        <h2 className="font-display font-extrabold text-3xl md:text-4xl">Promo Negocio</h2>
+        <h2 className="font-display font-extrabold text-3xl md:text-4xl">Calcos con tu logo</h2>
         <p className="text-white/80 mt-3">
-          <strong className="text-white">100 calcos</strong> de un solo diseño (tu logo o el arte de tu
-          marca) en <strong className="text-white">6 cm</strong>.
+          <strong className="text-white">{cantidad} calcos</strong> de tu logo o el arte de tu marca en{' '}
+          <strong className="text-white">6 cm</strong>.
         </p>
 
         <div className="mt-5">
-          <div className="flex items-center gap-2.5">
-            <span className="text-white/45 text-xl md:text-2xl line-through decoration-white/40">
-              {formatPrice(NEGOCIO.listPrice)}
-            </span>
-            <span className="badge badge-new">{NEGOCIO_OFF}% OFF</span>
-          </div>
-          <div className="font-display font-extrabold text-4xl md:text-5xl leading-none mt-1"
+          {off > 0 && <span className="badge badge-new">Ahorrás {off}%</span>}
+          <div className="font-display font-extrabold text-4xl md:text-5xl leading-none mt-1 tabular-nums"
             style={{ backgroundImage: 'linear-gradient(135deg,#FF1B8D,#FF5A1F)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>
-            {formatPrice(NEGOCIO.price)}
+            {formatPrice(total)}
           </div>
+          <p className="text-sm text-white/60 mt-1 tabular-nums">{formatPrice(unitario)} por calco</p>
         </div>
         <ul className="mt-5 space-y-2 text-sm text-white/70">
           <li>✅ Ideal para bares, kioscos, peluquerías, marcas y emprendimientos.</li>
@@ -122,7 +131,41 @@ export default function NegocioForm({ conFoto = true }) {
         />
 
         <form onSubmit={submit} className="card-glass p-6 md:p-8 space-y-5">
-          <h3 className="font-display font-extrabold text-xl">Pedí tu promo</h3>
+          <h3 className="font-display font-extrabold text-xl">Armá tu pedido</h3>
+          <fieldset>
+            <legend className="text-sm text-white/70 mb-1.5">¿Cuántas calcos?</legend>
+            <div className="flex flex-wrap gap-2">
+              {CANTIDADES_NEGOCIO.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setCantidad(n)}
+                  aria-pressed={cantidad === n}
+                  className={`min-h-[44px] px-4 rounded-full border text-sm font-semibold tabular-nums transition-colors ${
+                    cantidad === n ? 'border-brand-fuchsia bg-brand-fuchsia/15 text-white' : 'border-white/15 text-white/75 hover:border-white/35'
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+              <label className="flex items-center gap-2 text-sm text-white/60">
+                <span>Otra:</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={MINIMO_CALCOS}
+                  max={1000}
+                  value={cantidad}
+                  onChange={(e) => {
+                    const v = Math.floor(Number(e.target.value) || 0);
+                    if (v > 0) setCantidad(Math.min(1000, v));
+                  }}
+                  aria-label="Cantidad de calcos"
+                  className="input-dark !w-24 h-11 text-center !py-0 tabular-nums"
+                />
+              </label>
+            </div>
+          </fieldset>
           <label className="block">
             <span className="text-sm text-white/70 mb-1.5 block">Nombre del negocio / marca *</span>
             <input
@@ -161,41 +204,39 @@ export default function NegocioForm({ conFoto = true }) {
                   />
                   Hacelas tornasoladas
                 </span>
-                <span className="font-semibold text-white whitespace-nowrap">+{formatPrice(RECARGO_HOLOGRAFICO.precio)}</span>
+                <span className="font-semibold text-white whitespace-nowrap">+{formatPrice(RECARGO_HOLOGRAFICO.porCalco)} c/u</span>
               </span>
               <span className="block text-xs text-white/60 mt-1">
-                {HOLOGRAFICO.label}. {HOLOGRAFICO.descripcion} Opcional.
+                {HOLOGRAFICO.label}. {HOLOGRAFICO.descripcion} Desde {RECARGO_HOLOGRAFICO.minimo} calcos.
               </span>
             </span>
           </label>
 
           <div className="rounded-xl p-4 border border-white/10 bg-white/5 text-sm space-y-1.5">
-            <div className="flex justify-between"><span className="text-white/60">Cantidad</span><span>100 calcos</span></div>
+            <div className="flex justify-between"><span className="text-white/60">Cantidad</span><span className="tabular-nums">{cantidad} calcos</span></div>
             <div className="flex justify-between"><span className="text-white/60">Tamaño</span><span>6 cm</span></div>
-            <div className="flex justify-between"><span className="text-white/60">Diseño</span><span>1 (tu logo)</span></div>
+            <div className="flex justify-between"><span className="text-white/60">Precio por calco</span><span className="tabular-nums">{formatPrice(cot.unitario)}</span></div>
             {tornasolado && (
               <div className="flex justify-between">
                 <span className="text-white/60">Tornasoladas</span>
-                <span>+{formatPrice(RECARGO_HOLOGRAFICO.precio)}</span>
+                <span className="tabular-nums">+{formatPrice(recargo)} c/u</span>
               </div>
             )}
             <div className="flex justify-between items-baseline font-display font-extrabold text-lg pt-1">
               <span>Total</span>
-              <span className="flex items-baseline gap-2">
-                {/* El tachado es el precio de lista de la PROMO. Con tornasolado
-                    no se tacha nada: no hay un "precio de lista" holográfico, y
-                    sumarle el recargo sería inventar uno. */}
-                {!tornasolado && (
-                  <span className="text-sm font-normal text-white/40 line-through decoration-white/40">
-                    {formatPrice(NEGOCIO.listPrice)}
-                  </span>
-                )}
-                <span>{formatPrice(total)}</span>
-              </span>
+              <span className="tabular-nums">{formatPrice(total)}</span>
             </div>
+            {calcos > 0 && (
+              <p className="text-[11px] text-white/45">Con las {calcos} calcos que ya tenés en el carrito.</p>
+            )}
           </div>
 
-          <button type="submit" className="btn-primary w-full">Agregar al carrito →</button>
+          {!valida.ok && valida.motivo === 'tornasolado' && (
+            <p className="text-sm text-brand-yellow" role="status">
+              El tornasolado se hace desde {RECARGO_HOLOGRAFICO.minimo} calcos en el pedido. Te faltan {valida.faltan}.
+            </p>
+          )}
+          <button type="submit" className="btn-primary w-full" disabled={!valida.ok}>Agregar al carrito →</button>
           <p className="text-xs text-white/50 text-center">
             {archivos.length > 0
               ? `Ya tenemos tu logo. Cualquier detalle lo coordinamos por WhatsApp (${contact.whatsappDisplay}).`

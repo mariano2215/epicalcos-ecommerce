@@ -3,7 +3,7 @@
  * Todos los datos comerciales viven acá — un solo lugar para editar.
  */
 import { formatPrice } from '../lib/formato.js';
-import { TRANSFER_OFF, esCategoriaEn2x1, NEGOCIO } from './pricing.js';
+import { TRANSFER_PCT, TRANSFER_MIN_SUBTOTAL, MINIMO_CALCOS, esCategoriaEn2x1 } from './pricing.js';
 import { fraseNavidad } from '../lib/navidad.js';
 
 export const site = {
@@ -239,8 +239,12 @@ export const shippingMethods = [
 ];
 
 export const order = {
-  /** No hay pedido mínimo: se puede comprar un solo calco (catálogo o personalizado). */
-  minimumCalcos: 1,
+  /**
+   * Pedido mínimo en calcos, combinando catálogo y personalizadas (spec 047).
+   * Sale de la escalera: es el `desde` del Pack Inicial. Del 27/9 al 14/12/2026
+   * no hubo mínimo.
+   */
+  minimumCalcos: MINIMO_CALCOS,
   paymentMethods: ['Mercado Pago', 'Transferencia bancaria']
 };
 
@@ -302,9 +306,12 @@ export const devoluciones = {
  * checkout cobrando otro.
  *
  * ⚠️ El % por transferencia NUNCA se anuncia a secas: siempre con su condición
- * (`TRANSFER_OFF` la trae adentro). Es el error que ya se cometió en
- * /categorias con "10% off automático" y que el cliente descubría recién al
- * elegir medio de pago. Desde la spec 027 no hay mínimo de calcos.
+ * — desde la spec 047, el monto desde el que corre—. Es el error que ya se
+ * cometió en /categorias con "10% off automático" y que el cliente descubría
+ * recién al elegir medio de pago.
+ *
+ * Spec 047 (RF-H5): la franja dice envío y transferencia, con los montos que
+ * pidió Mariano, y nada más (salió la garantía: tiene su lugar en la ficha).
  *
  * ⚠️ Argentina se anuncia por el 2x1, NO por un %. La promo ARGENTINA 50 %
  * venció el 19/8/2026, y reactivarla la ACUMULARÍA con el 2x1: un par saldría
@@ -317,15 +324,12 @@ export function anunciosVigentes(now = Date.now(), { negocio = false } = {}) {
   return [
     // Solo en las páginas de negocio (spec 031, RF-N5): ahí es la duda #1 —
     // "¿me lo hacen con mi logo y desde cuánto?"—. En la tienda sería ruido.
-    negocio && `🏷️ Calcos con tu logo desde ${NEGOCIO.qty} unidades`,
+    negocio && `🏷️ Calcos con tu logo desde ${MINIMO_CALCOS} unidades`,
     `🚚 Envío gratis desde ${formatPrice(shipping.freeShippingThresholdRosario)} en Rosario ` +
-      `y desde ${formatPrice(shipping.freeShippingThresholdNational)} al resto del país`,
+      `y ${formatPrice(shipping.freeShippingThresholdNational)} al resto del país`,
+    `💸 ${TRANSFER_PCT}% OFF por transferencia desde ${formatPrice(TRANSFER_MIN_SUBTOTAL)}`,
     esCategoriaEn2x1('argentina', now) && '🇦🇷 2x1 en calcos de Argentina',
-    `🔄 ${devoluciones.dias} días de garantía y devolución`,
-    `💸 ${TRANSFER_OFF}, en cualquier compra`,
     // Spec 042. Va última: las fijas se leen primero y esta se va sola el 18/12.
-    // Con el 2x1 apagado la tira tiene 3 frases y la duración de la animación
-    // está pensada para 4 (ver `.anuncio-ticker__pista`): sumarla no la acelera.
     fraseNavidad(now, NAVIDAD_2026)
   ].filter(Boolean);
 }
@@ -344,15 +348,11 @@ export function anunciosVigentes(now = Date.now(), { negocio = false } = {}) {
  * entregar-digital.js y sus mails— justamente para que los pedidos ya vendidos
  * se puedan seguir entregando y reenviando. Solo se cerraron las puertas.
  *
- * `armar-pack`: despublicada el 26/8/2026 por decisión de Mariano. La escalera
- * de precios de packs de catálogo (PACK_TIERS en config/pricing.js, espejada en
- * el servidor) queda INTACTA: la sigue usando /mayorista, que comparte el
- * componente PackBuilder. Lo único que dejó de tener entrada es el armador de
- * /armar-pack. Ojo si se republica: el experimento CRO-007 (`ahorro_pack`, en
- * lib/experiments.js) sigue `active: true` y mide la card de esa página, así
- * que mientras esté despublicada no recibe tráfico.
+ * `armar-pack`: despublicada del 26/8/2026 al 14/12/2026. La spec 047 la
+ * republica: es el "Armá tu Pack Mixto" del Home y el destino de los CTA de
+ * las tarjetas de packs.
  */
-export const HIDDEN_SECTIONS = ['archivos-imprimibles', 'armar-pack'];
+export const HIDDEN_SECTIONS = ['archivos-imprimibles'];
 
 /** true si la sección está despublicada. Acepta el slug ('personalizados') o el path ('/personalizados'). */
 export const isSectionHidden = (slugOrPath) =>
@@ -424,14 +424,15 @@ export const navMenu = menuVisible([
     label: 'Mayorista',
     items: [
       { to: '/mayorista', label: 'Mayorista +100 calcos', detalle: 'Elegí 100 diseños del catálogo o subí los tuyos' },
-      { to: '/negocio', label: 'Negocio', detalle: '100 calcos con tu logo, también tornasoladas' }
+      { to: '/negocio', label: 'Negocio', detalle: 'Packs x50, x100 y x250 con tu logo' }
     ]
   },
   {
     id: 'minorista',
     label: 'Minorista',
     items: [
-      { to: '/personalizados', label: 'Personalizados', detalle: 'Con tu diseño, desde 1 calco' },
+      { to: '/armar-pack', label: 'Armá tu pack', detalle: `Desde ${MINIMO_CALCOS} calcos, combinando categorías` },
+      { to: '/personalizados', label: 'Personalizados', detalle: 'Con tu diseño, sumalas a tu pack' },
       // `verTodas`: el header la dibuja debajo de las categorías, como cierre de
       // esa lista, y no junto a Personalizados.
       { to: '/categorias', label: 'Ver todas las categorías', verTodas: true }

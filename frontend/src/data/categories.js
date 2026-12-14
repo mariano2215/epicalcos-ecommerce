@@ -1,16 +1,11 @@
 import { isSectionHidden } from '../config/site.js';
 import {
-  isMayoristaPromoActive,
-  packCyberVigente,
-  PROMO_MAYORISTA_100,
+  ESCALERA,
+  PACKS_TARJETAS,
   WHOLESALE_QTY,
-  WHOLESALE_DISCOUNT,
   IMPRIMIBLE_PRINCIPAL,
-  NEGOCIO,
   TATUAJES,
-  SIZES,
-  POLAROID_SIZES,
-  sizeLabel
+  POLAROID_SIZES
 } from '../config/pricing.js';
 
 /** Precio de arranque ("desde $X"): el tamaño/tier más barato de la lista. */
@@ -119,7 +114,8 @@ const ALL_SPECIALS = [
     to: '/personalizados',
     name: 'Personalizados',
     emoji: '🎨',
-    blurb: `Tu diseño, sin mínimo · desde ${formatPrice(desde(SIZES))}`,
+    // Spec 047: hasta el 14/12/2026 decía "sin mínimo · desde $ 1.600".
+    blurb: 'Tu diseño, sumalo a tu pack · baja con la cantidad',
     accent: 'from-fuchsia-500 to-pink-500'
   },
   {
@@ -127,11 +123,12 @@ const ALL_SPECIALS = [
     to: '/mayorista',
     name: `Pack Mayorista x${WHOLESALE_QTY}`,
     emoji: '📦',
-    // Mientras corre la promo el blurb anuncia el precio fijo; después vuelve el
-    // 50% off. Cantidad, precio y % salen de config/pricing.js.
-    blurb: isMayoristaPromoActive()
-      ? `${PROMO_MAYORISTA_100.qty} calcos a ${formatPrice(packCyberVigente(PROMO_MAYORISTA_100.qty)?.price ?? PROMO_MAYORISTA_100.price)} · 4 y 6 cm`
-      : `Armá ${WHOLESALE_QTY} calcos · ${Math.round(WHOLESALE_DISCOUNT * 100)}% off`,
+    // Spec 047: el x100 es un escalón de la escalera (la promo x100 y el 50 %
+    // mayorista se retiraron). Cantidad y precio salen de config/pricing.js.
+    blurb: (() => {
+      const p = ESCALERA.find((e) => e.desde === WHOLESALE_QTY);
+      return `${p.desde} calcos a ${formatPrice(p.desde * p.unitario)} · ${formatPrice(p.unitario)} c/u`;
+    })(),
     accent: 'from-amber-400 to-orange-500'
   },
   {
@@ -139,11 +136,10 @@ const ALL_SPECIALS = [
     to: '/negocio',
     name: 'Negocio',
     emoji: '🏪',
-    // Cantidad, tamaño y precio salen de NEGOCIO (config/pricing.js) — antes
-    // estaba escrito a mano y, a diferencia del blurb de /personalizados
-    // (que sí lo verifica personalizadosLanding.test.js), nada lo hubiera
-    // avisado si NEGOCIO.price cambiaba y este texto quedaba desactualizado.
-    blurb: `${NEGOCIO.qty} calcos de tu logo en ${sizeLabel(NEGOCIO.size)} · ${formatPrice(NEGOCIO.price)}`,
+    // Spec 047: los packs con logo son los de la escalera (x50, x100, x250);
+    // salen de PACKS_TARJETAS, no escritos a mano. El precio fijo de NEGOCIO
+    // se retiró (P-11).
+    blurb: `Tu logo troquelado · packs ${PACKS_TARJETAS.filter((p) => p.desde >= 50).map((p) => `x${p.desde}`).join(', ')}`,
     accent: 'from-sky-400 to-blue-600'
   },
   {

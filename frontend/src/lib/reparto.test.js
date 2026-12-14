@@ -28,10 +28,10 @@ const suma = (a) => a.reduce((x, y) => x + y, 0);
 afterEach(() => vi.useRealTimers());
 
 describe('las promos de la spec 017 que corren hoy', () => {
-  it('el mayorista corre; el 3x2 y el 2x1 siguen a su interruptor (los dos apagados desde el 1/10/2026)', () => {
+  it('el 3x2 y el 2x1 siguen a su interruptor (los dos apagados desde el 1/10/2026); la mayorista se retiró (spec 047)', () => {
     expect(isPromoActive()).toBe(PROMO_3X2.activa);
     expect(is2x1PromoActive()).toBe(PROMO_2X1.activa);
-    expect(isMayoristaPromoActive()).toBe(true);
+    expect(isMayoristaPromoActive()).toBe(false);
   });
 
   it('las cuatro categorías del 2x1 son las de "Los más elegidos"', () => {

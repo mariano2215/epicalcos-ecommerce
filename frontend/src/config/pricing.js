@@ -3,20 +3,247 @@
  */
 import { formatPrice } from '../lib/formato.js';
 
-/** Tamaños disponibles por calco y su precio unitario (ARS). Precio de vidriera = Mercado Pago (sin descuento). */
+/**
+ * ─── ESCALERA DE PACKS (spec 047, 14/12/2026) ─────────────────────────────────
+ *
+ * El precio de CADA calco lo decide cuántas calcos lleva el carrito ENTERO,
+ * combinando catálogo y diseños propios. No hay calcos sueltas: el mínimo es
+ * el primer escalón (10). Los "packs" del Home son metas, no productos: abren el
+ * armador con una cantidad, pero lo que se cobra lo decide esta tabla.
+ *
+ * Unitarios ENTEROS a propósito: 25 × $1.196 = $29.900 exactos. Con un % sobre
+ * un precio por tamaño el total del pack daba centavos (mismo motivo por el que
+ * existieron `pack:cyber` y `pack:mayorista100`).
+ *
+ * TOPE (P-1 = B, el "pedís 240, te llevás 250" de la spec 032): si el pack
+ * siguiente cuesta lo mismo o menos que lo que suma el carrito, se cobra ESE
+ * pack y se completa con calcos sorpresa (línea derivada `relleno:{tamano}`).
+ * Sin tope, 24 calcos ($40.560) costaban más que 25 ($29.900) y 46 viajaban
+ * gratis al país mientras que 50 no. Con el tope, agregar una calco NUNCA baja
+ * el total: `escalera.test.js` lo verifica de 1 a 1.000.
+ *
+ * 4 y 6 cm valen lo mismo; el 9 cm salió de la web (P-2: se pide por WhatsApp).
+ *
+ * ⚠️ ESPEJO OBLIGATORIO: `ESCALERA` (desde/unitario), `MINIMO_CALCOS`,
+ * `TRANSFER_MIN_SUBTOTAL`, `RECARGO_TORNASOLADO_POR_CALCO`, `calcosPorUnidad`,
+ * `recargoPorCalco`, `tamanoDeLinea`, `cotizarCalcos` y `tamanoRelleno` están
+ * escritos otra vez en netlify/functions/lib/pricing.js. Un escalón distinto de
+ * un lado rechaza el checkout con `price_mismatch`. Lo verifica
+ * `src/lib/escalera.test.js` para cada cantidad de 1 a 1.000.
+ */
+export const ESCALERA = [
+  { desde: 10, unitario: 1690, id: 'inicial', nombre: 'Pack Inicial', enTarjetas: true,
+    para: 'Para probar y regalar' },
+  { desde: 25, unitario: 1196, id: 'termo', nombre: 'Pack Termo / Regalo', enTarjetas: true,
+    para: 'Para llenar el termo y la notebook' },
+  { desde: 50, unitario: 858, id: 'epico', nombre: 'Pack Épico', enTarjetas: true, destacado: true,
+    para: 'Para fanáticos y para compartir' },
+  { desde: 100, unitario: 559, id: 'mayorista', nombre: 'Pack Mayorista / Marca', enTarjetas: true,
+    para: 'Para tu marca, tu local o reventa' },
+  { desde: 250, unitario: 450, id: 'negocio-pro', nombre: 'Pack Negocio Pro', enTarjetas: true,
+    para: 'Para eventos y negocios' },
+  // P-7 = B: sin estos dos, 1.000 calcos subían de $370.999 (spec 032) a $450.000.
+  { desde: 500, unitario: 424, id: 'x500', nombre: 'Pack x500' },
+  { desde: 1000, unitario: 371, id: 'x1000', nombre: 'Pack x1.000' }
+];
+
+/** El pedido mínimo, en calcos (catálogo + propias). Sale de la escalera, no se escribe aparte. */
+export const MINIMO_CALCOS = ESCALERA[0].desde;
+
+/** Los packs que se muestran como tarjetas (Home, armador). */
+export const PACKS_TARJETAS = ESCALERA.filter((e) => e.enTarjetas);
+
+/**
+ * El 10 % por transferencia corre desde este monto en productos, a precio de
+ * vidriera (P-3 = A). Es el total del Pack Termo: el Pack Inicial no lo tiene.
+ * ⚠️ ESPEJO: TRANSFER_MIN_SUBTOTAL en netlify/functions/lib/pricing.js.
+ */
+export const TRANSFER_MIN_SUBTOTAL = 29900;
+
+/**
+ * Tornasolado (Vinilo Holográfico): + $200 por calco, y solo con 100 calcos o
+ * más en el pedido (P-8). Reemplaza al recargo fijo de $20.000 por pack, que
+ * viajaba en su propia línea `fixed:material-holografico`.
+ * ⚠️ ESPEJO en netlify/functions/lib/pricing.js.
+ */
+export const RECARGO_TORNASOLADO_POR_CALCO = 200;
+export const TORNASOLADO_MINIMO_CALCOS = 100;
+
+/** Tamaños que se venden en la web (P-2). El 9 cm se cotiza por WhatsApp. */
+export const TAMANOS_ESCALERA = ['4cm', '6cm'];
+
+const MATERIAL_TORNASOLADO = 'vinilo-holografico';
+// Calcos de las líneas de pack de 100 que pueden seguir en un carrito guardado
+// (Promo Negocio y promo x100, retiradas por esta spec).
+const CALCOS_PACK_100 = 100;
+
+/**
+ * Cuántas calcos trae UNA unidad de esa línea. 0 = no es una línea de calcos
+ * (Polaroid, tatuajes, digitales) y no la toca la escalera.
+ *
+ * Las líneas viejas (`pack:`, `negocio:`, `volumen:`) ya no las crea ninguna
+ * pantalla, pero pueden estar en un carrito guardado: se cobran por escalera
+ * en vez de borrarlas, porque su detalle de diseños viaja en `comments` y
+ * borrarlas le vaciaría el carrito a alguien que ya eligió 100 diseños.
+ */
+export function calcosPorUnidad(lineId) {
+  const parts = String(lineId || '').split(':');
+  switch (parts[0]) {
+    case 'sticker':
+    case 'custom':
+    case 'relleno':
+      return 1;
+    case 'pack':
+      if (parts[1] === 'cyber') return Number(parts[3]) || 0;
+      if (parts[1] === 'mayorista100') return CALCOS_PACK_100;
+      return parts[1] === 'mayorista' || parts[1] === 'personalizados' ? 1 : 0;
+    case 'negocio':
+      return CALCOS_PACK_100;
+    case 'volumen':
+      return Number(parts[3]) || 0;
+    default:
+      return 0;
+  }
+}
+
+/** Cuántas calcos trae la línea entera (`{ id, quantity }`). */
+export function calcosDeLinea(linea) {
+  const q = Math.max(0, Number(linea?.quantity) || 0);
+  return calcosPorUnidad(linea?.id) * q;
+}
+
+/** Recargo por calco de la línea: el tornasolado, o 0. */
+export function recargoPorCalco(lineId) {
+  const parts = String(lineId || '').split(':');
+  const esTornasolado =
+    (parts[0] === 'custom' && parts.length >= 5 && parts[3] === MATERIAL_TORNASOLADO) ||
+    (parts[0] === 'negocio' && parts[1] === MATERIAL_TORNASOLADO) ||
+    (parts[0] === 'volumen' && parts[2] === MATERIAL_TORNASOLADO);
+  return esTornasolado ? RECARGO_TORNASOLADO_POR_CALCO : 0;
+}
+
+/** El tamaño de las calcos de la línea, o null si no es una línea de calcos. */
+export function tamanoDeLinea(lineId) {
+  const parts = String(lineId || '').split(':');
+  switch (parts[0]) {
+    case 'sticker':
+    case 'pack':
+      return parts[2] || null;
+    case 'custom':
+    case 'relleno':
+    case 'volumen':
+      return parts[1] || null;
+    case 'negocio':
+      // `negocio:vinilo-holografico:{tamano}:{ts}` lleva el tamaño; las otras
+      // dos formas eran siempre de 6 cm.
+      return parts.length >= 4 ? parts[2] : '6cm';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Cotiza un carrito de `calcos` calcos (sin contar el relleno).
+ *
+ * Con 1 a 9 devuelve el unitario del Pack Inicial y `faltanMinimo > 0`: la
+ * pantalla puede mostrar un precio, pero el pedido no se puede pagar.
+ *
+ * @returns {{ calcos: number, cobradas: number, relleno: number,
+ *   escalon: object, unitario: number, total: number, faltanMinimo: number }}
+ */
+export function cotizarCalcos(calcos) {
+  const n = Math.max(0, Math.floor(Number(calcos) || 0));
+  let i = 0;
+  while (i + 1 < ESCALERA.length && ESCALERA[i + 1].desde <= n) i++;
+  let escalon = ESCALERA[i];
+  let cobradas = n;
+  let total = n * escalon.unitario;
+  const siguiente = ESCALERA[i + 1];
+  if (n >= MINIMO_CALCOS && siguiente && siguiente.desde * siguiente.unitario <= total) {
+    escalon = siguiente;
+    cobradas = siguiente.desde;
+    total = siguiente.desde * siguiente.unitario;
+  }
+  return {
+    calcos: n,
+    cobradas,
+    relleno: cobradas - n,
+    escalon,
+    unitario: escalon.unitario,
+    total,
+    faltanMinimo: n > 0 && n < MINIMO_CALCOS ? MINIMO_CALCOS - n : 0
+  };
+}
+
+/**
+ * El tamaño de las calcos sorpresa: el que más calcos tiene en el carrito;
+ * empate (o ninguno reconocible) → 6 cm. Se ignora la propia línea de relleno.
+ */
+export function tamanoRelleno(items = []) {
+  const cuenta = {};
+  for (const linea of items || []) {
+    const id = String(linea?.id || '');
+    if (id.startsWith('relleno:')) continue;
+    const tam = tamanoDeLinea(id);
+    if (!TAMANOS_ESCALERA.includes(tam)) continue;
+    cuenta[tam] = (cuenta[tam] || 0) + calcosDeLinea(linea);
+  }
+  const c4 = cuenta['4cm'] || 0;
+  const c6 = cuenta['6cm'] || 0;
+  return c4 > c6 ? '4cm' : '6cm';
+}
+
+/** Precio de UNA unidad de una línea de calcos con ese unitario de escalón. */
+export function precioCalcoLinea(lineId, unitario) {
+  return calcosPorUnidad(lineId) * (unitario + recargoPorCalco(lineId));
+}
+
+/**
+ * Solo frontend (no es espejo): el próximo escalón que se desbloquea sumando
+ * calcos, y cuántas faltan. Con el tope el desbloqueo llega ANTES del `desde`
+ * del pack (con 36 calcos ya se cobra el x50), así que se busca el primer
+ * carrito que cambia de escalón en vez de restar contra `desde`.
+ * @returns {null | { escalon: object, faltan: number }}
+ */
+export function proximoEscalon(calcos) {
+  const n = Math.max(0, Math.floor(Number(calcos) || 0));
+  if (n < MINIMO_CALCOS) return { escalon: ESCALERA[0], faltan: MINIMO_CALCOS - n };
+  const actual = cotizarCalcos(n).escalon;
+  const idx = ESCALERA.indexOf(actual);
+  if (idx === ESCALERA.length - 1) return null;
+  for (let k = n + 1; k <= ESCALERA[idx + 1].desde; k++) {
+    const e = cotizarCalcos(k).escalon;
+    if (e !== actual) return { escalon: e, faltan: k - n };
+  }
+  return null;
+}
+
+/** % de ahorro por calco contra el Pack Inicial (P-5 = B: nunca contra un precio que no se cobra). */
+export function ahorroVsInicial(unitario) {
+  return Math.round((1 - unitario / ESCALERA[0].unitario) * 100);
+}
+
+/** El ahorro más alto entre los packs de las tarjetas: el "hasta X %" del título. */
+export const AHORRO_MAXIMO_TARJETAS = Math.max(...PACKS_TARJETAS.map((p) => ahorroVsInicial(p.unitario)));
+
+/**
+ * Tamaños disponibles por calco. `price` es el unitario del Pack Inicial en los
+ * dos: es lo que se ve con el carrito vacío. El precio real lo decide el
+ * carrito (`cotizarCalcos`). Antes: 4 cm $1.600 · 6 cm $2.100 · 9 cm $2.650.
+ */
 export const SIZES = [
-  { id: '4cm', label: '4 cm', price: 1600 },
-  { id: '6cm', label: '6 cm', price: 2100 },
-  { id: '9cm', label: '9 cm', price: 2650 }
+  { id: '4cm', label: '4 cm', price: ESCALERA[0].unitario },
+  { id: '6cm', label: '6 cm', price: ESCALERA[0].unitario }
 ];
 
 export const DEFAULT_SIZE = '6cm';
 
 /**
  * Descuento por transferencia bancaria: 10 % a TODO producto del pedido
- * —calcos, personalizados, packs, Negocio, holográfico, Polaroid, tatuajes,
- * imprimibles—, desde 1 unidad. No toca el envío. Pagando con Mercado Pago el
- * precio es siempre el de vidriera.
+ * —calcos, Polaroid, tatuajes, imprimibles—, cuando los productos suman
+ * `TRANSFER_MIN_SUBTOTAL` ($29.900) o más a precio de vidriera (spec 047: antes
+ * corría desde 1 unidad). No toca el envío. Pagando con Mercado Pago el precio
+ * es siempre el de vidriera.
  *
  * Historia: hasta el 26/9/2026 era un 10 % "por volumen" (solo calcos de
  * catálogo y desde 10, BULK_THRESHOLD); la spec 027 lo llevó a 15 % a todo
@@ -34,8 +261,13 @@ export const TRANSFER_DISCOUNT = 0.1;
 export const TRANSFER_PAYMENT_METHOD = 'transferencia';
 /** El % para mostrar: `10`. */
 export const TRANSFER_PCT = Math.round(TRANSFER_DISCOUNT * 100);
-/** El beneficio en una frase corta, con la condición adentro (nunca "20% off" a secas). */
-export const TRANSFER_OFF = `${TRANSFER_PCT}% OFF pagando por transferencia`;
+/** La condición del 10 % en palabras: "desde $ 29.900". Se lee de acá, nunca se escribe a mano. */
+export const TRANSFER_DESDE = `desde ${formatPrice(TRANSFER_MIN_SUBTOTAL)}`;
+/**
+ * El beneficio en una frase corta, con TODA la condición adentro: el medio de
+ * pago y, desde la spec 047, el monto mínimo (nunca "10% off" a secas).
+ */
+export const TRANSFER_OFF = `${TRANSFER_PCT}% OFF pagando por transferencia ${TRANSFER_DESDE}`;
 
 /**
  * Cupones de descuento sobre calcos sueltos (type === 'sticker'). Un cupón de %
@@ -562,8 +794,12 @@ export const PROMO_MAYORISTA_100 = {
    * de tiempo sin tocar la fecha (y para volver a subirla sin recordar cuál era).
    * ⚠️ ESPEJADO en netlify/functions/lib/pricing.js (MAYORISTA100_ACTIVA): si acá
    * queda en false y allá no, el servidor sigue aceptando la línea del pack.
+   *
+   * APAGADA el 14/12/2026 por la spec 047: 100 calcos ahora son el Pack
+   * Mayorista / Marca de la escalera. Una línea `pack:mayorista100` guardada
+   * se cobra por escalera (ver `calcosPorUnidad`).
    */
-  activa: true,
+  activa: false,
   /**
    * `null` = sin fecha de fin (spec 017, 7/9/2026). Antes cerraba el 14/8/2026.
    * Se apaga con `activa: false`. Sin `endsAt` el banner de /mayorista va SIN
@@ -861,90 +1097,23 @@ export const PERSONALIZADOS_MIN = 10;
 export const PERSONALIZADOS_DISCOUNT = 0.10;
 
 /**
- * Promo Negocio: 100 calcos de un solo diseño en 6 cm, precio fijo.
- * `listPrice` es el precio de lista tachado (solo display, no se cobra);
- * `price` es el que viaja al checkout y está espejado en netlify/functions/lib/pricing.js.
- */
-export const NEGOCIO = { qty: 100, size: '6cm', price: 52999, listPrice: 127999 };
-
-/**
- * ─── ESCALA DE PRECIOS POR VOLUMEN (spec 032, 5/10/2026) ──────────────────────
- * Mariano: "mientras más cantidad, más barato te sale, lo único que se
- * mantiene es la calidad". Tabla aprobada el 5/10/2026 ("Opción B"): cada
- * escalón baja el precio POR CALCO 10 / 20 / 30 % contra el de 100, y el de
- * 100 es el que ya se cobraba (Promo Negocio / promo x100), que pasa a ser el
- * precio fijo de negocio. Montos TOTALES, redondeados a …999.
+ * Calcos con tu logo para negocios: 100 de un solo diseño en 6 cm.
  *
- * SIN 9 cm: Mariano sacó el 9 cm de la venta por mayor (sigue suelto). Vinilo
- * blanco y DTF UV comparten fila (valen lo mismo, como sueltas); el
- * holográfico tiene la suya, con el recargo del material adentro.
- *
- * La línea del carrito es `volumen:{tamano}:{material}:{cantidad}:{ts}` con
- * `quantity: 1`: la cantidad va en el id porque el precio depende del total
- * (no es unitario × cantidad) y el servidor solo confía en el id.
- *
- * ⚠️ ESPEJO OBLIGATORIO en netlify/functions/lib/pricing.js (ESCALA_VOLUMEN y
- * precioVolumen). Un escalón distinto en un lado rechaza el checkout con
- * `price_mismatch`. Lo verifica `src/lib/escalaVolumen.test.js` para cada
- * cantidad de 100 a 1.000.
+ * Desde la spec 047 NO tiene precio propio: `price` es lo que cobra la escalera
+ * por 100 calcos (Pack Mayorista / Marca), derivado para que ninguna pantalla
+ * lo escriba a mano. Antes era una promo de precio fijo ($52.999) con un
+ * tachado de $127.999; el tachado se fue con ella (P-5: nunca contra un precio
+ * que no se cobra). La línea `negocio:` se cobra por escalera en el carrito,
+ * así que si el pedido suma más calcos, baja sola.
  */
-export const ESCALA_ESCALONES = [100, 250, 500, 1000];
-export const ESCALA_VOLUMEN = {
-  '4cm': { 100: 52999, 250: 118999, 500: 211999, 1000: 370999 },
-  '6cm': { 100: 52999, 250: 118999, 500: 211999, 1000: 370999 },
-  holografico: { 100: 72999, 250: 163999, 500: 291999, 1000: 510999 }
-};
-/** Materiales de la escala: los mismos ids que `MATERIALES` de config/personalizados.js. */
-export const ESCALA_MATERIALES = ['vinilo-blanco', 'dtf-uv', 'vinilo-holografico'];
-export const ESCALA_MIN = ESCALA_ESCALONES[0];
-export const ESCALA_MAX = ESCALA_ESCALONES[ESCALA_ESCALONES.length - 1];
+export const NEGOCIO = { qty: 100, size: '6cm', price: 100 * cotizarCalcos(100).unitario };
 
-/** La fila de la escala para un tamaño y material, o `null` si no se vende por mayor (9 cm). */
-export function filaEscala(tamano, material = 'vinilo-blanco') {
-  if (!ESCALA_MATERIALES.includes(material)) return null;
-  if (!ESCALA_VOLUMEN[tamano]) return null;
-  return material === 'vinilo-holografico' ? ESCALA_VOLUMEN.holografico : ESCALA_VOLUMEN[tamano];
-}
-
-/**
- * % de descuento de un escalón contra el de 100 (lo que muestra la web: 10 /
- * 20 / 30). Sale del MONTO, nunca escrito a mano: si cambia un escalón, cambia
- * el %. El de 100 da 0 — ahí la web muestra MUESTRA GRATIS, no un %.
+/*
+ * La escala por volumen de la spec 032 (`volumen:{tamano}:{material}:{cantidad}:{ts}`,
+ * 100/250/500/1.000 a precio cerrado) se retiró con la spec 047: la escalera
+ * de packs cubre esas cantidades. Una línea `volumen:` guardada se cobra por
+ * escalera según su cantidad (ver `calcosPorUnidad`).
  */
-export function pctEscalon(fila, escalon) {
-  if (!fila?.[escalon] || !fila[ESCALA_MIN]) return 0;
-  const unitario = fila[escalon] / escalon;
-  const base = fila[ESCALA_MIN] / ESCALA_MIN;
-  return Math.round((1 - unitario / base) * 100);
-}
-
-/**
- * Precio de un pedido por volumen. Entre escalones se cobra el precio por
- * calco del escalón alcanzado; si el escalón siguiente cuesta lo mismo o menos,
- * se cotiza ESE y el cliente se lleva su cantidad ("pedís 240, te llevás 250").
- * Así agregar una calco nunca baja el total (lo verifica el test).
- *
- * @returns {null | { total: number, cantidadLlevada: number, escalon: number,
- *   unitario: number, pct: number }} `null` fuera de la escala (menos de 100,
- *   más de 1.000, 9 cm o material desconocido)
- */
-export function precioVolumen({ tamano, material = 'vinilo-blanco', cantidad }) {
-  const fila = filaEscala(tamano, material);
-  const q = Number(cantidad);
-  if (!fila || !Number.isInteger(q) || q < ESCALA_MIN || q > ESCALA_MAX) return null;
-  let i = ESCALA_ESCALONES.length - 1;
-  while (ESCALA_ESCALONES[i] > q) i--;
-  let escalon = ESCALA_ESCALONES[i];
-  let total = Math.round((q * fila[escalon]) / escalon);
-  let cantidadLlevada = q;
-  const siguiente = ESCALA_ESCALONES[i + 1];
-  if (siguiente && fila[siguiente] <= total) {
-    escalon = siguiente;
-    total = fila[siguiente];
-    cantidadLlevada = siguiente;
-  }
-  return { total, cantidadLlevada, escalon, unitario: Math.round(total / cantidadLlevada), pct: pctEscalon(fila, escalon) };
-}
 
 /**
  * ─── EPICYBER WEEK 2026 (spec 036) ────────────────────────────────────────────
@@ -1046,17 +1215,16 @@ export function packCyberDeLinea(lineId) {
 /**
  * Lo que esa cantidad cuesta sin campaña: el ancla del tachado y del %.
  *
- * Abajo de 100, lista × cantidad. Desde 100, la escala de la spec 032 y NO la
- * lista: 100 calcos ya se venden a $52.999, así que tachar $160.000 sería un
- * descuento inventado. Es la cuenta más baja de las dos que hay: un cliente
- * puede comprar 300 hoy a 3 × $52.999, y la escala da menos.
+ * Desde la spec 047, lo que cobra la escalera por esas calcos (con el tope, si
+ * corresponde). Antes era lista × cantidad abajo de 100 y la escala de la 032
+ * arriba: tachar un precio que nadie paga sería un descuento inventado, y hoy
+ * el precio que se paga es el de la escalera.
  *
  * @returns {number|null} `null` si no es un pack de la campaña
  */
 export function precioHabitualPack({ qty, size }) {
   if (!CYBER.sizes.includes(size) || !CYBER.packs.some((p) => p.qty === qty)) return null;
-  if (qty < ESCALA_MIN) return priceForSize(size) * qty;
-  return precioVolumen({ tamano: size, cantidad: qty })?.total ?? null;
+  return cotizarCalcos(qty).total;
 }
 
 /** Precio vigente del pack: el de campaña si corre y está aprobado; si no, el habitual. */

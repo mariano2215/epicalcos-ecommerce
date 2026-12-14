@@ -33,6 +33,7 @@
 import { digitalDeliveries, needsManualDelivery, tieneArchivosDigitales, linkEntrega } from './digital.js';
 import { REGALO_CYBER, rangoCompra } from './regaloCyber.js';
 import { esPedidoVolumen, PRODUCCION_VOLUMEN, PRODUCCION_VOLUMEN_DESDE } from './plazoProduccion.js';
+import { cotizarCalcos, calcosDeLinea } from './pricing.js';
 
 const DEFAULT_TO = 'epicalcos@gmail.com';
 const DEFAULT_FROM = 'EPICALCOS <onboarding@resend.dev>';
@@ -192,9 +193,35 @@ function bankTransferText() {
   return `  CVU: ${BANK_TRANSFER.cvu}\n  Alias: ${BANK_TRANSFER.alias}\n  Titular: ${BANK_TRANSFER.titular}`;
 }
 
+/**
+ * El escalón del pedido y las calcos sorpresa (spec 047, RF-X3), para el mail,
+ * Notion y el CRM. Se recalcula desde las líneas con la MISMA escalera que
+ * cobró: el relleno no cuenta para el escalón (igual que en la validación).
+ * `null` si el pedido no tiene calcos (solo Polaroid, tatuajes…).
+ */
+export function resumenPack(items) {
+  const lineas = (items || []).filter((i) => i.id !== 'shipping');
+  const esRelleno = (i) => String(i.id || '').startsWith('relleno:');
+  const calcos = lineas.filter((i) => !esRelleno(i)).reduce((a, i) => a + calcosDeLinea(i), 0);
+  if (!calcos) return null;
+  const relleno = lineas.filter(esRelleno).reduce((a, i) => a + (Number(i.quantity) || 0), 0);
+  const cot = cotizarCalcos(calcos);
+  return { escalon: cot.escalon.desde, calcos: calcos + relleno, relleno };
+}
+
+export function packTexto(items) {
+  const p = resumenPack(items);
+  if (!p) return '';
+  return (
+    `📦 Escalón x${p.escalon} · ${p.calcos} calcos` +
+    (p.relleno ? ` (incluye ${p.relleno} sorpresa${p.relleno === 1 ? '' : 's'})` : '')
+  );
+}
+
 function itemsText(items) {
   if (!items?.length) return '—';
-  return items
+  const pack = packTexto(items);
+  return (pack ? `${pack}\n` : '') + items
     .map(
       (i) =>
         `• ${i.title} x${i.quantity} — ${money(
@@ -206,7 +233,11 @@ function itemsText(items) {
 
 function itemsHtml(items) {
   if (!items?.length) return '<tr><td colspan="3">—</td></tr>';
-  return items
+  const pack = packTexto(items);
+  const filaPack = pack
+    ? `<tr><td colspan="3" style="padding:6px 10px;border-bottom:1px solid #eee;background:#fafafa"><strong>${esc(pack)}</strong></td></tr>`
+    : '';
+  return filaPack + items
     .map(
       (i) => `
       <tr>

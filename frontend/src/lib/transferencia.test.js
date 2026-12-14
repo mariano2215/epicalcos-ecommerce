@@ -1,20 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   SIZES,
-  NEGOCIO,
   TATUAJES,
   IMPRIMIBLES,
   POLAROID_SIZES,
   POLAROID_VOLUMEN_OFF_PACK,
   POLAROID_IMAN_POR_FOTO,
   POLAROID_FOTOS_POR_PACK,
-  PROMO_MAYORISTA_100,
   TRANSFER_DISCOUNT,
+  TRANSFER_MIN_SUBTOTAL,
   PROMO_3X2,
-  priceForSize,
+  PACKS_TARJETAS,
+  cotizarCalcos,
   round
 } from '../config/pricing.js';
-import { RECARGO_HOLOGRAFICO } from '../config/personalizados.js';
 import { shipping } from '../config/site.js';
 import { precioBaseVigente, conPrecioVigente } from './precioVigente.js';
 import { validateAndPriceOrder } from '../../../netlify/functions/lib/pricing.js';
@@ -24,13 +23,12 @@ import { validateAndPriceOrder } from '../../../netlify/functions/lib/pricing.js
 const con3x2 = it.runIf(PROMO_3X2.activa);
 
 /**
- * Spec 029 (1/10/2026): precios +10 % y 20 % OFF por transferencia en cualquier
- * compra, desde 1 unidad, sobre TODO producto. Estos son los criterios de
- * `specs/029-precios-mas-10-y-transferencia-20/acceptance.md` contra el
- * servidor real.
+ * Transferencia contra el servidor real. Spec 029 (1/10/2026): sobre TODO
+ * producto; 10 % desde el 5/10/2026. Spec 047 (14/12/2026): desde un pedido de
+ * $29.900 a precio de vidriera (el Pack Termo), y ya no "desde 1 calco".
  *
- * Hasta el 1/10/2026 este archivo verificaba la tabla de la spec 027 (+20 % y
- * 15 %); la 029 la reemplazó entera, y los casos siguen siendo los mismos.
+ * Hasta el 14/12/2026 este archivo verificaba la tabla de precios de la 029;
+ * la escalera de la 047 la reemplazó (ver escalera.test.js).
  */
 
 /** Sin promos por fecha vivas (3x2/2x1/mayorista arrancan el 7/9/2026). */
@@ -38,6 +36,8 @@ const SIN_PROMOS = new Date('2026-08-29T12:00:00-03:00');
 const T = TRANSFER_DISCOUNT;
 const retiro = { methodValue: 'retiro' };
 const conT = (precio) => round(precio * (1 - T));
+/** Precio por calco de un carrito de `n` calcos (spec 047). */
+const U = (n) => cotizarCalcos(n).unitario;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -45,18 +45,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe('AC-1 · la tabla de precios de la spec 029 (requirements §9.1)', () => {
-  it('calcos por tamaño', () => {
-    expect(Object.fromEntries(SIZES.map((s) => [s.id, s.price]))).toEqual({ '4cm': 1600, '6cm': 2100, '9cm': 2650 });
+describe('AC-1 · los precios de la spec 047 (requirements §9.1)', () => {
+  it('las calcos de 4 y 6 cm valen lo mismo, y el 9 cm salió de la web', () => {
+    expect(Object.fromEntries(SIZES.map((s) => [s.id, s.price]))).toEqual({ '4cm': 1690, '6cm': 1690 });
   });
 
-  it('packs, Negocio, holográfico, tatuajes, imprimibles', () => {
-    expect(PROMO_MAYORISTA_100.price).toBe(52999);
-    expect(NEGOCIO).toMatchObject({ price: 52999, listPrice: 127999 });
-    expect(RECARGO_HOLOGRAFICO.precio).toBe(20000);
-    expect(NEGOCIO.price + RECARGO_HOLOGRAFICO.precio).toBe(72999); // pack holográfico completo
+  it('los cinco packs de las tarjetas, con su precio por transferencia', () => {
+    expect(PACKS_TARJETAS.map((p) => [p.desde, cotizarCalcos(p.desde).total])).toEqual([
+      [10, 16900],
+      [25, 29900],
+      [50, 42900],
+      [100, 55900],
+      [250, 112500]
+    ]);
+    // Redondeo POR CALCO, igual que el checkout (requirements §9.1).
+    expect([25, 50, 100, 250].map((n) => n * conT(U(n)))).toEqual([26900, 38600, 50300, 101250]);
+  });
+
+  it('tatuajes e imprimibles no cambian', () => {
     expect(TATUAJES.price).toBe(16000);
-    expect(IMPRIMIBLES.find((p) => p.id === 'pack-stickers')).toMatchObject({ price: 12999, listPrice: 52999 });
+    expect(IMPRIMIBLES.find((p) => p.id === 'pack-stickers')).toMatchObject({ price: 12999 });
   });
 
   it('Polaroid y su descuento por volumen', () => {
@@ -84,65 +92,78 @@ describe('AC-1 · la tabla de precios de la spec 029 (requirements §9.1)', () =
   });
 });
 
-// Desde el 5/10/2026 la transferencia es 10 % (era 20 % con la spec 029). Las
-// reglas de alcance no cambiaron —todo producto, desde 1, sin tocar el envío—:
-// estos tests siguen verificando eso, con el número nuevo.
-describe('AC-2…4 · 10 % por transferencia, desde 1, sobre todo producto, sin tocar el envío', () => {
-  it('AC-2 · 1 calco de 6 cm: $2.100 → $1.890', () => {
+// Desde el 5/10/2026 la transferencia es 10 % (era 20 % con la spec 029).
+// Desde la spec 047, desde $29.900 a precio de vidriera (antes, desde 1 calco).
+describe('10 % por transferencia desde $29.900, sobre todo producto, sin tocar el envío', () => {
+  const calcos = (n, unit_price, id = 'sticker:marvel-1:6cm') => ({ id, title: 'M', quantity: n, unit_price });
+  const porTransferencia = (items, extra = {}) =>
+    validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'transferencia', ...extra });
+
+  it('el umbral es el Pack Termo', () => {
     expect(TRANSFER_DISCOUNT).toBe(0.1);
-    const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 1, unit_price: 1890 }],
-      shipping: retiro,
-      paymentMethod: 'transferencia'
-    });
-    expect(res.ok).toBe(true);
-    expect(res.itemsTotal).toBe(1890);
-    expect(conT(priceForSize('6cm'))).toBe(1890);
+    expect(TRANSFER_MIN_SUBTOTAL).toBe(29900);
+    expect(TRANSFER_MIN_SUBTOTAL).toBe(cotizarCalcos(25).total);
   });
 
-  it('AC-3 · packs, Negocio, holográfico, Polaroid, tatuajes, imprimibles y personalizados: −10 %', () => {
-    const p6 = priceForSize('6cm');
+  it('con 17 calcos (vidriera $28.730) no corre, ni aunque se pague por transferencia', () => {
+    // 17 y no 24: de 18 a 24 el tope ya cobra el Pack Termo con relleno.
+    expect(cotizarCalcos(17).relleno).toBe(0);
+    expect(17 * U(17)).toBeLessThan(TRANSFER_MIN_SUBTOTAL);
+    expect(porTransferencia([calcos(17, U(17))]).ok).toBe(true);
+    expect(porTransferencia([calcos(17, conT(U(17)))]).error).toBe('price_mismatch');
+  });
+
+  it('con 25 calcos ($29.900 justos) corre: $26.900', () => {
+    const res = porTransferencia([calcos(25, conT(U(25)))]);
+    expect(res.ok).toBe(true);
+    expect(res.itemsTotal).toBe(26900);
+  });
+
+  it('el umbral mira el pedido ENTERO: calcos + tatuajes pasan los $29.900 aunque las calcos solas no', () => {
+    // 10 calcos ($16.900) + 1 hoja de tatuajes ($16.000) = $32.900.
+    const res = porTransferencia([
+      calcos(10, conT(U(10))),
+      { id: 'fixed:tatuajes-hoja', title: 'T', quantity: 1, unit_price: conT(TATUAJES.price) }
+    ]);
+    expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
+  });
+
+  it('alcanza a packs guardados, Polaroid, tatuajes, imprimibles y personalizados: −10 %', () => {
     const iman7x10 = POLAROID_SIZES.find((s) => s.id === '7x10').priceIman;
+    // 100 + 10 + 5 = 115 calcos: escalón x100.
+    const u = U(115);
     const lineas = [
-      { id: 'pack:mayorista:6cm:1', quantity: 100, base: round(p6 * 0.5) },
-      { id: 'pack:personalizados:6cm:1', quantity: 10, base: round(p6 * 0.9) },
-      { id: 'negocio:1', quantity: 1, base: NEGOCIO.price },
-      { id: 'negocio:vinilo-holografico:4cm:7', quantity: 1, base: NEGOCIO.price },
-      { id: 'fixed:material-holografico:7', quantity: 1, base: RECARGO_HOLOGRAFICO.precio },
+      { id: 'pack:mayorista:6cm:1', quantity: 100, base: u },
+      { id: 'pack:personalizados:6cm:1', quantity: 10, base: u },
       { id: 'fixed:tatuajes-hoja', quantity: 1, base: TATUAJES.price },
       { id: 'fixed:polaroid-x10-7x10-iman', quantity: 2, base: iman7x10 - POLAROID_VOLUMEN_OFF_PACK },
-      { id: 'custom:6cm:silueta:vinilo-blanco:f1', quantity: 5, base: p6 }
+      { id: 'custom:6cm:silueta:vinilo-blanco:f1', quantity: 5, base: u },
+      { id: `digital:${IMPRIMIBLES[0].id}`, quantity: 1, base: IMPRIMIBLES[0].price }
     ];
-    const res = validateAndPriceOrder({
-      items: lineas.map((l) => ({ id: l.id, title: l.id, quantity: l.quantity, unit_price: conT(l.base) })),
-      shipping: retiro,
-      paymentMethod: 'transferencia'
-    });
+    const res = porTransferencia(lineas.map((l) => ({ id: l.id, title: l.id, quantity: l.quantity, unit_price: conT(l.base) })));
     expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
     expect(res.itemsTotal).toBe(lineas.reduce((a, l) => a + conT(l.base) * l.quantity, 0));
+  });
 
-    // Un pedido de solo archivos también.
+  it('un pedido de solo archivos ($12.999) no llega al umbral', () => {
     const digital = IMPRIMIBLES[0];
-    const soloDigital = validateAndPriceOrder({
-      items: [{ id: `digital:${digital.id}`, title: 'x', quantity: 1, unit_price: conT(digital.price) }],
-      shipping: retiro,
-      paymentMethod: 'transferencia'
-    });
-    expect(soloDigital.ok).toBe(true);
+    const linea = (unit_price) => [{ id: `digital:${digital.id}`, title: 'x', quantity: 1, unit_price }];
+    expect(porTransferencia(linea(digital.price)).ok).toBe(true);
+    expect(porTransferencia(linea(conT(digital.price))).error).toBe('price_mismatch');
   });
 
   it('con Mercado Pago, ninguno de esos tiene descuento', () => {
     const res = validateAndPriceOrder({
-      items: [{ id: 'fixed:tatuajes-hoja', title: 'x', quantity: 1, unit_price: conT(TATUAJES.price) }],
+      items: [calcos(25, conT(U(25)))],
       shipping: retiro,
       paymentMethod: 'mercadopago'
     });
     expect(res.error).toBe('price_mismatch');
   });
 
-  it('AC-4 · el envío se cobra entero', () => {
+  it('el envío se cobra entero', () => {
     const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 1, unit_price: conT(priceForSize('6cm')) }],
+      items: [calcos(25, conT(U(25)))],
       shipping: { methodValue: 'envio', name: 'A', address: 'B', zip: '2000', city: 'Rosario', province: 'Santa Fe' },
       paymentMethod: 'transferencia'
     });
@@ -151,11 +172,21 @@ describe('AC-2…4 · 10 % por transferencia, desde 1, sobre todo producto, sin 
   });
 });
 
-describe('AC-5…7 · cómo se combina', () => {
-  it('AC-5 · EPICA10 + transferencia = 20 %', () => {
-    const p6 = priceForSize('6cm');
+describe('cómo se combina', () => {
+  it('EPICA10 + transferencia = 20 %', () => {
     const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 1, unit_price: round(p6 * 0.8) }],
+      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 25, unit_price: round(U(25) * 0.8) }],
+      shipping: retiro,
+      paymentMethod: 'transferencia',
+      couponCode: 'EPICA10',
+      couponIssuedAt: Date.now()
+    });
+    expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
+  });
+
+  it('EPICA10 abajo del umbral: solo el cupón', () => {
+    const res = validateAndPriceOrder({
+      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 10, unit_price: round(U(10) * 0.9) }],
       shipping: retiro,
       paymentMethod: 'transferencia',
       couponCode: 'EPICA10',
@@ -166,13 +197,12 @@ describe('AC-5…7 · cómo se combina', () => {
 
   // Con 10 % de transferencia, transferencia + EPICA10 suman 20 %: el tope de
   // 30 % ya no muerde, pero se sigue verificando que los dos entren enteros.
-  con3x2('AC-5b · con el 3x2, EPICA10 + transferencia = 20 % encima (bajo el tope de 30 %)', () => {
+  con3x2('con el 3x2, EPICA10 + transferencia = 20 % encima (bajo el tope de 30 %)', () => {
     vi.setSystemTime(new Date('2026-09-10T12:00:00-03:00'));
     expect(PROMO_3X2.percentCap).toBe(0.3);
-    const p6 = priceForSize('6cm');
-    const unit = round(p6 * (2 / 3) * 0.8);
+    const unit = round(U(30) * (2 / 3) * 0.8);
     const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 3, unit_price: unit }],
+      items: [{ id: 'sticker:marvel-1:6cm', title: 'M', quantity: 30, unit_price: unit }],
       shipping: retiro,
       paymentMethod: 'transferencia',
       couponCode: 'EPICA10',
@@ -181,10 +211,10 @@ describe('AC-5…7 · cómo se combina', () => {
     expect(res.ok).toBe(true);
   });
 
-  it('AC-6 · EPI50 + transferencia: ningún 10 %, en ninguna línea', () => {
+  it('EPI50 + transferencia: ningún 10 %, en ninguna línea', () => {
     const res = validateAndPriceOrder({
       items: [
-        { id: 'sticker:marvel-1:6cm', title: 'M', quantity: 1, unit_price: round(priceForSize('6cm') * 0.5) },
+        { id: 'sticker:marvel-1:6cm', title: 'M', quantity: 25, unit_price: round(U(25) * 0.5) },
         { id: 'fixed:tatuajes-hoja', title: 'T', quantity: 1, unit_price: TATUAJES.price }
       ],
       shipping: retiro,
@@ -195,12 +225,11 @@ describe('AC-5…7 · cómo se combina', () => {
   });
 
   // Argentina venció el 19/8/2026; el caso queda por si se reactiva (sumaría
-  // 50 % + 10 % = 60 %; con el 20 % de entonces daba 70 %, que es justo por qué
-  // no se reactivó en septiembre).
+  // 50 % + 10 % = 60 %).
   it('Argentina + transferencia = 60 %', () => {
     vi.setSystemTime(new Date('2026-08-18T12:00:00-03:00')); // promo Argentina viva
     const res = validateAndPriceOrder({
-      items: [{ id: 'sticker:argentina-72:6cm', title: 'A', quantity: 1, unit_price: round(priceForSize('6cm') * 0.4) }],
+      items: [{ id: 'sticker:argentina-72:6cm', title: 'A', quantity: 25, unit_price: round(U(25) * 0.4) }],
       shipping: retiro,
       paymentMethod: 'transferencia'
     });
@@ -210,31 +239,30 @@ describe('AC-5…7 · cómo se combina', () => {
 
 describe('AC-9 · un carrito guardado con los precios de antes se cobra al precio nuevo', () => {
   /**
-   * Líneas tal como quedaron en localStorage el 30/9, con el `basePrice` de la
-   * spec 027 (hasta el 1/10/2026 este bloque usaba los de antes de la 027).
+   * Líneas tal como pueden haber quedado en localStorage antes de la spec 047,
+   * con los `basePrice` de la 029. Las de calcos ya no guardan un precio que
+   * sirva: lo pone la escalera con el carrito entero.
    */
   const guardado = [
-    { id: 'sticker:goku-1:6cm', type: 'sticker', basePrice: 1900, quantity: 2 },
-    { id: 'custom:4cm:silueta:vinilo-blanco:f1', type: 'custom', basePrice: 1450, quantity: 3 },
-    { id: 'pack:mayorista:9cm:1', type: 'pack', basePrice: 1200, quantity: 100 },
-    { id: 'pack:personalizados:6cm:2', type: 'pack', basePrice: 1710, quantity: 10 },
-    { id: 'negocio:3', type: 'negocio', basePrice: 47999, quantity: 1 },
-    { id: 'negocio:vinilo-holografico:6cm:4', type: 'negocio', basePrice: 47999, quantity: 1 },
-    { id: 'fixed:material-holografico:4', type: 'fixed', basePrice: 18000, quantity: 1 },
+    { id: 'sticker:goku-1:6cm', type: 'sticker', basePrice: 2100, quantity: 2 },
+    { id: 'custom:4cm:silueta:vinilo-blanco:f1', type: 'custom', basePrice: 1600, quantity: 3 },
+    { id: 'pack:mayorista:6cm:1', type: 'pack', basePrice: 1050, quantity: 100 },
+    { id: 'pack:personalizados:6cm:2', type: 'pack', basePrice: 1890, quantity: 10 },
+    { id: 'negocio:3', type: 'negocio', basePrice: 52999, quantity: 1 },
+    { id: 'pack:mayorista100:4cm:1', type: 'pack', basePrice: 52999, quantity: 1 },
     { id: 'fixed:tatuajes-hoja', type: 'fixed', basePrice: 14500, quantity: 1 },
     { id: 'fixed:polaroid-x10-9x13-iman:1757', type: 'fixed', basePrice: 25000, quantity: 1 },
     { id: 'digital:pack-stickers', type: 'digital', basePrice: 11999, quantity: 1 }
   ];
 
-  it('precioBaseVigente devuelve el de lista de hoy para cada tipo de línea', () => {
+  it('precioBaseVigente: las calcos al Pack Inicial (referencia) y los fijos a su lista', () => {
     expect(guardado.map(precioBaseVigente)).toEqual([
-      2100,
-      1600,
-      1325, // 2.650 × 50 %
-      1890, // 2.100 × 90 %
-      52999,
-      52999,
-      20000,
+      1690,
+      1690,
+      1690,
+      1690,
+      100 * 1690, // negocio: 100 calcos
+      100 * 1690, // pack x100: 100 calcos
       16000,
       27500,
       12999
@@ -247,17 +275,18 @@ describe('AC-9 · un carrito guardado con los precios de antes se cobra al preci
     expect(conPrecioVigente(rara)).toBe(rara); // la misma línea, sin copiar
   });
 
-  it('el carrito refrescado pasa el checkout del servidor (sin price_mismatch)', () => {
-    const items = guardado.map(conPrecioVigente).map((l) => ({
-      id: l.id,
-      title: l.id,
-      quantity: l.quantity,
-      unit_price: l.basePrice
-    }));
+  it('el carrito guardado, re-cotizado por la escalera, pasa el checkout del servidor', () => {
+    // 2 + 3 + 100 + 10 + 100 + 100 = 315 calcos: escalón x250 ($450).
+    const u = U(315);
+    const items = guardado.map(conPrecioVigente).map((l) => {
+      const n = l.id.startsWith('negocio:') || l.id.startsWith('pack:mayorista100') ? 100 : 1;
+      const esCalco = /^(sticker|custom|pack|negocio):/.test(l.id);
+      return { id: l.id, title: l.id, quantity: l.quantity, unit_price: esCalco ? n * u : l.basePrice };
+    });
     const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
 
-    // Y el mismo carrito SIN refrescar, como pasaba antes, se rechaza.
+    // Y el mismo carrito con los precios guardados, sin re-cotizar, se rechaza.
     const viejo = guardado.map((l) => ({ id: l.id, title: l.id, quantity: l.quantity, unit_price: l.basePrice }));
     expect(validateAndPriceOrder({ items: viejo, shipping: retiro, paymentMethod: 'mercadopago' }).error).toBe('price_mismatch');
   });

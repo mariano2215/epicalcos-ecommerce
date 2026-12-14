@@ -1,118 +1,129 @@
 import { describe, it, expect } from 'vitest';
-import { lineasNegocio } from './lineasNegocio.js';
+import { lineaNegocio, validarNegocio, CANTIDADES_NEGOCIO, TAMANO_NEGOCIO } from './lineasNegocio.js';
 import { buildDesignSummary } from './resumenPedido.js';
-import { NEGOCIO, ESCALA_VOLUMEN, TRANSFER_DISCOUNT, round } from '../config/pricing.js';
-import { RECARGO_HOLOGRAFICO, IMAGEN_HOLOGRAFICO } from '../config/personalizados.js';
+import { nombreParaAnalytics } from './analytics.js';
+import { cotizarCalcos, MINIMO_CALCOS, TRANSFER_DISCOUNT, round } from '../config/pricing.js';
+import { RECARGO_HOLOGRAFICO } from '../config/personalizados.js';
 import { validateAndPriceOrder } from '../../../netlify/functions/lib/pricing.js';
 
 /**
- * Promo Negocio de /negocio con y sin tornasolado (spec 033, RF-T1…T6). La
- * parte que importa es la paridad: lo que arma el formulario lo tiene que
- * aceptar el servidor al precio que se mostró, o el checkout se rechaza.
+ * /negocio con la escalera (spec 047): una línea `custom:` de 6 cm con la
+ * cantidad que elige el cliente, en vinilo común o tornasolada. Lo que importa
+ * es la paridad: lo que arma el formulario lo tiene que aceptar el servidor al
+ * precio que se mostró, o el checkout se rechaza.
  */
 const retiro = { methodValue: 'retiro' };
 const archivos = [{ nombre: 'logo.png', pesoMB: 0.3, url: 'https://res.cloudinary.com/x/logo.png' }];
+const U = (n) => cotizarCalcos(n).unitario;
 
-/** Lo que el checkout le manda al servidor por cada línea del carrito. */
-const aPayload = (l, unit = l.basePrice ?? l.price) => ({ id: l.id, title: l.name, quantity: 1, unit_price: unit });
-const recargoEnCarrito = (r) => ({ ...r, id: `fixed:${r.id}` }); // lo que hace addFixed (sin meta)
+/** Lo que el checkout le manda al servidor por la línea. */
+const aPayload = (l, unit) => ({ id: l.id, title: l.name, quantity: l.quantity, unit_price: unit });
 
-describe('lineasNegocio — sin tornasolado (RF-T3)', () => {
-  it('es la misma línea de siempre, sin recargo', () => {
-    const { linea, recargo } = lineasNegocio({ business: '  Bar La Esquina ', archivos, ts: 42 });
-    expect(recargo).toBeNull();
-    expect(linea).toEqual({
-      id: 'negocio:42',
-      name: 'Negocio · Bar La Esquina · 100u 6 cm',
-      categoryLabel: 'Negocio',
-      image: null,
-      size: NEGOCIO.size,
-      basePrice: NEGOCIO.price,
-      quantity: 1,
-      meta: { business: 'Bar La Esquina', qty: NEGOCIO.qty, size: NEGOCIO.size, archivos }
+describe('lineaNegocio — la línea del formulario', () => {
+  it('sin tornasolado: custom: de 6 cm en Vinilo Blanco, con la cantidad elegida', () => {
+    const l = lineaNegocio({ business: '  Bar La Esquina ', archivos, cantidad: 50, ts: 42 });
+    expect(l.id).toBe('custom:6cm:silueta:vinilo-blanco:42');
+    expect(l.name).toBe('Negocio · Bar La Esquina · 6 cm');
+    expect(l.quantity).toBe(50);
+    expect(l.categoryLabel).toBe('Negocio');
+    expect(l.meta).toMatchObject({
+      business: 'Bar La Esquina',
+      tamano: TAMANO_NEGOCIO,
+      corte: 'silueta',
+      material: 'vinilo-blanco',
+      cantidad: 50,
+      archivos
     });
+    // Sin `basePrice`: el precio lo pone la escalera en el carrito.
+    expect(l).not.toHaveProperty('basePrice');
   });
 
-  it('sin logo subido, `archivos` va en null (como hasta hoy)', () => {
-    expect(lineasNegocio({ business: 'Bar', ts: 1 }).linea.meta.archivos).toBeNull();
+  it('tornasolado: el material va en el id y en meta', () => {
+    const l = lineaNegocio({ business: 'Bar', tornasolado: true, cantidad: 100, ts: 7 });
+    expect(l.id).toBe('custom:6cm:silueta:vinilo-holografico:7');
+    expect(l.name).toBe('Negocio · Bar · 6 cm · Tornasolado');
+    expect(l.meta.materialLabel).toBe('Vinilo Holográfico');
+  });
+
+  it('sin logo subido, `archivos` va vacío (se coordina por WhatsApp)', () => {
+    expect(lineaNegocio({ business: 'Bar', ts: 1 }).meta.archivos).toEqual([]);
+  });
+
+  it('con una cantidad inválida no arma nada', () => {
+    expect(lineaNegocio({ business: 'Bar', cantidad: 0 })).toBeNull();
+  });
+
+  it('las cantidades que ofrece son los packs de marca', () => {
+    expect(CANTIDADES_NEGOCIO).toEqual([50, 100, 250]);
+  });
+
+  it('el nombre del negocio NO sale a analytics (la línea es custom:)', () => {
+    const l = lineaNegocio({ business: 'Bar La Esquina', ts: 1 });
+    expect(nombreParaAnalytics(l)).toBe('Personalizado · 6 cm · Silueta');
   });
 });
 
-describe('lineasNegocio — tornasolado (RF-T1, RF-T4)', () => {
-  const { linea, recargo } = lineasNegocio({ business: 'Bar', archivos, tornasolado: true, ts: 77 });
-
-  it('la promo va como pack holográfico de 6 cm y el recargo, ligado por el mismo ts', () => {
-    expect(linea.id).toBe(`negocio:vinilo-holografico:${NEGOCIO.size}:77`);
-    expect(linea.name).toBe('Negocio · Bar · 100u 6 cm · Holográfico');
-    expect(linea.basePrice).toBe(NEGOCIO.price);
-    expect(recargo).toEqual({
-      id: 'material-holografico:77',
-      name: 'Recargo · Vinilo Holográfico',
-      categoryLabel: 'Negocio',
-      image: IMAGEN_HOLOGRAFICO,
-      price: RECARGO_HOLOGRAFICO.precio
-    });
-    expect(IMAGEN_HOLOGRAFICO).toMatch(/^data:image\/svg\+xml/);
+describe('validarNegocio — los mismos límites que el servidor', () => {
+  it('tornasolado necesita 100 calcos en el pedido, contando el carrito', () => {
+    expect(validarNegocio({ cantidad: 50, tornasolado: true })).toEqual({ ok: false, motivo: 'tornasolado', faltan: 50 });
+    expect(validarNegocio({ cantidad: 50, tornasolado: true, calcosEnCarrito: 50 }).ok).toBe(true);
+    expect(validarNegocio({ cantidad: 100, tornasolado: true }).ok).toBe(true);
   });
 
-  it('lleva materialLabel y NO meta.material (si no, la nota del pedido pierde el negocio)', () => {
-    expect(linea.meta.materialLabel).toBe('Vinilo Holográfico');
-    expect(linea.meta).not.toHaveProperty('material');
-    expect(linea.meta.business).toBe('Bar');
-  });
-
-  it('suma lo mismo que 100 holográficas en la escala por volumen (spec 032)', () => {
-    expect(linea.basePrice + recargo.price).toBe(ESCALA_VOLUMEN.holografico[100]);
+  it('el mínimo de 10 es del pedido: avisa, no bloquea el alta', () => {
+    expect(validarNegocio({ cantidad: 5 })).toEqual({ ok: true, faltanMinimo: MINIMO_CALCOS - 5 });
   });
 });
 
-describe('paridad con el servidor (RF-T5)', () => {
-  const { linea, recargo } = lineasNegocio({ business: 'Bar', archivos, tornasolado: true, ts: 9 });
-  const items = [aPayload(linea), aPayload(recargoEnCarrito(recargo))];
+describe('paridad con el servidor', () => {
+  it('Mercado Pago: cobra la escalera para 50, 100 y 250', () => {
+    for (const n of CANTIDADES_NEGOCIO) {
+      const l = lineaNegocio({ business: 'Bar', archivos, cantidad: n, ts: n });
+      const res = validateAndPriceOrder({ items: [aPayload(l, U(n))], shipping: retiro, paymentMethod: 'mercadopago' });
+      expect(res.ok, `${n}: ${res.error} ${res.detail || ''}`).toBe(true);
+      expect(res.itemsTotal).toBe(cotizarCalcos(n).total);
+    }
+  });
 
-  it('Mercado Pago: acepta las dos líneas y cobra promo + recargo', () => {
-    const res = validateAndPriceOrder({ items, shipping: retiro, paymentMethod: 'mercadopago' });
+  it('tornasolado con 100: escalera + $200 por calco', () => {
+    const l = lineaNegocio({ business: 'Bar', tornasolado: true, cantidad: 100, ts: 9 });
+    const unit = U(100) + RECARGO_HOLOGRAFICO.porCalco;
+    const res = validateAndPriceOrder({ items: [aPayload(l, unit)], shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
-    expect(res.itemsTotal).toBe(NEGOCIO.price + RECARGO_HOLOGRAFICO.precio);
+    expect(res.itemsTotal).toBe(100 * unit);
   });
 
-  it('transferencia: acepta las dos líneas con el descuento aplicado', () => {
-    const conT = (p) => round(p * (1 - TRANSFER_DISCOUNT));
+  it('tornasolado con 50: el servidor lo rechaza', () => {
+    const l = lineaNegocio({ business: 'Bar', tornasolado: true, cantidad: 50, ts: 9 });
     const res = validateAndPriceOrder({
-      items: [aPayload(linea, conT(linea.basePrice)), aPayload(recargoEnCarrito(recargo), conT(recargo.price))],
+      items: [aPayload(l, U(50) + RECARGO_HOLOGRAFICO.porCalco)],
       shipping: retiro,
-      paymentMethod: 'transferencia'
+      paymentMethod: 'mercadopago'
     });
-    expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
-    expect(res.itemsTotal).toBe(conT(NEGOCIO.price) + conT(RECARGO_HOLOGRAFICO.precio));
-  });
-
-  it('sin el recargo, el servidor lo rechaza', () => {
-    const res = validateAndPriceOrder({ items: [items[0]], shipping: retiro, paymentMethod: 'mercadopago' });
     expect(res.ok).toBe(false);
-    expect(res.error).toBe('recargo_material_faltante');
   });
 
-  it('sin tornasolado, la línea de siempre pasa sola', () => {
-    const { linea: comun } = lineasNegocio({ business: 'Bar', ts: 3 });
-    const res = validateAndPriceOrder({ items: [aPayload(comun)], shipping: retiro, paymentMethod: 'mercadopago' });
+  it('transferencia: acepta la línea con el 10 % aplicado', () => {
+    const l = lineaNegocio({ business: 'Bar', cantidad: 100, ts: 3 });
+    const unit = round(U(100) * (1 - TRANSFER_DISCOUNT));
+    const res = validateAndPriceOrder({ items: [aPayload(l, unit)], shipping: retiro, paymentMethod: 'transferencia' });
     expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
-    expect(res.itemsTotal).toBe(NEGOCIO.price);
+    expect(res.itemsTotal).toBe(100 * unit);
   });
 });
 
-describe('nota del pedido (RF-T6)', () => {
-  it('dice el negocio, la cantidad, el tamaño, que es holográfico y el logo', () => {
-    const { linea, recargo } = lineasNegocio({ business: 'Bar', archivos, tornasolado: true, ts: 5 });
-    const nota = buildDesignSummary([
-      { ...linea, type: 'negocio' },
-      { ...recargoEnCarrito(recargo), type: 'fixed', basePrice: recargo.price, quantity: 1 }
-    ]);
-    expect(nota).toBe('PEDIDO: Negocio "Bar": 100u 6cm Vinilo Holográfico (logo (1): https://res.cloudinary.com/x/logo.png)');
+describe('nota del pedido', () => {
+  it('dice el negocio, el material, el tamaño, la cantidad y el logo', () => {
+    const l = lineaNegocio({ business: 'Bar', archivos, tornasolado: true, cantidad: 100, ts: 5 });
+    expect(buildDesignSummary([{ ...l, type: 'custom' }])).toBe(
+      'PEDIDO: Negocio "Bar": Personalizado Vinilo Holográfico (6 cm, corte Silueta, x100) | diseños (1): https://res.cloudinary.com/x/logo.png (x100)'
+    );
   });
 
-  it('sin tornasolado, la nota no cambia', () => {
-    const { linea } = lineasNegocio({ business: 'Bar', ts: 5 });
-    expect(buildDesignSummary([{ ...linea, type: 'negocio' }])).toBe('PEDIDO: Negocio "Bar": 100u 6cm (logo por WhatsApp)');
+  it('sin logo, dice que llega por WhatsApp', () => {
+    const l = lineaNegocio({ business: 'Bar', cantidad: 50, ts: 5 });
+    expect(buildDesignSummary([{ ...l, type: 'custom' }])).toBe(
+      'PEDIDO: Negocio "Bar": Personalizado Vinilo Blanco (6 cm, corte Silueta, x50) | diseños: se envían por WhatsApp'
+    );
   });
 });

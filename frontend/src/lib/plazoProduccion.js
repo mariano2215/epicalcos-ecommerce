@@ -17,36 +17,16 @@
  * verifica `plazoProduccion.test.js`.
  */
 import { shipping } from '../config/site.js';
-import { NEGOCIO, PROMO_MAYORISTA_100 } from '../config/pricing.js';
+import { calcosDeLinea } from '../config/pricing.js';
 
 /**
- * Cuántas calcos trae una línea.
- * - `sticker:` / `custom:` / `pack:mayorista:` / `pack:personalizados:` → una por unidad.
- * - `pack:mayorista100:` → un pack de 100 por unidad.
- * - `pack:cyber:{tamano}:{cantidad}:{ts}` (spec 036) → la cantidad del id.
- * - `negocio:` (Promo Negocio y pack holográfico) → 100 por unidad.
- * - `volumen:{tamano}:{material}:{cantidad}:{ts}` (escala de la spec 032) → la cantidad del id.
- * - Fijos (Polaroid, tatuajes, recargo holográfico), digitales y el envío → 0:
- *   no son calcos, o ya están contadas en su pack.
+ * Cuántas calcos trae una línea: desde la spec 047 es la MISMA cuenta que usa
+ * la escalera (`calcosDeLinea` de config/pricing.js), así el plazo y el precio
+ * no pueden contar distinto. Incluye las calcos sorpresa (`relleno:`), que
+ * también se imprimen. Hasta la 047 esta función tenía su propia lista de
+ * tipos de línea.
  */
-export function calcosDeLinea(linea) {
-  const q = Math.max(0, Number(linea?.quantity) || 0);
-  const parts = String(linea?.id || '').split(':');
-  switch (parts[0]) {
-    case 'sticker':
-    case 'custom':
-      return q;
-    case 'pack':
-      if (parts[1] === 'cyber') return (Number(parts[3]) || 0) * q;
-      return parts[1] === 'mayorista100' ? PROMO_MAYORISTA_100.qty * q : q;
-    case 'negocio':
-      return NEGOCIO.qty * q;
-    case 'volumen':
-      return (Number(parts[3]) || 0) * q;
-    default:
-      return 0;
-  }
-}
+export { calcosDeLinea };
 
 export function calcosDelPedido(items = []) {
   return items.reduce((total, linea) => total + calcosDeLinea(linea), 0);

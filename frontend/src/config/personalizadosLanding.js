@@ -26,8 +26,8 @@
  * "convertila", "llevala", "hacela". Sí "subí", "hacé".
  */
 import { shipping } from './site.js';
-import { SIZES, NEGOCIO, DEFAULT_SIZE } from './pricing.js';
-import { ARCHIVO, CANTIDAD, PACK_HOLOGRAFICO, formatosLegibles, recomendacionPx, getTamano } from './personalizados.js';
+import { SIZES, DEFAULT_SIZE, ESCALERA, MINIMO_CALCOS, PACKS_TARJETAS } from './pricing.js';
+import { ARCHIVO, CANTIDAD, RECARGO_HOLOGRAFICO, formatosLegibles, recomendacionPx, getTamano } from './personalizados.js';
 import { brandStats } from './brandStats.js';
 import { USOS_POR_TAMANO } from '../lib/usosPorTamano.js';
 import { formatPrice } from '../lib/formato.js';
@@ -38,12 +38,16 @@ export const CLAIM = 'HACELO CALCO.';
 /** El tamaño que se marca "Más elegido": el mismo que el catálogo usa por defecto. */
 export const TAMANO_MAS_ELEGIDO = DEFAULT_SIZE;
 
-const tamanoNegocio = getTamano(NEGOCIO.size)?.label || NEGOCIO.size;
 const plazo = shipping.production; // '2 a 3 días hábiles'
 const plazoCorto = plazo.replace(' hábiles', ''); // '2 a 3 días'
 
-/** Oferta de Negocio escrita UNA vez (la usan el configurador, Precios y la FAQ). */
-export const OFERTA_NEGOCIO = `${NEGOCIO.qty} calcos de tu diseño en ${tamanoNegocio} por ${formatPrice(NEGOCIO.price)}`;
+/**
+ * La escalera dicha UNA vez (la usan el configurador y la FAQ). Spec 047: lo
+ * que era la Promo Negocio ahora es el pack x100 de la escalera, y vale lo
+ * mismo con tu logo que con diseños del catálogo.
+ */
+const x100 = ESCALERA.find((e) => e.desde === 100);
+export const OFERTA_NEGOCIO = `100 calcos por ${formatPrice(x100.desde * x100.unitario)} (${formatPrice(x100.unitario)} c/u), con tu diseño o mezcladas con el catálogo`;
 
 // ─── SEO ──────────────────────────────────────────────────────────────────────
 
@@ -110,18 +114,19 @@ export const MATERIAL_COPY = {
 
 export const CANTIDAD_COPY = {
   titulo: '¿Cuántas querés?',
-  atajos: [1, 5, 10, 25, 50, 100].filter((n) => n >= CANTIDAD.min && n <= CANTIDAD.max),
-  // Vinilo Holográfico (enmienda 26/9/2026): pack de 100 en total, sin cantidad
-  // que elegir. `n` sale de PACK_HOLOGRAFICO.qty (vía la cotización), no de acá.
-  packHolografico: (n) => `Pack de ${n} calcos holográficas.`,
-  packHolograficoReparto: (disenos) =>
-    `Se reparten entre tus ${disenos} diseños. ¿Querés más de uno que de otro? Contanos en “${OPCIONES.titulo}”.`,
-  packHolograficoEtiqueta: 'Pack holográfico',
-  // Un diseño en 6 cm que se cobra como Promo Negocio: con más de 100 copias
-  // son varios packs + las sueltas que sobren (fix 26/9/2026). Se dice acá
-  // para que "Total · 237 calcos" no se lea como un 3x2 con un % raro.
-  etiquetaNegocio: (packs, sueltas) =>
-    `${packs > 1 ? `${packs} packs ` : ''}Promo Negocio${sueltas > 0 ? ` + ${sueltas} sueltas` : ''}`
+  // Los atajos son los packs de la escalera (spec 047): elegir uno es elegir
+  // un precio por calco que ya se ve en el Home.
+  atajos: PACKS_TARJETAS.map((p) => p.desde).filter((n) => n >= CANTIDAD.min && n <= CANTIDAD.max),
+  /** Con menos del mínimo en el pedido: se puede agregar igual y completar con el catálogo. */
+  faltanMinimo: (n) => `Te faltan ${n} calco${n === 1 ? '' : 's'} para el mínimo de ${MINIMO_CALCOS}: sumalas acá o desde el catálogo.`,
+  /** Tornasolado con menos de 100 calcos en el pedido (spec 047, P-8). */
+  faltanTornasolado: (n) =>
+    `El tornasolado se hace desde ${RECARGO_HOLOGRAFICO.minimo} calcos en el pedido. Te faltan ${n}.`,
+  /** El pedido cae en el tope de un pack: el carrito suma calcos sorpresa de regalo (P-1 = B). */
+  relleno: (n, pack) =>
+    `Te regalamos ${n} calco${n === 1 ? '' : 's'} sorpresa: el pack de ${pack} cuesta lo mismo.`,
+  /** Cuenta con las calcos que ya hay en el carrito. */
+  conCarrito: (n) => `Precio con las ${n} calco${n === 1 ? '' : 's'} que ya tenés en el carrito.`
 };
 
 export const OPCIONES = {
@@ -133,7 +138,7 @@ export const OPCIONES = {
 
 export const NEGOCIO_COPY = {
   titulo: '¿Son para tu negocio?',
-  texto: `Con la Promo Negocio te llevás ${OFERTA_NEGOCIO}.`,
+  texto: `El pack x100 te deja ${OFERTA_NEGOCIO}.`,
   link: 'Ver opciones para empresas →',
   to: '/negocio'
 };
@@ -190,12 +195,12 @@ export const PROCESO = {
 };
 
 export const PRECIOS = {
-  titulo: 'Precios claros, desde una calco.',
-  // "Sin mínimo" dejó de ser verdad para el holográfico (enmienda 26/9/2026).
-  bajada: `Sin mínimo de compra: el precio es por calco y depende del tamaño. El Vinilo Holográfico va en packs de ${PACK_HOLOGRAFICO.qty}.`,
-  /** Solo se muestra si el 3x2 está vivo (lo decide la página, no este módulo). */
-  promo: 'Con el 3x2, cada 3 calcos la más barata te sale gratis.',
-  cantidadesEjemplo: [10, 25, 50, 100]
+  titulo: 'Precios claros, por pack.',
+  // Spec 047: mínimo de 10 por pedido y el mismo precio en 4 y 6 cm.
+  bajada:
+    `Desde ${MINIMO_CALCOS} calcos por pedido, sumando tus diseños y los del catálogo. 4 y 6 cm valen lo mismo; ` +
+    `el tornasolado suma ${formatPrice(RECARGO_HOLOGRAFICO.porCalco)} por calco desde ${RECARGO_HOLOGRAFICO.minimo}.`,
+  cantidadesEjemplo: PACKS_TARJETAS.map((p) => p.desde)
 };
 
 export const FAQ_TITULO = 'Lo que suelen preguntar';
@@ -236,7 +241,7 @@ export const FAQ = [
   },
   {
     q: '¿Pueden imprimir mi logo?',
-    a: `Sí, es de lo que más hacemos: marcas, locales y emprendimientos. Si necesitás muchas, la Promo Negocio te da ${OFERTA_NEGOCIO}.`
+    a: `Sí, es de lo que más hacemos: marcas, locales y emprendimientos. Si necesitás muchas, el pack x100 te deja ${OFERTA_NEGOCIO}.`
   },
   {
     q: '¿Puedo pedir varios diseños diferentes?',
@@ -262,7 +267,7 @@ export const FAQ = [
   },
   {
     q: '¿Puedo pedir muchas unidades?',
-    a: `Sí, hasta ${CANTIDAD.max.toLocaleString('es-AR')} copias de cada diseño. Si son para tu negocio, la Promo Negocio te da ${OFERTA_NEGOCIO}.`
+    a: `Sí, hasta ${CANTIDAD.max.toLocaleString('es-AR')} copias de cada diseño. Cuantas más sumás, menos pagás cada una: ${OFERTA_NEGOCIO}.`
   },
   {
     q: '¿Qué pasa después de comprar?',

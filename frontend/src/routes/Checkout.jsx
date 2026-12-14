@@ -17,7 +17,8 @@ import {
   esPromoArgentina,
   PROMO_ARGENTINA,
   TRANSFER_PCT,
-  TRANSFER_OFF,
+  TRANSFER_MIN_SUBTOTAL,
+  MINIMO_CALCOS,
   CUSTOM_SPEC_STORAGE_KEY
 } from '../config/pricing.js';
 import {
@@ -43,6 +44,17 @@ import { esPedidoVolumen } from '../lib/plazoProduccion.js';
  * serializa; el cliente lo adjunta en WhatsApp.
  * Sobrevive al redirect a Mercado Pago (mismo tab).
  */
+/**
+ * Errores del servidor cuyo `message` está escrito para el cliente (spec 047):
+ * el mínimo, las calcos sorpresa que cambiaron, el tornasolado sin 100. Para el
+ * resto se muestra el mensaje genérico de siempre: un `price_mismatch` dice
+ * "precio adulterado", que no es algo para mostrarle a nadie.
+ */
+const ERRORES_CON_MENSAJE = new Set(['below_minimum', 'relleno_invalido', 'item_invalid']);
+function mensajeParaCliente(err) {
+  return ERRORES_CON_MENSAJE.has(err?.error) && err?.mensaje ? err.mensaje : '';
+}
+
 function stashDesignSpec(items, payerName) {
   try {
     // Personalizados agrupados por especificación (una entrada por material +
@@ -60,7 +72,13 @@ function stashDesignSpec(items, payerName) {
 }
 
 export default function Checkout() {
-  const { pricedItems, clear, promoActive, promo2x1Active, algunaPromoNxM, digitalOnly } = useCart();
+  const {
+    pricedItems, clear, promoActive, promo2x1Active, algunaPromoNxM, digitalOnly,
+    bloqueadoPorMinimo, faltanMinimo,
+    // Vidriera (spec 047, P-3/P-4 = B): antes de cupón y transferencia. Decide
+    // los dos umbrales —transferencia y envío gratis—, igual que el servidor.
+    subtotal: subtotalVidriera, physicalSubtotal: fisicoVidriera
+  } = useCart();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -213,20 +231,22 @@ export default function Checkout() {
     if (isTransfer && !couponAnulaTodo(appliedCoupon)) parts.push(`${TRANSFER_PCT}% transf.`);
     return parts.length ? parts.join(' + ') : 'Descuento';
   })();
-  // Los archivos digitales no viajan: se descuentan del subtotal que decide el
-  // envío (y su umbral gratis). Espejado en el servidor con `physicalTotal`
-  // (netlify/functions/lib/pricing.js), que es el que realmente cobra.
-  const digitalSubtotal = items.reduce((a, i) => (i.type === 'digital' ? a + i.price * i.quantity : a), 0);
-  const physicalSubtotal = subtotal - digitalSubtotal;
+  // El envío se mide sobre la VIDRIERA física (spec 047, P-4 = B): pagar por
+  // transferencia no puede hacerle perder el envío gratis a nadie. Los archivos
+  // digitales no viajan y no cuentan. Espejo de `fisicoVidriera` en el servidor
+  // (netlify/functions/lib/pricing.js), que es el que realmente cobra. Hasta la
+  // 047 se medía sobre el subtotal ya descontado.
   const shippingCost = calculateShipping({
     method: ship.method,
-    subtotal: physicalSubtotal,
+    subtotal: fisicoVidriera,
     city: ship.city,
     province: ship.province
   });
   const total = subtotal + shippingCost;
   // Cuánto falta para el envío gratis de ESE destino (ver los umbrales en config/site.js).
-  const freeShippingGap = freeShippingThresholdFor(ship.city, ship.province) - physicalSubtotal;
+  const freeShippingGap = freeShippingThresholdFor(ship.city, ship.province) - fisicoVidriera;
+  // Cuánto falta para el % por transferencia (spec 047, P-3 = A): 0 si ya corre.
+  const faltaTransferencia = Math.max(0, TRANSFER_MIN_SUBTOTAL - subtotalVidriera);
 
   useSeo({ title: 'Checkout', description: 'Completá tus datos para pagar online con Mercado Pago o por transferencia bancaria.' });
 
@@ -314,6 +334,12 @@ export default function Checkout() {
   }
 
   const handleSubmit = async ({ payer, shipping, paymentMethod: method }) => {
+    // Debajo del mínimo (spec 047) no se intenta: el servidor lo rechazaría. Lo
+    // tipeado queda en el formulario.
+    if (bloqueadoPorMinimo) {
+      setErrorMsg(`El pedido mínimo es de ${MINIMO_CALCOS} calcos: te faltan ${faltanMinimo}.`);
+      return;
+    }
     // Vista previa de EPICYBER (spec 036): el servidor no conoce esos precios y
     // rechazaría con `price_mismatch`. Mejor decir qué pasa antes de intentarlo.
     if (isCyberPreview() && items.some((i) => packCyberDeLinea(i.id))) {
@@ -371,10 +397,13 @@ export default function Checkout() {
       // llegó) va en el mensaje: sin esto, una captura de pantalla del cliente
       // no alcanza para saber si falló la validación, el backend o la conexión.
       const code = err?.code ? ` [${err.code}]` : '';
+      const propio = mensajeParaCliente(err);
       setErrorMsg(
-        method === 'transferencia'
-          ? `No pudimos registrar tu pedido. Probá de nuevo en unos segundos o escribinos por WhatsApp.${code}`
-          : `No pudimos iniciar el pago. Probá de nuevo o escribinos por WhatsApp.${code}`
+        propio
+          ? `${propio}${code}`
+          : method === 'transferencia'
+            ? `No pudimos registrar tu pedido. Probá de nuevo en unos segundos o escribinos por WhatsApp.${code}`
+            : `No pudimos iniciar el pago. Probá de nuevo o escribinos por WhatsApp.${code}`
       );
       setSubmitting(false);
     }
@@ -397,6 +426,9 @@ export default function Checkout() {
               submitting={submitting}
               errorMsg={errorMsg}
               percentBlocked={couponAnulaTodo(appliedCoupon)}
+              faltaTransferencia={faltaTransferencia}
+              bloqueadoPorMinimo={bloqueadoPorMinimo}
+              faltanMinimo={faltanMinimo}
               digitalOnly={digitalOnly}
               // `items` son las líneas ya precificadas: traen id y quantity, que es
               // todo lo que necesita el conteo de calcos (spec 031, RF-P3).
@@ -571,8 +603,13 @@ export default function Checkout() {
                       🎟️ Cupón {appliedCoupon}: {Math.round(cuponExclusivo.discount * 100)}% off en calcos y
                       personalizados. No se combina con el {TRANSFER_PCT}% por transferencia.
                     </div>
+                  ) : faltaTransferencia > 0 ? (
+                    <div>
+                      🏷️ {TRANSFER_PCT}% OFF por transferencia desde {formatPrice(TRANSFER_MIN_SUBTOTAL)}: te faltan{' '}
+                      {formatPrice(faltaTransferencia)}.
+                    </div>
                   ) : (
-                    <div>🏷️ {TRANSFER_OFF}, en todo el pedido.</div>
+                    <div>🏷️ {TRANSFER_PCT}% OFF pagando por transferencia, en todo el pedido.</div>
                   )}
                 </>
               )}

@@ -1,4 +1,4 @@
-import { TRANSFER_PCT, TRANSFER_OFF } from '../config/pricing.js';
+import { TRANSFER_PCT, TRANSFER_OFF, TRANSFER_DESDE, MINIMO_CALCOS } from '../config/pricing.js';
 
 /**
  * La condición del descuento por transferencia, escrita UNA sola vez.
@@ -14,9 +14,15 @@ import { TRANSFER_PCT, TRANSFER_OFF } from '../config/pricing.js';
  * spec 029, 1/10/2026 — el número sale de TRANSFER_PCT). Hasta la 027 era
  * 10 % desde 10 calcos, y esta caja tenía tres estados ("ya llegaste", "te
  * faltan N", "desde 10"); sin umbral queda uno solo.
+ *
+ * Spec 047 (14/12/2026): vuelve el umbral —desde $ 29.900 en productos, a precio
+ * de vidriera— y se suma la regla que más importa en estas pantallas: el
+ * pedido mínimo y que el precio baja con la cantidad.
  */
 export const BULK_DISCOUNT_SHORT = TRANSFER_OFF;
-export const BULK_DISCOUNT_LONG = `${TRANSFER_PCT}% off pagando por transferencia bancaria, en cualquier compra y desde 1 calco.`;
+export const BULK_DISCOUNT_LONG =
+  `Mínimo ${MINIMO_CALCOS} calcos por pedido, combinando categorías: cuantas más, menos pagás cada una. ` +
+  `${TRANSFER_PCT}% OFF pagando por transferencia ${TRANSFER_DESDE}.`;
 
 /**
  * Caja del descuento por transferencia. Se usa en la grilla de categoría, en la

@@ -62,15 +62,22 @@ export async function createPreference({ items, payer, shipping, couponCode, cou
   if (!res.ok) {
     let detail = '';
     let code = '';
+    let mensaje = '';
     try {
       const data = await res.json();
       detail = data?.message || data?.error || '';
       code = data?.error || '';
+      // El texto del servidor para el cliente (spec 047: "El pedido mínimo es
+      // de 10 calcos…"). Solo se muestra para los errores que lo traen pensado
+      // para el cliente — ver `mensajeParaCliente` en Checkout.jsx.
+      mensaje = data?.message || '';
     } catch {
       detail = await res.text().catch(() => '');
     }
     const err = new Error(`No se pudo crear la preferencia (${res.status})${detail ? ': ' + detail : ''}`);
     err.status = res.status;
+    err.error = code;
+    err.mensaje = mensaje;
     err.code = code ? `${res.status} ${code}` : String(res.status);
     throw err;
   }
@@ -111,15 +118,19 @@ export async function createTransferOrder({ items, payer, shipping, couponCode, 
   if (!res.ok) {
     let detail = '';
     let code = '';
+    let mensaje = '';
     try {
       const data = await res.json();
       detail = data?.message || data?.error || '';
       code = data?.error || '';
+      mensaje = data?.message || '';
     } catch {
       detail = await res.text().catch(() => '');
     }
     const err = new Error(`No se pudo registrar el pedido (${res.status})${detail ? ': ' + detail : ''}`);
     err.status = res.status;
+    err.error = code;
+    err.mensaje = mensaje;
     err.code = code ? `${res.status} ${code}` : String(res.status);
     throw err;
   }

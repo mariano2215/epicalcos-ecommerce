@@ -28,8 +28,19 @@ export default function Footer() {
       <div className="container-app py-12 grid gap-10 grid-cols-2 lg:grid-cols-5">
         <div className="col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2 mb-3">
-            <span className="grid place-items-center w-9 h-9 rounded-xl text-black font-black text-lg"
-              style={{ background: 'linear-gradient(135deg,#FF1B8D,#FF5A1F)' }}>E</span>
+            {/* El logo real, el mismo del header (spec 047, RF-L1): hasta el
+                14/12/2026 acá había una "E" en un cuadrado con degradado. `alt`
+                vacío porque el nombre va escrito al lado; lazy porque el footer
+                nunca está arriba del fold. */}
+            <img
+              src="/favicon.png"
+              alt=""
+              width={36}
+              height={36}
+              loading="lazy"
+              decoding="async"
+              className="w-9 h-9 rounded-xl"
+            />
             <span className="font-display font-extrabold tracking-tight text-lg">{site.name}</span>
           </div>
           <p className="text-white/60 text-sm">{site.tagline}</p>

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../../context/CartContext.jsx';
-import { usePromoActive } from '../../lib/promo.js';
-import { precioEfectivoTanda, convieneNegocio } from '../../lib/precioPersonalizados.js';
+import { precioEfectivoTanda } from '../../lib/precioPersonalizados.js';
 import { estadoCta } from '../../lib/borradorPersonalizado.js';
 import { trackPersonalizedConfigurationComplete } from '../../lib/analytics.js';
 import { HERO, CTA, PROCESO } from '../../config/personalizadosLanding.js';
@@ -34,33 +33,29 @@ const CONFIRMACION_MS = 4000;
  */
 export default function HeroConfigurador() {
   const [estado, store] = useBorrador();
-  const { items } = useCart();
-  const promoActiva = usePromoActive();
+  const { items, calcos } = useCart();
 
   const disenos = Math.max(1, estado.disenos.length);
-  const unidades = disenos * estado.copias;
+  // Spec 047: el precio de la tanda sale de la escalera con el carrito entero
+  // (las calcos que ya hay + las de la tanda), igual que lo va a cobrar.
   const cotizacion = useMemo(
-    () => precioEfectivoTanda({ tamano: estado.tamano, copias: estado.copias, disenos, promoActiva, material: estado.material }),
-    [estado.tamano, estado.copias, disenos, promoActiva, estado.material]
+    () =>
+      precioEfectivoTanda({
+        tamano: estado.tamano,
+        copias: estado.copias,
+        disenos,
+        calcosEnCarrito: calcos,
+        material: estado.material
+      }),
+    [estado.tamano, estado.copias, disenos, calcos, estado.material]
   );
-  // El cartel "¿Son para tu negocio?" es un link a /negocio para cuando el
-  // configurador NO puede topear solo (más de un diseño, u otro tamaño que no
-  // sea el de Negocio): si `cotizacion.esNegocio` ya topeó el precio acá mismo,
-  // mostrar el cartel además sería redundante — el total de arriba ya lo tiene.
-  // Con holográfico tampoco: /negocio no lo ofrece, y el pack ya es de 100.
-  const conviene =
-    convieneNegocio({ tamano: estado.tamano, copias: estado.copias, promoActiva }) &&
-    !cotizacion.esNegocio &&
-    !cotizacion.esHolografico;
   const cta = estadoCta(estado);
-  // Calcos personalizadas ya en el carrito: las sueltas (`custom`) Y las de los
-  // packs (`negocio`: Promo Negocio y pack holográfico, 100 cada uno). Hasta el
-  // 26/9/2026 contaba solo líneas `custom`, así que quien agregaba un pack no
-  // veía el aviso. Cuenta calcos y no líneas: un diseño con 237 copias son 2
-  // packs + 1 línea suelta, y "3 personalizadas" no le diría nada a nadie.
+  // Calcos personalizadas ya en el carrito: las sueltas (`custom`) y las de
+  // packs guardados de antes de la spec 047 (`negocio`, 100 cada uno). Cuenta
+  // calcos y no líneas: "3 personalizadas" no le diría nada a nadie.
   const enCarrito = items.reduce((a, i) => {
     if (i.type === 'custom') return a + (Number(i.quantity) || 0);
-    if (i.type === 'negocio') return a + (Number(i.meta?.qty) || 0) * (Number(i.quantity) || 1);
+    if (i.type === 'negocio') return a + 100 * (Number(i.quantity) || 1);
     return a;
   }, 0);
 
@@ -113,8 +108,6 @@ export default function HeroConfigurador() {
             disenos={estado.disenos.length}
             tamano={estado.tamano}
             cotizacion={cotizacion}
-            promoActiva={promoActiva}
-            conviene={conviene}
             onCopias={(n) => store.setCopias(n)}
           />
           <OpcionesExtra
@@ -124,7 +117,13 @@ export default function HeroConfigurador() {
             onInstrucciones={(t) => store.setInstrucciones(t)}
           />
           <div>
-            <BotonCta id={IDS.ctaHero} estado={estado} total={cotizacion.total} origen="hero" />
+            <BotonCta
+              id={IDS.ctaHero}
+              estado={estado}
+              total={cotizacion.total}
+              faltanTornasolado={cotizacion.faltanTornasolado}
+              origen="hero"
+            />
             <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-sm">
               {enCarrito > 0 ? (
                 <Link to="/carrito" className="text-white/70 hover:text-white underline decoration-white/30 underline-offset-2 min-h-[44px] inline-flex items-center">

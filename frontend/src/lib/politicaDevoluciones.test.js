@@ -32,8 +32,11 @@ const texto = (componente) =>
 const paginas = { Cambios, Terminos, FAQ };
 
 describe('la política de devoluciones dice lo que promete la tira', () => {
-  it('la tira promete los días del config', () => {
-    expect(anunciosVigentes().some((t) => t.includes(`${devoluciones.dias} días`))).toBe(true);
+  // Hasta la spec 047 la tira de arriba también prometía los días; desde el
+  // 14/12/2026 la garantía sale de la tira (RF-H5) y la prometen el footer, la
+  // ficha, Beneficios y el FAQ. El plazo de esas páginas se verifica abajo.
+  it('la tira ya no promete la garantía (spec 047)', () => {
+    expect(anunciosVigentes().some((t) => t.includes(`${devoluciones.dias} días`))).toBe(false);
   });
 
   for (const [nombre, componente] of Object.entries(paginas)) {

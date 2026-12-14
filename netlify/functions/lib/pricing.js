@@ -10,12 +10,133 @@
  */
 
 // --- Espejo de frontend/src/config/pricing.js ---
-export const SIZE_PRICES = { '4cm': 1600, '6cm': 2100, '9cm': 2650 };
+
+// --- ESCALERA DE PACKS (spec 047, 14/12/2026) ---
+// El precio de cada calco lo decide cuántas calcos lleva el pedido ENTERO.
+// Mínimo 10. Si el pack siguiente cuesta lo mismo o menos que lo que suma el
+// pedido, se cobra ese pack y la diferencia viaja como línea `relleno:{tamano}`
+// (calcos sorpresa). Ver el comentario largo en frontend/src/config/pricing.js.
+// ⚠️ ESPEJO campo por campo (desde / unitario) y función por función: lo
+// verifica frontend/src/lib/escalera.test.js para cada cantidad de 1 a 1.000.
+export const ESCALERA = [
+  { desde: 10, unitario: 1690 },
+  { desde: 25, unitario: 1196 },
+  { desde: 50, unitario: 858 },
+  { desde: 100, unitario: 559 },
+  { desde: 250, unitario: 450 },
+  { desde: 500, unitario: 424 },
+  { desde: 1000, unitario: 371 }
+];
+export const MINIMO_CALCOS = ESCALERA[0].desde;
+// El 10 % por transferencia corre desde este monto en productos, a vidriera.
+export const TRANSFER_MIN_SUBTOTAL = 29900;
+// Tornasolado: + $200 por calco y solo con 100 calcos o más en el pedido.
+export const RECARGO_TORNASOLADO_POR_CALCO = 200;
+export const TORNASOLADO_MINIMO_CALCOS = 100;
+// El 9 cm salió de la web (P-2): se cotiza por WhatsApp.
+export const TAMANOS_ESCALERA = ['4cm', '6cm'];
+const MATERIAL_TORNASOLADO = 'vinilo-holografico';
+const CALCOS_PACK_100 = 100;
+
+// Precio de un calco con el carrito vacío (Pack Inicial). Solo lo usa el
+// habitual de los packs de EPICYBER guardados; el precio real sale de la escalera.
+export const SIZE_PRICES = { '4cm': ESCALERA[0].unitario, '6cm': ESCALERA[0].unitario };
+
+export function calcosPorUnidad(lineId) {
+  const parts = String(lineId || '').split(':');
+  switch (parts[0]) {
+    case 'sticker':
+    case 'custom':
+    case 'relleno':
+      return 1;
+    case 'pack':
+      if (parts[1] === 'cyber') return Number(parts[3]) || 0;
+      if (parts[1] === 'mayorista100') return CALCOS_PACK_100;
+      return parts[1] === 'mayorista' || parts[1] === 'personalizados' ? 1 : 0;
+    case 'negocio':
+      return CALCOS_PACK_100;
+    case 'volumen':
+      return Number(parts[3]) || 0;
+    default:
+      return 0;
+  }
+}
+
+export function calcosDeLinea(linea) {
+  const q = Math.max(0, Number(linea?.quantity) || 0);
+  return calcosPorUnidad(linea?.id) * q;
+}
+
+export function recargoPorCalco(lineId) {
+  const parts = String(lineId || '').split(':');
+  const esTornasolado =
+    (parts[0] === 'custom' && parts.length >= 5 && parts[3] === MATERIAL_TORNASOLADO) ||
+    (parts[0] === 'negocio' && parts[1] === MATERIAL_TORNASOLADO) ||
+    (parts[0] === 'volumen' && parts[2] === MATERIAL_TORNASOLADO);
+  return esTornasolado ? RECARGO_TORNASOLADO_POR_CALCO : 0;
+}
+
+export function tamanoDeLinea(lineId) {
+  const parts = String(lineId || '').split(':');
+  switch (parts[0]) {
+    case 'sticker':
+    case 'pack':
+      return parts[2] || null;
+    case 'custom':
+    case 'relleno':
+    case 'volumen':
+      return parts[1] || null;
+    case 'negocio':
+      return parts.length >= 4 ? parts[2] : '6cm';
+    default:
+      return null;
+  }
+}
+
+export function cotizarCalcos(calcos) {
+  const n = Math.max(0, Math.floor(Number(calcos) || 0));
+  let i = 0;
+  while (i + 1 < ESCALERA.length && ESCALERA[i + 1].desde <= n) i++;
+  let escalon = ESCALERA[i];
+  let cobradas = n;
+  let total = n * escalon.unitario;
+  const siguiente = ESCALERA[i + 1];
+  if (n >= MINIMO_CALCOS && siguiente && siguiente.desde * siguiente.unitario <= total) {
+    escalon = siguiente;
+    cobradas = siguiente.desde;
+    total = siguiente.desde * siguiente.unitario;
+  }
+  return {
+    calcos: n,
+    cobradas,
+    relleno: cobradas - n,
+    escalon,
+    unitario: escalon.unitario,
+    total,
+    faltanMinimo: n > 0 && n < MINIMO_CALCOS ? MINIMO_CALCOS - n : 0
+  };
+}
+
+export function tamanoRelleno(items = []) {
+  const cuenta = {};
+  for (const linea of items || []) {
+    const id = String(linea?.id || '');
+    if (id.startsWith('relleno:')) continue;
+    const tam = tamanoDeLinea(id);
+    if (!TAMANOS_ESCALERA.includes(tam)) continue;
+    cuenta[tam] = (cuenta[tam] || 0) + calcosDeLinea(linea);
+  }
+  const c4 = cuenta['4cm'] || 0;
+  const c6 = cuenta['6cm'] || 0;
+  return c4 > c6 ? '4cm' : '6cm';
+}
+
 // Descuento por transferencia: 10 % a TODO producto del pedido —calcos,
-// personalizados, packs, Negocio, holográfico, Polaroid, tatuajes,
-// imprimibles—, desde 1 unidad (Mariano, 5/10/2026). No toca el envío. Fue 20 %
-// del 1/10 al 5/10 (spec 029), 15 % del 26/9 al 1/10 (spec 027) y, antes, 10 %
-// solo en calcos de catálogo y desde 10.
+// Polaroid, tatuajes, imprimibles— cuando los productos suman
+// TRANSFER_MIN_SUBTOTAL o más a precio de vidriera (spec 047; desde el
+// 5/10/2026 corría desde 1 unidad). No toca el envío. Fue 20 % del 1/10 al
+// 5/10 (spec 029), 15 % del 26/9 al 1/10 (spec 027) y, antes, 10 % solo en
+// calcos de catálogo y desde 10.
 // ⚠️ Espejo de TRANSFER_DISCOUNT en frontend/src/config/pricing.js.
 export const TRANSFER_DISCOUNT = 0.1;
 const TRANSFER_PAYMENT_METHOD = 'transferencia';
@@ -259,7 +380,9 @@ export const MAYORISTA100_QTY = 100;
 export const MAYORISTA100_SIZES = ['4cm', '6cm'];
 // Interruptor manual, espejo de PROMO_MAYORISTA_100.activa del frontend. Apagar
 // la promo SOLO en el frontend deja al servidor aceptando la línea del pack.
-export const MAYORISTA100_ACTIVA = true;
+// APAGADA el 14/12/2026 (spec 047): una línea `pack:mayorista100` guardada se
+// cobra por escalera (100 calcos) en `lineBase`.
+export const MAYORISTA100_ACTIVA = false;
 
 export function isMayorista100Active(now = Date.now()) {
   return promoVigente(
@@ -394,10 +517,8 @@ export function isDigitalOnly(items) {
 const CUSTOM_MATERIALES = ['vinilo-blanco', 'dtf-uv', 'vinilo-holografico'];
 const CUSTOM_MATERIAL_POR_DEFECTO = 'vinilo-blanco';
 const CUSTOM_MATERIAL_HOLOGRAFICO = 'vinilo-holografico';
+// Id del recargo fijo del holográfico de antes de la spec 047: se rechaza.
 const CUSTOM_RECARGO_ID = 'material-holografico';
-// Tamaños del pack holográfico — espejo de PACK_HOLOGRAFICO.tamanos del
-// frontend (lo verifica frontend/src/lib/precioPersonalizados.test.js).
-export const HOLOGRAFICO_TAMANOS = ['4cm', '6cm'];
 
 /**
  * Material de una línea `custom:{tamano}:{corte}:{ts}` (4 segmentos, formato
@@ -416,48 +537,8 @@ function customMaterialYDiseno(parts) {
   return { material: CUSTOM_MATERIAL_POR_DEFECTO, disenoId: parts[parts.length - 1] };
 }
 
-// --- Escala de precios por volumen (spec 032, 5/10/2026) ---
-// ⚠️ ESPEJO de ESCALA_VOLUMEN / precioVolumen en frontend/src/config/pricing.js.
-// Opción B aprobada por Mariano: −10 / −20 / −30 % por calco contra el escalón
-// de 100. Sin 9 cm (no se vende por mayor). Vinilo blanco y DTF UV comparten
-// fila; el holográfico tiene la suya, con el recargo adentro (por eso la rama
-// `volumen` de lineBase NO pide la línea de recargo holográfico).
-// La verifica frontend/src/lib/escalaVolumen.test.js para cada cantidad.
-export const ESCALA_ESCALONES = [100, 250, 500, 1000];
-export const ESCALA_VOLUMEN = {
-  '4cm': { 100: 52999, 250: 118999, 500: 211999, 1000: 370999 },
-  '6cm': { 100: 52999, 250: 118999, 500: 211999, 1000: 370999 },
-  holografico: { 100: 72999, 250: 163999, 500: 291999, 1000: 510999 }
-};
-const ESCALA_MIN = ESCALA_ESCALONES[0];
-const ESCALA_MAX = ESCALA_ESCALONES[ESCALA_ESCALONES.length - 1];
-
-function filaEscala(tamano, material) {
-  if (!CUSTOM_MATERIALES.includes(material)) return null;
-  if (!ESCALA_VOLUMEN[tamano]) return null;
-  return material === CUSTOM_MATERIAL_HOLOGRAFICO ? ESCALA_VOLUMEN.holografico : ESCALA_VOLUMEN[tamano];
-}
-
-// Entre escalones: el precio por calco del escalón alcanzado; si el siguiente
-// cuesta lo mismo o menos, se cobra el siguiente (y el cliente se lleva esa
-// cantidad). Misma cuenta y mismo redondeo que el frontend.
-export function precioVolumen({ tamano, material = CUSTOM_MATERIAL_POR_DEFECTO, cantidad }) {
-  const fila = filaEscala(tamano, material);
-  const q = Number(cantidad);
-  if (!fila || !Number.isInteger(q) || q < ESCALA_MIN || q > ESCALA_MAX) return null;
-  let i = ESCALA_ESCALONES.length - 1;
-  while (ESCALA_ESCALONES[i] > q) i--;
-  let escalon = ESCALA_ESCALONES[i];
-  let total = Math.round((q * fila[escalon]) / escalon);
-  let cantidadLlevada = q;
-  const siguiente = ESCALA_ESCALONES[i + 1];
-  if (siguiente && fila[siguiente] <= total) {
-    escalon = siguiente;
-    total = fila[siguiente];
-    cantidadLlevada = siguiente;
-  }
-  return { total, cantidadLlevada, escalon };
-}
+// La escala por volumen de la spec 032 se retiró con la spec 047: una línea
+// `volumen:` guardada se cobra por escalera según su cantidad.
 
 // --- EPICYBER WEEK 2026 (spec 036) ---
 // ⚠️ ESPEJO de CYBER en frontend/src/config/pricing.js, campo por campo: prender
@@ -498,12 +579,11 @@ export function isCyberActive(now = Date.now()) {
   );
 }
 
-// Abajo de 100, lista × cantidad; desde 100, la escala de la spec 032. Ver el
-// porqué en precioHabitualPack() del frontend.
+// Lo que cobra la escalera por esas calcos (spec 047). Ver el porqué en
+// precioHabitualPack() del frontend.
 export function precioHabitualPack({ qty, size }) {
   if (!CYBER.sizes.includes(size) || !CYBER.packs[qty]) return null;
-  if (qty < ESCALA_MIN) return SIZE_PRICES[size] * qty;
-  return precioVolumen({ tamano: size, cantidad: qty })?.total ?? null;
+  return cotizarCalcos(qty).total;
 }
 
 export function precioPackCyber({ qty, size }, now = Date.now()) {
@@ -577,117 +657,97 @@ export function shippingMethodLabel(method, city, province) {
 }
 
 /**
- * Precio de LISTA por unidad de un item según su id, antes de descuentos por
- * cupón/transferencia/promo. Los ids los genera el frontend con estructura fija:
- *   sticker:{stickerId}:{size} · pack:{tipo}:{size}:{ts} · fixed:{productId}
- *   custom:{tamano}:{corte}:{ts} · custom:{tamano}:{corte}:{material}:{ts} (enmienda 22/9/2026)
- *   negocio:{ts} · negocio:{material}:{ts} (enmienda 22/9/2026) · negocio:vinilo-holografico:{tamano}:{ts} (pack holográfico, enmienda 26/9/2026)
+ * Forma de una línea según su id, y su precio de LISTA por unidad si no es una
+ * línea de calcos. Los ids los genera el frontend con estructura fija:
+ *   sticker:{stickerId}:{tamano} · custom:{tamano}:{corte}[:{material}]:{ts}
+ *   relleno:{tamano} (spec 047) · fixed:{productId}[:{ts}] · digital:{packId}
+ *   y, solo en carritos guardados: pack:{tipo}:{tamano}:… · negocio:… · volumen:…
  *
- * `discountable` marca las líneas que participan de los descuentos a calcos
- * sueltos (cupón/transferencia/promo 3x2): SOLO catálogo (sticker) y
- * personalizados (custom). Los packs/negocio/fijos ya traen su precio final.
+ * SPEC 047: las líneas de CALCOS no traen precio propio. Devuelven
+ * `calcosPorUnidad` y `recargo`, y `validateAndPriceOrder` les pone la `base`
+ * cuando ya sabe cuántas calcos lleva el pedido entero (escalera). Las líneas
+ * viejas de pack ya no las crea ninguna pantalla: se cobran por escalera.
  *
- * @param {string} id
- * @param {number} quantity cantidad de la línea (para validar packs/custom)
- * @returns {{ base: number, kind: string, discountable: boolean } | { error: string }}
+ * `discountable` marca las líneas que participan del cupón de % y de las
+ * promos N x M: catálogo, personalizadas y el relleno. Las demás solo tienen
+ * la transferencia.
+ *
+ * @returns {{ kind: string, discountable: boolean, base?: number,
+ *   calcosPorUnidad?: number, recargo?: number, material?: string } | { error: string }}
  */
 function lineBase(id, quantity) {
   const parts = String(id).split(':');
   const kind = parts[0];
+  const tamano = tamanoDeLinea(id);
+  const calcos = calcosPorUnidad(id);
+  const tamanoInvalido = () =>
+    tamano === '9cm'
+      ? { error: 'el 9 cm ahora se pide por WhatsApp — sacalo del carrito y recargá la página' }
+      : { error: `tamaño inválido en "${id}"` };
+  const deCalcos = (extra) => {
+    if (!TAMANOS_ESCALERA.includes(tamano)) return tamanoInvalido();
+    if (!Number.isInteger(calcos) || calcos < 1 || calcos > MAX_QTY_PER_LINE)
+      return { error: `cantidad inválida en "${id}"` };
+    return { kind, calcosPorUnidad: calcos, recargo: recargoPorCalco(id), ...extra };
+  };
 
-  if (kind === 'sticker') {
-    const base = SIZE_PRICES[parts[2]];
-    if (!base) return { error: `tamaño inválido en "${id}"` };
-    return { base, kind, discountable: true };
+  if (kind === 'sticker') return deCalcos({ discountable: true });
+
+  // relleno:{tamano} — las calcos sorpresa que completan el pack. Su cantidad
+  // exacta se valida en `validateAndPriceOrder`, contra la escalera.
+  if (kind === 'relleno') {
+    if (parts.length !== 2) return { error: `item desconocido "${id}"` };
+    return deCalcos({ discountable: true });
   }
 
+  // custom:{tamano}:{corte}:{ts} (Vinilo Blanco) o custom:{tamano}:{corte}:{material}:{ts}.
+  // El tornasolado lleva recargo por calco y solo vale con 100+ calcos en el
+  // pedido (se valida con el total, más abajo).
+  if (kind === 'custom') {
+    const matDiseno = customMaterialYDiseno(parts);
+    if (!matDiseno) return { error: `material inválido en "${id}"` };
+    return deCalcos({ discountable: true, material: matDiseno.material });
+  }
+
+  // Carritos guardados de antes de la spec 047 (promo x100, mayorista 50 %,
+  // personalizados 10 %, EPICYBER): se cobran por escalera según sus calcos.
   if (kind === 'pack') {
-    const packType = parts[1];
-    const base = SIZE_PRICES[parts[2]];
-    if (!base) return { error: `tamaño inválido en "${id}"` };
-    if (packType === 'cyber') {
-      // pack:cyber:{tamano}:{cantidad}:{ts} — 1 línea = 1 pack a precio cerrado.
-      // Ver CYBER: fuera de ventana el precio esperado es el habitual.
-      if (quantity !== 1) return { error: 'pack de campaña: 1 unidad por línea' };
-      const precio = precioPackCyber({ qty: Number(parts[3]), size: parts[2] });
-      if (precio === null) return { error: 'ese pack no existe — recargá la página' };
-      return { base: precio, kind, discountable: false };
-    }
-    if (packType === 'mayorista') {
-      if (quantity < WHOLESALE_QTY)
-        return { error: `pack mayorista: mínimo ${WHOLESALE_QTY} calcos` };
-      return { base: round(base * (1 - WHOLESALE_DISCOUNT)), kind, discountable: false };
-    }
-    if (packType === 'mayorista100') {
-      // Promo por tiempo limitado: 1 línea = 1 pack de 100 calcos a precio fijo.
-      if (!isMayorista100Active())
-        return { error: 'la promo de 100 calcos a $39.999 ya terminó — recargá la página' };
-      if (!MAYORISTA100_SIZES.includes(parts[2]))
-        return { error: 'la promo de 100 calcos es solo en 4 y 6 cm' };
-      return { base: MAYORISTA100_PRICE, kind, discountable: false };
-    }
-    if (packType === 'personalizados') {
-      if (quantity < PERSONALIZADOS_MIN)
-        return { error: `personalizados: mínimo ${PERSONALIZADOS_MIN} calcos` };
-      return { base: round(base * (1 - PERSONALIZADOS_DISCOUNT)), kind, discountable: false };
-    }
-    return { error: `tipo de pack desconocido en "${id}"` };
+    if (!calcos) return { error: `tipo de pack desconocido en "${id}"` };
+    if ((parts[1] === 'cyber' || parts[1] === 'mayorista100') && quantity !== 1)
+      return { error: 'pack: 1 unidad por línea' };
+    return deCalcos({ discountable: false });
   }
 
-  // negocio:{ts} — el formulario estándar de /negocio, sin material (siempre el
-  // vinilo de la promo). negocio:{material}:{ts} (enmienda 22/9/2026) — cuando
-  // el configurador de /personalizados topeó a la Promo Negocio un diseño en
-  // 6 cm con Vinilo Holográfico: el id lleva el material para poder exigir,
-  // más abajo, su línea de recargo. Sigue aceptándose: es exactamente un pack
-  // holográfico de 100 en 6 cm, y puede haber carritos guardados con esa forma.
-  // negocio:vinilo-holografico:{tamano}:{ts} (enmienda 26/9/2026) — el pack
-  // holográfico de hoy: 100 calcos en 4 o 6 cm, repartidas entre los diseños.
-  // El tamaño va en el id porque el precio es el mismo en los dos y, sin él,
-  // no habría forma de rechazar un 9 cm.
+  // negocio:{ts} · negocio:{material}:{ts} · negocio:vinilo-holografico:{tamano}:{ts}
+  // (Promo Negocio y pack holográfico, retirados por la spec 047): 100 calcos.
   if (kind === 'negocio') {
     if (quantity !== 1) return { error: 'promo negocio: 1 unidad por línea' };
-    if (parts.length >= 4) {
-      if (parts[1] !== CUSTOM_MATERIAL_HOLOGRAFICO) return { error: `material inválido en "${id}"` };
-      if (!HOLOGRAFICO_TAMANOS.includes(parts[2]))
-        return { error: 'el Vinilo Holográfico es solo en 4 y 6 cm — recargá la página' };
-      return { base: NEGOCIO_PRICE, kind, discountable: false, material: parts[1], disenoId: parts[parts.length - 1] };
-    }
-    if (parts.length >= 3) {
-      const material = parts[1];
-      if (!CUSTOM_MATERIALES.includes(material)) return { error: `material inválido en "${id}"` };
-      return { base: NEGOCIO_PRICE, kind, discountable: false, material, disenoId: parts[parts.length - 1] };
-    }
-    return { base: NEGOCIO_PRICE, kind, discountable: false };
+    if (parts.length >= 4 && parts[1] !== CUSTOM_MATERIAL_HOLOGRAFICO)
+      return { error: `material inválido en "${id}"` };
+    if (parts.length === 3 && !CUSTOM_MATERIALES.includes(parts[1]))
+      return { error: `material inválido en "${id}"` };
+    return deCalcos({ discountable: false });
   }
 
-  // volumen:{tamano}:{material}:{cantidad}:{ts} — escala por volumen (spec
-  // 032). 1 línea = 1 pedido: la cantidad va en el id y el precio es el TOTAL.
-  // Se rechaza una cantidad que el sitio nunca emitiría (ej. 240: el sitio
-  // cotiza 250 y manda 250), un 9 cm y cualquier material fuera de la lista.
+  // volumen:{tamano}:{material}:{cantidad}:{ts} (escala de la spec 032, retirada).
   if (kind === 'volumen') {
     if (quantity !== 1) return { error: 'escala por volumen: 1 unidad por línea' };
-    const material = parts[2];
-    if (!CUSTOM_MATERIALES.includes(material)) return { error: `material inválido en "${id}"` };
-    const cantidad = Number(parts[3]);
-    const p = precioVolumen({ tamano: parts[1], material, cantidad });
-    if (!p || p.cantidadLlevada !== cantidad)
-      return { error: 'la cantidad no está en la escala por volumen — recargá la página' };
-    return { base: p.total, kind, discountable: false };
+    if (!CUSTOM_MATERIALES.includes(parts[2])) return { error: `material inválido en "${id}"` };
+    return deCalcos({ discountable: false });
   }
 
   if (kind === 'fixed') {
-    // Recargo de material (enmienda 22/9/2026): SIEMPRE 1 unidad — es un cobro
-    // fijo por pack, no algo que tenga sentido pedir "×2" (ver
-    // `customMaterialYDiseno` y la validación cruzada de `validateAndPriceOrder`).
-    if (parts[1] === CUSTOM_RECARGO_ID && quantity !== 1) {
-      return { error: `recargo de material: 1 unidad por línea en "${id}"` };
+    // El recargo fijo del holográfico ($20.000 por pack) se reemplazó por el
+    // recargo POR CALCO del tornasolado (spec 047). El carrito lo saca solo al
+    // cargar; si llega igual, es un carrito desactualizado.
+    if (parts[1] === CUSTOM_RECARGO_ID) {
+      return { error: 'el recargo tornasolado ahora va en cada calco — recargá la página' };
     }
     const price = FIXED_PRICES[parts[1]];
     if (!price) return { error: `producto desconocido "${id}"` };
     // Las Polaroid son el único producto fijo con precio por cantidad: desde 2
-    // packs (20 fotos) el pack baja $2.000. `discountable` sigue en false —esto
-    // NO es un descuento del carrito, no lo tocan cupones ni transferencia ni
-    // las promos N x M—: es el precio de lista de esa cantidad.
+    // packs (20 fotos) el pack baja. `discountable` sigue en false —esto NO es
+    // un descuento del carrito—: es el precio de lista de esa cantidad.
     const off =
       String(parts[1]).startsWith(POLAROID_PREFIX) && quantity >= POLAROID_VOLUMEN_MIN_PACKS
         ? POLAROID_VOLUMEN_OFF_PACK
@@ -702,24 +762,6 @@ function lineBase(id, quantity) {
     if (!price) return { error: `archivo digital desconocido "${id}"` };
     if (quantity !== 1) return { error: 'archivos imprimibles: 1 unidad por línea' };
     return { base: price, kind, discountable: false };
-  }
-
-  // custom:{tamano}:{corte}:{ts} (4 segmentos, default Vinilo Blanco) o
-  // custom:{tamano}:{corte}:{material}:{ts} (5, enmienda 22/9/2026) — calco
-  // personalizado, al precio del catálogo. El corte (parts[2]) es
-  // especificación pura y no afecta el precio, y no hay mínimo de compra:
-  // cualquier cantidad ≥ 1 es válida. El material NO cambia `base`.
-  // Holográfico: rechazado (enmienda 26/9/2026) — va solo en el pack de 100
-  // de la rama `negocio`. Ni con 100 copias se acepta acá: $1.600 × 100 no es
-  // el precio del pack, y aceptarla sería cobrar un holográfico a otro precio.
-  if (kind === 'custom') {
-    const base = SIZE_PRICES[parts[1]];
-    if (!base) return { error: `tamaño inválido en "${id}"` };
-    const matDiseno = customMaterialYDiseno(parts);
-    if (!matDiseno) return { error: `material inválido en "${id}"` };
-    if (matDiseno.material === CUSTOM_MATERIAL_HOLOGRAFICO)
-      return { error: 'el Vinilo Holográfico va en packs de 100 — recargá la página' };
-    return { base, kind, discountable: true, material: matDiseno.material, disenoId: matDiseno.disenoId };
   }
 
   return { error: `item desconocido "${id}"` };
@@ -759,6 +801,61 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
     clean.push({ id, title, quantity, unitPrice });
   }
 
+  // Pre-pass: forma de cada línea (y precio, si no es de calcos).
+  const bases = [];
+  for (const item of clean) {
+    const lb = lineBase(item.id, item.quantity);
+    if (lb.error) {
+      return { ok: false, error: 'item_invalid', detail: lb.error };
+    }
+    bases.push(lb);
+  }
+
+  // --- Escalera (spec 047) --------------------------------------------------
+  // Las calcos se cuentan SIN el relleno: si contara, alguien podría mandar
+  // relleno de más para bajar de escalón o llegar al mínimo.
+  const sinRelleno = clean.filter((i) => !i.id.startsWith('relleno:'));
+  const rellenos = clean.filter((i) => i.id.startsWith('relleno:'));
+  const calcos = sinRelleno.reduce((a, i) => a + calcosDeLinea(i), 0);
+  if (calcos > 0 && calcos < MINIMO_CALCOS) {
+    const faltan = MINIMO_CALCOS - calcos;
+    return {
+      ok: false,
+      error: 'below_minimum',
+      detail: `El pedido mínimo es de ${MINIMO_CALCOS} calcos: ${faltan === 1 ? 'te falta 1' : `te faltan ${faltan}`}.`
+    };
+  }
+  const cot = cotizarCalcos(calcos);
+  // El relleno tiene que ser EXACTAMENTE el que da la escalera, en el tamaño
+  // que da `tamanoRelleno`: ni de más (calcos baratas) ni de menos (un pack
+  // cobrado sin entregar sus calcos).
+  const rellenoOk =
+    cot.relleno > 0
+      ? rellenos.length === 1 &&
+        rellenos[0].id === `relleno:${tamanoRelleno(sinRelleno)}` &&
+        rellenos[0].quantity === cot.relleno
+      : rellenos.length === 0;
+  if (!rellenoOk) {
+    return { ok: false, error: 'relleno_invalido', detail: 'Tu pack cambió — recargá la página.' };
+  }
+  if (cot.cobradas < TORNASOLADO_MINIMO_CALCOS && bases.some((b) => b.recargo > 0)) {
+    return {
+      ok: false,
+      error: 'item_invalid',
+      detail: `el tornasolado va en pedidos de ${TORNASOLADO_MINIMO_CALCOS} calcos o más — recargá la página`
+    };
+  }
+  for (const b of bases) {
+    if (b.calcosPorUnidad) b.base = b.calcosPorUnidad * (cot.unitario + b.recargo);
+  }
+  // Vidriera = antes de cupón y transferencia. Decide el umbral de la
+  // transferencia (todos los productos) y el del envío gratis (solo físicos).
+  const subtotalVidriera = clean.reduce((a, i, idx) => a + bases[idx].base * i.quantity, 0);
+  const fisicoVidriera = clean.reduce(
+    (a, i, idx) => (bases[idx].kind === 'digital' ? a : a + bases[idx].base * i.quantity),
+    0
+  );
+
   // Cupón: el de % es ACUMULABLE con el descuento por transferencia (se SUMAN)
   // y no requiere umbral de cantidad ni medio de pago. El de bundle (2x1) y el
   // `exclusivo` (EPI50) NO se acumulan con nada: anulan todos los %.
@@ -787,10 +884,15 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
   // El % de este cupón, ¿alcanza también a los personalizados sueltos?
   const incluyeCustom = Boolean(coupon?.incluyeCustom);
 
-  // Transferencia: 20 % a todo producto, sin mínimo (spec 029; 15 % desde la
-  // 027). Hasta el 26/9 era 10 % y solo con ≥ 10 líneas `sticker:`. Un cupón que anula todo
-  // (bundle / exclusivo) también la anula: ese cupón es el ÚNICO descuento.
-  const transferRate = !anulaTodo && paymentMethod === TRANSFER_PAYMENT_METHOD ? TRANSFER_DISCOUNT : 0;
+  // Transferencia: 10 % a todo producto desde TRANSFER_MIN_SUBTOTAL a vidriera
+  // (spec 047; antes, desde 1 unidad). Un cupón que anula todo (bundle /
+  // exclusivo) también la anula: ese cupón es el ÚNICO descuento.
+  const transferRate =
+    !anulaTodo &&
+    paymentMethod === TRANSFER_PAYMENT_METHOD &&
+    subtotalVidriera >= TRANSFER_MIN_SUBTOTAL
+      ? TRANSFER_DISCOUNT
+      : 0;
 
   // Durante la promo 3x2 el % (cupón + transferencia) queda topeado en
   // PROMO_PERCENT_CAP (30 %); fuera de la promo, el tope es MAX_STICKER_DISCOUNT.
@@ -802,16 +904,6 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
   // que ni siquiera se le está aplicando.
   const cap = algunaPromoNxM && !anulaTodo ? PROMO_PERCENT_CAP : MAX_STICKER_DISCOUNT;
   const percentRate = Math.min(transferRate + couponDiscount, cap);
-
-  // Pre-pass: base de lista + validaciones de forma de cada línea.
-  const bases = [];
-  for (const item of clean) {
-    const lb = lineBase(item.id, item.quantity);
-    if (lb.error) {
-      return { ok: false, error: 'item_invalid', detail: lb.error };
-    }
-    bases.push(lb);
-  }
 
   // N x M: DOS bolsas desde la spec 017 — las unidades de las categorías del
   // 2x1 y el resto. `repartoPromos` elige el reparto que más le conviene al
@@ -870,7 +962,7 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
     } else if (grouping) {
       // Elegibles (catálogo + personalizados): N x M y luego el % (0 con bundle).
       expected = round(lb.base * keepFraction * (1 - rateDe(item.id)));
-    } else if (lb.kind === 'sticker' || (incluyeCustom && lb.kind === 'custom')) {
+    } else if (lb.kind === 'sticker' || lb.kind === 'relleno' || (incluyeCustom && lb.kind === 'custom')) {
       // Fuera de promo, el cupón solo toca calcos de catálogo — salvo que
       // traiga `incluyeCustom` (EPI50), que suma los personalizados sueltos.
       expected = round(lb.base * (1 - rateDe(item.id)));
@@ -899,50 +991,7 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
     });
   }
 
-  // Validación cruzada del recargo de material (enmienda 22/9/2026, RF-MAT7):
-  // el precio del pack holográfico (`negocio:vinilo-holografico:…`, ver
-  // `lineBase` arriba) no lleva el recargo — viaja en su propia línea
-  // `fixed:material-holografico:{id}` —, así que nada de lo de arriba lo
-  // detectaría si esa línea faltara. Un carrito manipulado a mano para borrar
-  // el recargo y quedarse con el pack en holográfico se corta acá. (La rama
-  // `custom` de este chequeo ya no se dispara: `lineBase` rechaza antes una
-  // `custom:` holográfica. Se deja: no cuesta nada y cubre si vuelve.)
-  const requierenRecargo = new Set();
-  const recargosPresentes = new Set();
-  clean.forEach((item, idx) => {
-    const lb = bases[idx];
-    if ((lb.kind === 'custom' || lb.kind === 'negocio') && lb.material === CUSTOM_MATERIAL_HOLOGRAFICO) {
-      requierenRecargo.add(lb.disenoId);
-    }
-    if (lb.kind === 'fixed') {
-      const parts = item.id.split(':');
-      if (parts[1] === CUSTOM_RECARGO_ID) recargosPresentes.add(parts[2]);
-    }
-  });
-  for (const disenoId of requierenRecargo) {
-    if (!recargosPresentes.has(disenoId)) {
-      return {
-        ok: false,
-        error: 'recargo_material_faltante',
-        detail: 'falta el recargo del Vinilo Holográfico — recargá la página'
-      };
-    }
-  }
-  for (const disenoId of recargosPresentes) {
-    if (!requierenRecargo.has(disenoId)) {
-      return { ok: false, error: 'item_invalid', detail: 'recargo de material sin su diseño holográfico' };
-    }
-  }
-
   const itemsTotal = priced.reduce((a, i) => a + i.unit_price * i.quantity, 0);
-
-  // Los archivos digitales no se despachan: no cuentan para el umbral de envío
-  // gratis. Sin esto, sumar un pack de $9.999 al carrito acercaría el pedido a
-  // los umbrales sin agregar un solo gramo a la caja.
-  const physicalTotal = priced.reduce(
-    (a, i, idx) => (bases[idx].kind === 'digital' ? a : a + i.unit_price * i.quantity),
-    0
-  );
 
   // Envío: SIEMPRE recalculado en el servidor (se ignora shipping.cost del cliente).
   // methodValue es 'retiro' | 'envio' | 'digital'; si un cliente viejo no lo
@@ -967,12 +1016,14 @@ export function validateAndPriceOrder({ items, shipping, paymentMethod, couponCo
   if (methodValue !== 'retiro' && methodValue !== 'envio' && methodValue !== 'digital') {
     return { ok: false, error: 'shipping_invalid', detail: 'método de envío desconocido' };
   }
-  // El envío sale de la zona y del subtotal FÍSICO, y de nada más. Si el
-  // payload trae un `envioGratis`, acá no se lee: no existe forma de que el
-  // cliente se regale el correo.
+  // El envío sale de la zona y del subtotal FÍSICO a precio de VIDRIERA
+  // (spec 047, P-4 = B): antes se medía con la transferencia y el cupón ya
+  // descontados, y el Pack x100 por transferencia ($50.300) dejaba de viajar
+  // gratis al país. Los archivos digitales no cuentan: no suman un gramo a la
+  // caja. Si el payload trae un `envioGratis`, acá no se lee.
   const shippingCost = calculateShipping({
     method: methodValue,
-    subtotal: physicalTotal,
+    subtotal: fisicoVidriera,
     city: shipping?.city,
     province: shipping?.province
   });

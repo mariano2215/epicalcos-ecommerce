@@ -13,6 +13,7 @@
  *   firma HMAC-SHA256 hex de `${timestamp}.${body}` + idempotency key.
  */
 import { createHmac, randomUUID } from 'node:crypto';
+import { packTexto } from './notify.js';
 
 const TIMEOUT_MS = 3000;
 
@@ -109,7 +110,8 @@ export function buildCrmOrder(stored, extra = {}) {
       quantity: i.quantity || 1,
       unitPrice: i.unit_price || 0,
     })),
-    notes: stored.shipping?.comments || null,
+    // Spec 047 (RF-X3): el escalón y las calcos sorpresa, arriba de las notas.
+    notes: [packTexto(items), stored.shipping?.comments].filter(Boolean).join(' || ') || null,
     metadata: { preferenceId: stored.preferenceId || null },
     ...extra,
   };

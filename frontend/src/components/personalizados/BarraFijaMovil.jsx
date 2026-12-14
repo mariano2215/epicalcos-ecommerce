@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { usePromoActive } from '../../lib/promo.js';
+import { useCart } from '../../context/CartContext.jsx';
 import { precioEfectivoTanda } from '../../lib/precioPersonalizados.js';
 import { estadoCta } from '../../lib/borradorPersonalizado.js';
 import { formatPrice } from '../../lib/formato.js';
@@ -21,7 +21,7 @@ import { OCULTO_CON_MENU_MOVIL } from '../MenuPrincipal.jsx';
  */
 export default function BarraFijaMovil() {
   const [estado] = useBorrador();
-  const promoActiva = usePromoActive();
+  const { calcos } = useCart();
   // Arranca oculta hasta que el observer diga dónde está el CTA del hero.
   const [heroVisible, setHeroVisible] = useState(true);
   const [finalAlcanzado, setFinalAlcanzado] = useState(false);
@@ -53,13 +53,18 @@ export default function BarraFijaMovil() {
   }, [tipoCta]);
 
   const disenos = Math.max(1, estado.disenos.length);
-  // Mismo cálculo que HeroConfigurador (enmienda 22/9/2026): `precioEfectivoTanda`
-  // y no `cotizarTanda` directo, para que esta barra tope a la Promo Negocio
-  // exactamente igual que el CTA del hero — dos precios distintos para el mismo
+  // Mismo cálculo que HeroConfigurador: dos precios distintos para el mismo
   // "Agregar" ya pasó una vez acá (con el material) y no tiene que volver a pasar.
   const cotizacion = useMemo(
-    () => precioEfectivoTanda({ tamano: estado.tamano, copias: estado.copias, disenos, promoActiva, material: estado.material }),
-    [estado.tamano, estado.copias, disenos, promoActiva, estado.material]
+    () =>
+      precioEfectivoTanda({
+        tamano: estado.tamano,
+        copias: estado.copias,
+        disenos,
+        calcosEnCarrito: calcos,
+        material: estado.material
+      }),
+    [estado.tamano, estado.copias, disenos, calcos, estado.material]
   );
   const visible = !heroVisible && !finalAlcanzado;
 
@@ -85,7 +90,13 @@ export default function BarraFijaMovil() {
           )}
         </div>
         <div className="shrink-0 w-[62%]">
-          <BotonCta estado={estado} total={cotizacion.total} origen="sticky" className="!py-2.5 !px-3 text-sm !min-h-[44px]" />
+          <BotonCta
+            estado={estado}
+            total={cotizacion.total}
+            faltanTornasolado={cotizacion.faltanTornasolado}
+            origen="sticky"
+            className="!py-2.5 !px-3 text-sm !min-h-[44px]"
+          />
         </div>
       </div>
     </div>

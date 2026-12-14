@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { anunciosVigentes, shipping, devoluciones } from '../config/site.js';
 import {
-  NEGOCIO,
+  MINIMO_CALCOS,
   TRANSFER_PCT,
+  TRANSFER_MIN_SUBTOTAL,
   PROMO_2X1_START_MS,
   esCategoriaEn2x1,
   isArgentinaPromoActive
@@ -80,8 +81,9 @@ describe('tira de anuncios', () => {
     const tienda = anunciosVigentes();
     const negocio = anunciosVigentes(Date.now(), { negocio: true });
     expect(tienda.some((t) => /desde \d+ unidades/.test(t))).toBe(false);
-    expect(negocio[0]).toBe(`🏷️ Calcos con tu logo desde ${NEGOCIO.qty} unidades`);
-    // Lo demás no cambia: envío gratis, garantía y transferencia siguen ahí.
+    // Spec 047: el mínimo es el de toda la tienda (10), también con logo.
+    expect(negocio[0]).toBe(`🏷️ Calcos con tu logo desde ${MINIMO_CALCOS} unidades`);
+    // Lo demás no cambia: envío gratis y transferencia siguen ahí.
     expect(negocio.slice(1)).toEqual(tienda);
   });
 
@@ -110,9 +112,21 @@ describe('tira de anuncios', () => {
     }
   });
 
-  it('la garantía dice los días del config', () => {
-    const garantia = anunciosVigentes().find((t) => t.toLowerCase().includes('garantía'));
-    expect(garantia).toBeTruthy();
-    expect(garantia).toContain(`${devoluciones.dias} días`);
+  // Spec 047 (RF-H5): la garantía SALE de la tira —sigue en Beneficios, la
+  // ficha, el footer y el FAQ—. La tira es una sola línea: envío + transferencia.
+  it('la garantía ya no va en la tira (spec 047, RF-H5)', () => {
+    for (const t of anunciosVigentes()) {
+      expect(t.toLowerCase()).not.toContain('garantía');
+      expect(t).not.toContain(`${devoluciones.dias} días`);
+    }
+  });
+
+  it('la tira de la spec 047: envío gratis + 10% OFF desde $29.900, sin fechas vencidas (RF-H2, RF-H3)', () => {
+    const tira = anunciosVigentes(Date.parse('2026-12-26T12:00:00-03:00'));
+    expect(tira).toEqual([
+      // El formato de precio es el de todo el sitio (`formatPrice`: "$ 35.000").
+      `🚚 Envío gratis desde ${formatPrice(35000)} en Rosario y ${formatPrice(55000)} al resto del país`,
+      `💸 ${TRANSFER_PCT}% OFF por transferencia desde ${formatPrice(TRANSFER_MIN_SUBTOTAL)}`
+    ]);
   });
 });

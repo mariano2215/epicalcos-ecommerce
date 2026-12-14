@@ -22,8 +22,11 @@ export function groupCustomItems(items) {
   for (const it of items) {
     if (it.type !== 'custom' || !it.meta) continue;
     const m = it.meta;
-    const key = `${m.materialLabel || ''}|${m.tamanoLabel}|${m.corteLabel}|${m.instrucciones || ''}`;
+    // `business`: las calcos de /negocio son `custom:` desde la spec 047, y el
+    // nombre del negocio es lo primero que el taller tiene que leer.
+    const key = `${m.business || ''}|${m.materialLabel || ''}|${m.tamanoLabel}|${m.corteLabel}|${m.instrucciones || ''}`;
     const grupo = grupos.get(key) || {
+      business: m.business || null,
       materialLabel: m.materialLabel || null,
       tamanoLabel: m.tamanoLabel,
       corteLabel: m.corteLabel,
@@ -96,7 +99,8 @@ export function buildDesignSummary(items) {
   for (const g of groupCustomItems(items)) {
     const material = g.materialLabel ? ` ${g.materialLabel}` : '';
     const notas = g.instrucciones ? ` | notas: ${g.instrucciones}` : '';
-    parts.push(`Personalizado${material} (${g.tamanoLabel}, corte ${g.corteLabel}, x${g.unidades}) | ${disenosLabel(g.archivos)}${notas}`);
+    const negocio = g.business ? `Negocio "${g.business}": ` : '';
+    parts.push(`${negocio}Personalizado${material} (${g.tamanoLabel}, corte ${g.corteLabel}, x${g.unidades}) | ${disenosLabel(g.archivos)}${notas}`);
   }
 
   // Packs de /personalizados: el pack holográfico (100 EN TOTAL repartidas

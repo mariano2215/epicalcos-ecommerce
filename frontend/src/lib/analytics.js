@@ -911,4 +911,64 @@ export function trackTestimonialInteraction(nombre, accion = 'click') {
   debug('testimonial_interaction', nombre, accion);
 }
 
+// ─── Escalera de packs (spec 047) ─────────────────────────────────────────────
+
+/**
+ * Se tocó el CTA de una tarjeta de pack (Home o hero). GA4 `select_promotion`:
+ * `promotion_id` es `pack_x{desde}`, `creative_slot` dice dónde estaba la
+ * tarjeta (`home_packs` / `hero`).
+ */
+export function trackPackElegido({ id, nombre, origen }) {
+  pushDataLayer({ ecommerce: null });
+  pushDataLayer({
+    event: 'select_promotion',
+    ecommerce: { promotion_id: id, promotion_name: nombre, creative_slot: origen }
+  });
+  debug('select_promotion', id, origen);
+}
+
+/**
+ * Una vez por sesión y origen: si cada render del drawer contara, la serie
+ * diría cuántas veces se abrió el carrito y no cuántas personas se toparon
+ * con el mínimo. Sin storage (Instagram), en memoria.
+ */
+const minimoReportado = new Set();
+function primeraVezEnSesion(clave) {
+  try {
+    const k = `epicalcos.evento.${clave}`;
+    if (sessionStorage.getItem(k)) return false;
+    sessionStorage.setItem(k, '1');
+    return true;
+  } catch {
+    if (minimoReportado.has(clave)) return false;
+    minimoReportado.add(clave);
+    return true;
+  }
+}
+
+/** El botón de pagar quedó deshabilitado por el mínimo (`drawer` / `carrito` / `checkout`). */
+export function trackMinimoBloqueado({ calcos, faltan, origen }) {
+  if (!primeraVezEnSesion(`minimo_bloqueado.${origen}`)) return;
+  pushDataLayer({ event: 'minimo_bloqueado', calcos, faltan, origen });
+  debug('minimo_bloqueado', calcos, faltan, origen);
+}
+
+/** El carrito se completó solo con calcos sorpresa (el tope del pack). */
+export function trackRelleno({ calcos, pack, relleno }) {
+  pushDataLayer({ event: 'relleno_pack', calcos, pack, relleno });
+  debug('relleno_pack', calcos, pack, relleno);
+}
+
+/** Tocó "¿Preferís elegirlas?" en el aviso de las calcos sorpresa. */
+export function trackRellenoElegido({ pack, relleno }) {
+  pushDataLayer({ event: 'relleno_elegido', pack, relleno });
+  debug('relleno_elegido', pack, relleno);
+}
+
+/** Tocó "Ver todas las preguntas" en la FAQ. */
+export function trackFaqVerTodas() {
+  pushDataLayer({ event: 'faq_ver_todas' });
+  debug('faq_ver_todas');
+}
+
 export const analyticsConfig = { GTM_ID, GA4_ID, PIXEL_ID };

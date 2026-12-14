@@ -11,7 +11,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { handler } from '../../../netlify/functions/create-order-transfer.js';
-import { SIZE_PRICES, TRANSFER_DISCOUNT } from '../../../netlify/functions/lib/pricing.js';
+import { cotizarCalcos, TRANSFER_DISCOUNT } from '../../../netlify/functions/lib/pricing.js';
+
+// 25 calcos (Pack Termo): lo mínimo que llega al 10 % por transferencia (spec 047).
+const UNIT_TERMO = Math.round(cotizarCalcos(25).unitario * (1 - TRANSFER_DISCOUNT));
 
 const respuesta = (body, status = 200) => ({
   ok: status >= 200 && status < 300,
@@ -38,8 +41,8 @@ const pedido = () => ({
       {
         id: 'sticker:marvel-3:6cm',
         title: 'Marvel #3 · 6 cm',
-        quantity: 2,
-        unit_price: Math.round(SIZE_PRICES['6cm'] * (1 - TRANSFER_DISCOUNT))
+        quantity: 25,
+        unit_price: UNIT_TERMO
       }
     ],
     payer: {
@@ -80,7 +83,7 @@ describe('un pedido por transferencia avisa siempre', () => {
 
     expect(res.statusCode).toBe(200);
     expect(body.orderId).toMatch(/^EPI-/);
-    expect(body.total).toBe(2 * Math.round(SIZE_PRICES['6cm'] * (1 - TRANSFER_DISCOUNT))); // retiro: sin envío
+    expect(body.total).toBe(25 * UNIT_TERMO); // retiro: sin envío
     expect(body.notified).toEqual({ interno: true, cliente: true });
 
     const enviados = mails();

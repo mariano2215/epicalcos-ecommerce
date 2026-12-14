@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
-import { SIZES, DEFAULT_SIZE, priceForSize, round, TRANSFER_DISCOUNT, TRANSFER_PCT } from '../config/pricing.js';
+import {
+  SIZES,
+  DEFAULT_SIZE,
+  priceForSize,
+  round,
+  cotizarCalcos,
+  TRANSFER_DISCOUNT,
+  TRANSFER_PCT,
+  TRANSFER_MIN_SUBTOTAL
+} from '../config/pricing.js';
 import { categoryName } from '../data/categories.js';
 import { trackPackBuilderStart, trackPackCompleted } from '../lib/analytics.js';
 import CategoryMenu from './CategoryMenu.jsx';
@@ -56,7 +65,7 @@ export default function PackBuilder({
   packType, target, min, discount, title, subtitle, allowCustom, defaultSize, promo,
   emit = 'pack', packSizeLabel, soloTamanos, semilla
 }) {
-  const { addPack, addSticker, removeItem } = useCart();
+  const { addPack, addSticker, removeItem, calcos: calcosEnCarrito } = useCart();
   const navigate = useNavigate();
 
   const [size, setSize] = useState(semilla?.size || defaultSize || DEFAULT_SIZE);
@@ -137,17 +146,28 @@ export default function PackBuilder({
    * del `basePrice` de la línea y no depende del medio de pago.
    */
   const esCatalogo = emit === 'stickers';
+  /**
+   * Spec 047: en el pack de catálogo el precio es el de la ESCALERA para el
+   * pedido entero —lo que ya hay en el carrito más este pack, contado a la
+   * meta—, que es exactamente lo que va a cobrar el carrito. Se cotiza a la
+   * meta desde el primer toque: el armador vende el precio del pack que se
+   * está armando, no el de las 3 calcos elegidas hasta ahora.
+   */
+  const cotPack = esCatalogo
+    ? cotizarCalcos(calcosEnCarrito + Math.max(totalSelected, effTarget || 0))
+    : null;
   const unit = promoOn
     ? promo.price / promo.qty
     : esCatalogo
-    ? listUnit
+    ? cotPack.unitario
     : round(listUnit * (1 - discount));
   const totalPrice = promoOn ? promo.price : unit * totalSelected;
 
-  // Precio pagando por transferencia (spec 027; 20 % desde la 029): sobre TODO pack, desde 1
-  // calco — el de catálogo, el mayorista y el de personalizados. Por calco en
-  // los que se cobran por calco (así redondea el servidor); la promo de precio
-  // fijo es UNA línea, así que se descuenta entera.
+  // Precio pagando por transferencia. Por calco en los que se cobran por calco
+  // (así redondea el servidor); la promo de precio fijo es UNA línea, así que
+  // se descuenta entera. Spec 047: corre desde TRANSFER_MIN_SUBTOTAL a precio
+  // de vidriera — para el pack de catálogo, el total de la escalera del pedido.
+  const llegaTransferencia = !esCatalogo || cotPack.total >= TRANSFER_MIN_SUBTOTAL;
   const unitTransferencia = promoOn ? null : round(unit * (1 - TRANSFER_DISCOUNT));
   const totalTransferencia = promoOn
     ? round(promo.price * (1 - TRANSFER_DISCOUNT))
@@ -316,9 +336,10 @@ export default function PackBuilder({
             {tamanos.map((s) => {
               const active = s.id === size;
               const enPromo = !!promo?.active && promo.sizes.includes(s.id);
-              // En un pack de catálogo el precio del selector es el de LISTA:
-              // el % por transferencia depende del medio de pago y se aclara abajo, en el total.
-              const u = esCatalogo ? s.price : round(s.price * (1 - discount));
+              // En un pack de catálogo el precio del selector es el de la
+              // escalera (4 y 6 cm valen lo mismo, P-2): el % por transferencia
+              // depende del medio de pago y se aclara abajo, en el total.
+              const u = esCatalogo ? unit : round(s.price * (1 - discount));
               return (
                 <button
                   key={s.id}
@@ -375,6 +396,18 @@ export default function PackBuilder({
               </button>
             )}
           </div>
+
+          {/* Spec 047: las propias suman al mismo pack desde el configurador
+              (son líneas `custom:` del carrito y cuentan para la escalera). */}
+          {esCatalogo && (
+            <p className="text-xs text-white/60 mb-3">
+              ¿Tenés tu propio diseño?{' '}
+              <Link to="/personalizados" className="underline decoration-white/30 underline-offset-2 hover:text-white">
+                Subilo en Personalizados
+              </Link>
+              : suma a este pedido y al precio por cantidad.
+            </p>
+          )}
 
           {/* Menú de categorías colapsable (hamburguesa) */}
           <CategoryMenu
@@ -493,7 +526,7 @@ export default function PackBuilder({
             </button>
           )}
         </div>
-        {esCyber && remaining > 0 && catItems.length > 0 && (
+        {(esCyber || esCatalogo) && remaining > 0 && catItems.length > 0 && (
           <button onClick={fillRandom} className="btn-secondary w-full min-h-[44px] text-sm">
             🎲 Completar al azar con {categoryName(activeCat)}
           </button>
@@ -552,7 +585,7 @@ export default function PackBuilder({
 
         <div className="border-t border-white/10 pt-3">
           <div className="flex justify-between text-white/70 text-sm mb-1">
-            <span>Precio por calco</span>
+            <span>Precio por calco{esCatalogo && cotPack.escalon ? ` · ${cotPack.escalon.nombre}` : ''}</span>
             <span>{promoOn ? `≈ ${formatPrice(unit)}` : formatPrice(unit)}</span>
           </div>
           <div className="flex justify-between font-display font-extrabold text-xl">
@@ -566,7 +599,12 @@ export default function PackBuilder({
               <span>{formatPrice(totalPrice)}</span>
             </span>
           </div>
-          {totalSelected > 0 ? (
+          {esCatalogo && calcosEnCarrito > 0 && (
+            <p className="text-xs text-white/50 mt-1">
+              Contando las {calcosEnCarrito} calcos que ya tenés en el carrito.
+            </p>
+          )}
+          {totalSelected > 0 && llegaTransferencia ? (
             <div className="mt-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-2">
               <div className="flex justify-between text-sm text-emerald-400 font-semibold">
                 <span>Pagando por transferencia</span>
@@ -578,7 +616,9 @@ export default function PackBuilder({
               </p>
             </div>
           ) : (
-            <p className="text-xs text-white/50 mt-1">{TRANSFER_PCT}% off pagando por transferencia bancaria, desde 1 calco.</p>
+            <p className="text-xs text-white/50 mt-1">
+              {TRANSFER_PCT}% OFF pagando por transferencia bancaria, desde {formatPrice(TRANSFER_MIN_SUBTOTAL)}.
+            </p>
           )}
           {!esCatalogo && (
             <p className="text-xs text-emerald-400 mt-1">

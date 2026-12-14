@@ -1,69 +1,76 @@
-import { NEGOCIO } from '../config/pricing.js';
-import { MATERIAL_HOLOGRAFICO_ID, RECARGO_HOLOGRAFICO, IMAGEN_HOLOGRAFICO, getMaterial } from '../config/personalizados.js';
+import { MINIMO_CALCOS } from '../config/pricing.js';
+import {
+  MATERIAL_POR_DEFECTO,
+  MATERIAL_HOLOGRAFICO_ID,
+  RECARGO_HOLOGRAFICO,
+  CORTE_NEGOCIO,
+  getMaterial,
+  getTamano,
+  getCorte
+} from '../config/personalizados.js';
+
+/** Tamaño de las calcos de /negocio: el de los logos, como siempre. */
+export const TAMANO_NEGOCIO = '6cm';
+
+/** Las cantidades que ofrece /negocio (spec 047): los packs de marca de la escalera. */
+export const CANTIDADES_NEGOCIO = [50, 100, 250];
 
 /**
- * Las líneas de carrito de la Promo Negocio de /negocio (spec 033): 100 calcos
- * de 6 cm con el logo del cliente, en vinilo común o —opcional— tornasoladas.
+ * La línea de carrito de /negocio: N calcos de 6 cm con el logo del cliente,
+ * en vinilo común o tornasoladas.
  *
- * Sin tornasolado devuelve la MISMA línea `negocio:{ts}` de siempre.
+ * Desde la spec 047 es una línea `custom:` como las del configurador de
+ * /personalizados —`custom:6cm:silueta:{material}:{ts}`—, con la cantidad que
+ * eligió el cliente (50 / 100 / 250 u otra desde 10). El precio lo pone la
+ * escalera con el carrito entero. Hasta la 047 era una línea `negocio:{ts}` a
+ * precio fijo por 100, más un recargo `fixed:material-holografico:{ts}` si iba
+ * tornasolada: dos líneas atadas por el `ts`, que el servidor rechazaba si
+ * llegaba una sin la otra.
  *
- * Con tornasolado no hay producto nuevo: son las dos líneas que el servidor ya
- * cobra desde el pack holográfico de /personalizados (enmienda 26/9/2026 de la
- * spec 023) — `negocio:vinilo-holografico:6cm:{ts}` a `NEGOCIO_PRICE` y su
- * recargo `fixed:material-holografico:{ts}`. El `ts` es lo que las liga: el
- * servidor rechaza una sin la otra (`recargo_material_faltante`) y
- * `removeItem` del carrito saca el recargo junto con la promo. El total da lo
- * mismo que 100 holográficas en la escala por volumen (spec 032).
+ * El nombre del negocio viaja en `meta.business`: `resumenPedido.js` lo pone
+ * al frente del renglón del pedido, que es lo que lee el taller.
  *
- * ⚠️ `meta.materialLabel` y NO `meta.material`. En lib/resumenPedido.js,
- * `meta.material` en una línea de Negocio quiere decir "pack del
- * configurador": la nota del pedido la imprimía como `Vinilo Holográfico
- * (6 cm, corte undefined, x100)` y SIN el nombre del negocio. Con
- * `materialLabel` sola va por la rama del formulario, que dice el negocio, el
- * logo y ahora también el material.
+ * El tornasolado necesita 100 calcos en el PEDIDO (no en esta línea): eso lo
+ * frena el formulario con el total del carrito, y el servidor lo revalida.
  *
- * El recargo sale en el formato que espera `addFixed` del CartContext (id sin
- * el `fixed:`, que lo pone él).
- *
- * @returns {{ linea: object, recargo: object|null }}
+ * @returns {object|null} la línea, o `null` si la cantidad no es válida
  */
-export function lineasNegocio({ business, archivos = [], tornasolado = false, ts = Date.now(), imagen = null }) {
-  const nombre = business.trim();
-  const meta = {
-    business: nombre,
-    qty: NEGOCIO.qty,
-    size: NEGOCIO.size,
-    archivos: archivos.length ? archivos : null
-  };
-  const comun = {
+export function lineaNegocio({ business, archivos = [], tornasolado = false, cantidad = 100, ts = Date.now(), imagen = null }) {
+  const n = Math.floor(Number(cantidad) || 0);
+  if (n < 1) return null;
+  const nombre = String(business || '').trim();
+  const material = getMaterial(tornasolado ? MATERIAL_HOLOGRAFICO_ID : MATERIAL_POR_DEFECTO);
+  const tam = getTamano(TAMANO_NEGOCIO);
+  const corte = getCorte(CORTE_NEGOCIO);
+  return {
+    id: `custom:${tam.id}:${corte.id}:${material.id}:${ts}`,
+    name: `Negocio · ${nombre} · ${tam.label}${tornasolado ? ' · Tornasolado' : ''}`,
     categoryLabel: 'Negocio',
     image: imagen,
-    size: NEGOCIO.size,
-    basePrice: NEGOCIO.price,
-    quantity: 1
-  };
-
-  if (!tornasolado) {
-    return {
-      linea: { id: `negocio:${ts}`, name: `Negocio · ${nombre} · 100u 6 cm`, ...comun, meta },
-      recargo: null
-    };
-  }
-
-  const material = getMaterial(MATERIAL_HOLOGRAFICO_ID);
-  return {
-    linea: {
-      id: `negocio:${MATERIAL_HOLOGRAFICO_ID}:${NEGOCIO.size}:${ts}`,
-      name: `Negocio · ${nombre} · 100u 6 cm · Holográfico`,
-      ...comun,
-      meta: { ...meta, materialLabel: material.label }
-    },
-    recargo: {
-      id: `${RECARGO_HOLOGRAFICO.id}:${ts}`,
-      name: `Recargo · ${material.label}`,
-      categoryLabel: 'Negocio',
-      image: IMAGEN_HOLOGRAFICO,
-      price: RECARGO_HOLOGRAFICO.precio
+    quantity: n,
+    meta: {
+      tipo: 'calcos',
+      business: nombre,
+      tamano: tam.id,
+      tamanoLabel: tam.label,
+      corte: corte.id,
+      corteLabel: corte.label,
+      material: material.id,
+      materialLabel: material.label,
+      cantidad: n,
+      instrucciones: null,
+      archivos: archivos.length ? archivos : []
     }
   };
+}
+
+/** Lo que el formulario necesita saber antes de dejar agregar (los mismos límites que el servidor). */
+export function validarNegocio({ cantidad, tornasolado, calcosEnCarrito = 0 }) {
+  const n = Math.floor(Number(cantidad) || 0);
+  if (n < 1) return { ok: false, motivo: 'cantidad' };
+  const pedido = n + Math.max(0, Math.floor(Number(calcosEnCarrito) || 0));
+  if (tornasolado && pedido < RECARGO_HOLOGRAFICO.minimo) {
+    return { ok: false, motivo: 'tornasolado', faltan: RECARGO_HOLOGRAFICO.minimo - pedido };
+  }
+  return { ok: true, faltanMinimo: Math.max(0, MINIMO_CALCOS - pedido) };
 }

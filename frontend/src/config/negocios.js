@@ -19,28 +19,37 @@
  * Este archivo crece por fase: la escala, los usos y las preguntas de negocio
  * se suman cuando se usan (Fases 2 y 3), para no publicar datos muertos.
  */
-import { NEGOCIO, priceForSize } from './pricing.js';
+import { ESCALERA, MINIMO_CALCOS, PACKS_TARJETAS } from './pricing.js';
 import { shipping } from './site.js';
 import { formatosLegibles } from './personalizados.js';
 import { formatPrice } from '../lib/formato.js';
 import { MARCAS } from '../data/marcas.js';
 
-/** Desde cuántas calcos es un pedido de negocio. */
-export const DESDE = NEGOCIO.qty;
+/**
+ * Desde cuántas calcos es un pedido de negocio. Spec 047: el mínimo de toda la
+ * tienda (hasta el 14/12/2026 era el de la Promo Negocio, 100).
+ */
+export const DESDE = MINIMO_CALCOS;
 
 /**
- * El precio por calco más bajo que se cobra HOY desde 100 (Promo Negocio y el
- * pack de 100: $52.999 / 100). Cuando entre la escala de la spec 032 esto pasa
- * a leer su escalón más barato.
+ * El precio por calco más bajo de las tarjetas de packs (hoy el x250). Los
+ * escalones de 500 y 1.000 existen, pero no se anuncian (igual que en el hero).
  */
-export const PRECIO_POR_CALCO_DESDE = Math.round(NEGOCIO.price / NEGOCIO.qty);
+export const PRECIO_POR_CALCO_DESDE = PACKS_TARJETAS[PACKS_TARJETAS.length - 1].unitario;
 
-/** La misma calco, suelta, en el tamaño de Negocio: la referencia del "desde". */
-export const PRECIO_SUELTA = priceForSize(NEGOCIO.size);
+/** La referencia del "desde": el precio por calco del Pack Inicial. */
+export const PRECIO_SUELTA = ESCALERA[0].unitario;
+
+/**
+ * La vista previa gratis es de los pedidos de 100+ (Mariano, 5/10/2026): con el
+ * mínimo en 10 hay que decirlo, o un pedido de 10 la esperaría. Es el mismo
+ * umbral que el plazo largo de producción.
+ */
+const MUESTRA_DESDE = shipping.produccionVolumenDesde;
 
 export const MUESTRA_GRATIS = {
   titulo: 'Muestra gratis',
-  aclaracion: 'Vista previa digital antes de producir'
+  aclaracion: `Vista previa digital antes de producir, con ${MUESTRA_DESDE}+ calcos`
 };
 
 export const HERO = {
@@ -51,7 +60,7 @@ export const HERO = {
     'listas para pegar en tus pedidos, tu packaging o tus productos.',
   precio: {
     principal: `Desde ${formatPrice(PRECIO_POR_CALCO_DESDE)} por calco`,
-    referencia: `en vez de ${formatPrice(PRECIO_SUELTA)} la suelta`
+    referencia: `en vez de ${formatPrice(PRECIO_SUELTA)} en el Pack Inicial`
   },
   ctaPrimario: 'Cotizar mis calcos',
   ctaSecundario: 'Ver precios',
@@ -72,9 +81,8 @@ export const PASOS = {
   items: [
     {
       t: 'Elegí cantidad, tamaño y material',
-      // "Cuantas más pedís, más barato" recién es verdad con la escala de la
-      // spec 032: hasta entonces el precio por calco es el mismo desde 100.
-      d: `Desde ${DESDE} calcos, con uno o varios diseños.`
+      // Spec 047: con la escalera, "cuantas más, más barato" es verdad.
+      d: `Desde ${DESDE} calcos, con uno o varios diseños. Cuantas más pedís, menos pagás cada una.`
     },
     {
       t: 'Subí tu diseño',
@@ -82,7 +90,9 @@ export const PASOS = {
     },
     {
       t: 'Te mandamos una vista previa gratis',
-      d: 'Por WhatsApp, antes de imprimir: es tu muestra gratis, digital. Producimos cuando la aprobás.'
+      d:
+        `En pedidos de ${MUESTRA_DESDE} calcos o más, por WhatsApp y antes de imprimir: es tu muestra ` +
+        'gratis, digital. Producimos cuando la aprobás.'
     },
     {
       t: 'Producimos y te lo mandamos',
@@ -111,8 +121,11 @@ export const SEO = {
   negocio: {
     title: `Calcos personalizados para negocios, desde ${DESDE} unidades`,
     description:
-      `Calcos con tu logo para tu negocio desde ${DESDE} unidades: ${formatPrice(NEGOCIO.price)} los ${DESDE} ` +
-      `(${formatPrice(PRECIO_POR_CALCO_DESDE)} por calco). Muestra gratis: vista previa digital antes de producir. ` +
+      `Calcos con tu logo para tu negocio desde ${DESDE} unidades, y cuantas más, menos pagás: ` +
+      PACKS_TARJETAS.filter((p) => p.desde >= 100)
+        .map((p) => `x${p.desde} a ${formatPrice(p.desde * p.unitario)} (${formatPrice(p.unitario)} c/u)`)
+        .join(', ') +
+      `. Muestra gratis con ${MUESTRA_DESDE}+: vista previa digital antes de producir. ` +
       `Producción en ${shipping.produccionVolumen} y envíos a todo el país.`
   }
 };

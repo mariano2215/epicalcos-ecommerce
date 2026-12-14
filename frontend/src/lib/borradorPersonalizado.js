@@ -33,13 +33,11 @@ import {
   getMaterial,
   tamanoPermitido,
   MATERIAL_POR_DEFECTO,
-  MATERIAL_HOLOGRAFICO_ID,
-  PACK_HOLOGRAFICO,
+  CANTIDAD,
   clampCantidad,
   recomendacionPx,
   formatosLegibles
 } from '../config/personalizados.js';
-import { NEGOCIO } from '../config/pricing.js';
 
 export const CLAVE_BORRADOR = 'epicalcos.personalizados.borrador.v1';
 export const CORTE_POR_DEFECTO = 'silueta';
@@ -87,7 +85,7 @@ function inicial() {
     tamano: null,
     material: MATERIAL_POR_DEFECTO, // enmienda 22/9/2026 (RF-MAT4): sí arranca con default
     corte: CORTE_POR_DEFECTO,
-    copias: 1,
+    copias: CANTIDAD.default,
     instrucciones: '',
     vista: 'original',
     activo: null,
@@ -134,11 +132,10 @@ function nombreLinea(tamanoLabel, corteLabel, archivo) {
  * `esCustomViejo()` del CartContext lo siga distinguiendo de una línea
  * realmente vieja — ver el comentario largo de esa función.
  *
- * Vinilo Holográfico NO sale de acá (enmienda 26/9/2026): no existe como
- * calco suelta — va en el pack de `construirLineaHolografica()`, y el servidor
- * rechaza una `custom:` holográfica. Devolver `[]` y no la línea hace que un
- * llamador que se olvide de separar el caso no pueda mandar al carrito algo
- * que el checkout después traba.
+ * Vinilo Holográfico SÍ sale de acá desde la spec 047: es una `custom:` más,
+ * con el material en el id, y el recargo por calco lo suma la escalera (del
+ * 26/9 al 14/12/2026 iba en un pack de 100 aparte). Que haya 100 calcos o más
+ * en el pedido lo exigen el configurador (`faltanTornasolado`) y el servidor.
  *
  * @param {{ imagenGenerica?: string|null }} [opts] miniatura para lo que no es raster
  */
@@ -146,7 +143,7 @@ export function construirLineas(e, { imagenGenerica = null } = {}) {
   const tam = getTamano(e.tamano);
   const cor = getCorte(e.corte);
   const mat = getMaterial(e.material) || getMaterial(MATERIAL_POR_DEFECTO);
-  if (!tam || !cor || !mat || mat.id === MATERIAL_HOLOGRAFICO_ID) return [];
+  if (!tam || !cor || !mat || !tamanoPermitido(tam.id, mat.id)) return [];
   const notas = e.instrucciones.trim() || null;
   return disenosListos(e).map((d) => ({
     id: `custom:${tam.id}:${cor.id}:${mat.id}:${d.id}`,
@@ -168,99 +165,6 @@ export function construirLineas(e, { imagenGenerica = null } = {}) {
       archivos: [{ nombre: d.nombre, pesoMB: d.pesoMB, url: d.url || null }]
     }
   }));
-}
-
-/**
- * Las líneas de UN diseño en `NEGOCIO.size` que se cobra como Promo Negocio
- * (enmienda 22/9/2026, "topear el precio en $39.999"): `packs` líneas
- * `negocio:` + una `custom:` con las `sueltas` que sobren, con los números de
- * `repartoNegocio()` (fix 26/9/2026: antes era SIEMPRE un pack, y con 200
- * copias el cliente se llevaba 100).
- *
- * Una línea por pack y no una con `quantity: packs`: el servidor exige 1 por
- * línea de Negocio. Los ids llevan `-{n}` porque el carrito mergea las líneas
- * con el mismo id.
- *
- * `meta` lleva material, corte y notas (fix 26/9/2026): la línea de Negocio
- * de antes solo llevaba `{ qty, size, archivos }`, así que un pedido en DTF
- * UV le llegaba al taller sin el material, y la nota decía `Negocio
- * "undefined"` sin corte ni notas. `name` sigue sin el nombre del archivo
- * (PII: `nombreParaAnalytics()` no limpia un `negocio:`).
- *
- * @returns las líneas, o `[]` si la tanda no es UN diseño en `NEGOCIO.size`
- */
-export function construirLineasNegocio(e, { packs = 0, sueltas = 0, imagenGenerica = null, ts = Date.now() } = {}) {
-  const [linea, ...otras] = construirLineas(e, { imagenGenerica });
-  if (!linea || otras.length || e.tamano !== NEGOCIO.size || packs < 1) return [];
-  const m = linea.meta;
-  const lineas = Array.from({ length: packs }, (_, i) => ({
-    id: `negocio:${ts}-${i + 1}`,
-    name: `Negocio · ${NEGOCIO.qty}u ${m.tamanoLabel}`,
-    categoryLabel: 'Negocio',
-    image: linea.image,
-    basePrice: NEGOCIO.price,
-    quantity: 1,
-    meta: {
-      qty: NEGOCIO.qty,
-      size: NEGOCIO.size,
-      tamanoLabel: m.tamanoLabel,
-      material: m.material,
-      materialLabel: m.materialLabel,
-      corte: m.corte,
-      corteLabel: m.corteLabel,
-      disenos: 1,
-      instrucciones: m.instrucciones,
-      archivos: m.archivos
-    }
-  }));
-  if (sueltas > 0) lineas.push({ ...linea, quantity: sueltas, meta: { ...m, cantidad: sueltas } });
-  return lineas;
-}
-
-/**
- * La línea del pack holográfico (enmienda 26/9/2026, spec 023 design §3.7):
- * UNA para toda la tanda, con los N diseños en `meta.archivos` — las 100
- * calcos son en total, repartidas entre ellos (Mariano, 26/9/2026).
- *
- * Es una línea `negocio:` porque el servidor ya sabe cobrarla a $39.999 y
- * exigirle su recargo (`fixed:material-holografico:{ts}`, que agrega
- * `BotonCta.jsx` con el MISMO `ts`: ese último segmento compartido es lo que
- * las liga en el servidor y en `removeItem`). El tamaño va en el id para que
- * el servidor pueda rechazar un 9 cm.
- *
- * `name` sin el nombre del archivo (PII: `nombreParaAnalytics()` no limpia un
- * `negocio:` — mismo criterio que la línea de Negocio de `BotonCta.jsx`).
- *
- * @returns la línea, o `null` si la tanda no es un pack holográfico válido
- */
-export function construirLineaHolografica(e, { imagenGenerica = null, ts = Date.now() } = {}) {
-  if (e.material !== MATERIAL_HOLOGRAFICO_ID || !tamanoPermitido(e.tamano, e.material)) return null;
-  const tam = getTamano(e.tamano);
-  const cor = getCorte(e.corte);
-  const mat = getMaterial(e.material);
-  const listos = disenosListos(e);
-  if (!cor || !listos.length) return null;
-  const conImagen = listos.find((d) => d.url && ARCHIVO.formatosRaster.includes(d.extSubida));
-  return {
-    id: `negocio:${mat.id}:${tam.id}:${ts}`,
-    name: `Holográfico · ${PACK_HOLOGRAFICO.qty}u ${tam.label}`,
-    categoryLabel: 'Personalizados',
-    image: conImagen ? conImagen.url : imagenGenerica,
-    basePrice: PACK_HOLOGRAFICO.precio,
-    quantity: 1,
-    meta: {
-      qty: PACK_HOLOGRAFICO.qty,
-      size: tam.id,
-      tamanoLabel: tam.label,
-      material: mat.id,
-      materialLabel: mat.label,
-      corte: cor.id,
-      corteLabel: cor.label,
-      disenos: listos.length,
-      instrucciones: e.instrucciones.trim() || null,
-      archivos: listos.map((d) => ({ nombre: d.nombre, pesoMB: d.pesoMB, url: d.url || null }))
-    }
-  };
 }
 
 /**
@@ -634,9 +538,7 @@ export function crearBorrador({
      */
     marcarAgregado() {
       const listos = disenosListos(estado);
-      // El pack holográfico son 100 en total, no diseños × copias (26/9/2026).
-      const unidades =
-        estado.material === MATERIAL_HOLOGRAFICO_ID ? PACK_HOLOGRAFICO.qty : listos.length * estado.copias;
+      const unidades = listos.length * estado.copias;
       listos.forEach(soltar);
       set({
         disenos: estado.disenos.filter((d) => !LISTOS.includes(d.estado)),

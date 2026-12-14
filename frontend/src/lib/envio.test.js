@@ -6,11 +6,9 @@ import {
   calculateShipping as beShipping,
   FREE_SHIPPING_THRESHOLD_ROSARIO as BE_UMBRAL_ROSARIO,
   FREE_SHIPPING_THRESHOLD_NATIONAL as BE_UMBRAL_NACIONAL,
-  validateAndPriceOrder,
-  MAYORISTA100_PRICE,
-  SIZE_PRICES
+  validateAndPriceOrder
 } from '../../../netlify/functions/lib/pricing.js';
-import { NEGOCIO, PROMO_MAYORISTA_100 } from '../config/pricing.js';
+import { cotizarCalcos } from '../config/pricing.js';
 
 const UMBRAL_ROSARIO = shipping.freeShippingThresholdRosario;
 const UMBRAL_NACIONAL = shipping.freeShippingThresholdNational;
@@ -75,95 +73,56 @@ describe('costo de envío — paridad frontend ↔ backend', () => {
 describe('ninguna promo regala el envío: manda el umbral', () => {
   afterEach(() => vi.useRealTimers());
 
-  /**
-   * El pack x100 de la promo solo existe mientras la promo esté viva.
-   * ⚠️ Spec 017: la mayorista arranca el 7/9/2026 y ya no vence, así que la
-   * fecha se movió de agosto a septiembre. Antes del 7/9 la promo no existe y
-   * el pack se rechaza por línea inválida, no por envío.
-   */
-  const conLaPromoViva = () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-10T12:00:00-03:00'));
-  };
   const datos = (dest) => ({ name: 'A', address: 'B', zip: '1000', ...dest });
-
-  it('la promo de 100 calcos y Negocio quedan ABAJO del umbral nacional (decisión de Mariano, 1/10/2026)', () => {
-    // La spec 029 subió las dos a $52.999 y, con el umbral en $50.000, viajaban
-    // gratis a todo el país pagando con Mercado Pago — sin que nadie lo hubiera
-    // decidido. Mariano subió el umbral a $55.000 para que sigan pagando envío
-    // fuera de Rosario. Si una próxima suba las vuelve a dejar arriba, este test
-    // frena el deploy: o se sube el umbral, o se decide a propósito que viajen
-    // gratis (y se cambia este test diciendo por qué).
-    expect(PROMO_MAYORISTA_100.price).toBeLessThan(UMBRAL_NACIONAL);
-    expect(NEGOCIO.price).toBeLessThan(UMBRAL_NACIONAL);
-  });
-
-  it('REGRESIÓN: la promo de 100 calcos a precio fijo PAGA envío a Buenos Aires', () => {
-    // El caso real que se cobró mal: $39.999 no llegaba al umbral nacional,
-    // así que el pedido tenía que pagar los $8.500 de Correo Argentino. Viajaba
-    // gratis porque la línea `pack:mayorista100` traía el envío puesto.
-    // (Del 1/10/2026 a la tarde este caso fue por transferencia: con el umbral
-    // en $50.000, los $52.999 de la spec 029 lo cruzaban pagando con MP.)
-    conLaPromoViva();
-    const pedido = validateAndPriceOrder({
-      items: [{ id: 'pack:mayorista100:6cm:1', title: 'Pack Mayorista PROMO x100', quantity: 1, unit_price: MAYORISTA100_PRICE }],
-      shipping: { methodValue: 'envio', ...datos({ city: 'La Plata', province: 'Buenos Aires' }) },
+  const pack = (n) => cotizarCalcos(n);
+  const pedidoDe = (n, dest, extra = {}) =>
+    validateAndPriceOrder({
+      items: [{ id: 'sticker:goku:6cm', title: 'Goku', quantity: n, unit_price: pack(n).unitario, ...extra.linea }],
+      shipping: { methodValue: 'envio', ...datos(dest), ...extra.shipping },
       paymentMethod: 'mercadopago'
     });
-    expect(pedido.ok).toBe(true);
-    expect(pedido.shippingCost).toBe(shipping.costInterior);
-    expect(pedido.itemsTotal + pedido.shippingCost).toBe(MAYORISTA100_PRICE + shipping.costInterior);
+
+  it('RF-E3 (spec 047): el Pack x100 queda ARRIBA del umbral nacional, a propósito', () => {
+    // ⚠️ Se invirtió el 14/12/2026. Desde el 1/10 este test exigía lo contrario
+    // —la promo x100 y Negocio ($52.999) por DEBAJO de $55.000, para que
+    // pagaran envío fuera de Rosario—. La spec 047 decidió que el Pack Mayorista
+    // / Marca ($55.900) viaje gratis a todo el país. Si una próxima suba del
+    // umbral lo deja abajo, este test lo frena: o se acompaña el umbral, o se
+    // decide a propósito (y se cambia acá diciendo por qué).
+    expect(pack(100).total).toBe(55900);
+    expect(pack(100).total).toBeGreaterThanOrEqual(UMBRAL_NACIONAL);
+    // El Pack Épico (x50, $42.900) sí paga envío fuera de Rosario.
+    expect(pack(50).total).toBeLessThan(UMBRAL_NACIONAL);
+    expect(pack(50).total).toBeGreaterThanOrEqual(UMBRAL_ROSARIO);
   });
 
-  it('la misma promo paga el envío donde no llega al umbral, y solo ahí', () => {
-    conLaPromoViva();
-    // Los umbrales son $35.000 (Rosario) / $55.000 (resto del país, desde el
-    // 1/10/2026), así que los $52.999 de la promo SÍ cruzan el de Rosario y no
-    // el del resto del país. El mismo pack viaja gratis en una zona y paga en
-    // otra, y lo decide el umbral y no la promo — que es justo lo que este
-    // bloque existe para probar.
-    const esperado = [
-      [rosario, 0],
-      [funes, shipping.costNearby],
-      [interior, shipping.costInterior]
-    ];
-    for (const [dest, costo] of esperado) {
-      const pedido = validateAndPriceOrder({
-        items: [{ id: 'pack:mayorista100:4cm:1', title: 'Pack Mayorista PROMO x100', quantity: 1, unit_price: MAYORISTA100_PRICE }],
-        shipping: { methodValue: 'envio', ...datos(dest) },
-        paymentMethod: 'mercadopago'
-      });
-      expect(pedido.ok).toBe(true);
-      expect(pedido.shippingCost).toBe(costo);
+  it('el x100 viaja gratis a Buenos Aires y a Córdoba; el x50 paga fuera de Rosario', () => {
+    for (const dest of [{ city: 'La Plata', province: 'Buenos Aires' }, interior]) {
+      expect(pedidoDe(100, dest).shippingCost).toBe(0);
+      expect(pedidoDe(50, dest).shippingCost).toBe(shipping.costInterior);
     }
+    expect(pedidoDe(50, rosario).shippingCost).toBe(0);
+    expect(pedidoDe(50, funes).shippingCost).toBe(shipping.costNearby);
   });
 
-  it('el pack mayorista sí viaja gratis cuando su PRECIO cruza el umbral', () => {
-    // Control de que el fix no apagó el envío gratis legítimo: 100 calcos de
-    // 6 cm al 50 % off quedan arriba del umbral nacional ($105.000 desde la spec 029).
-    const unit = Math.round(SIZE_PRICES['6cm'] * 0.5);
+  it('el umbral se mide a precio de vidriera: el x100 por transferencia ($50.300) sigue viajando gratis', () => {
+    // P-4 = B. Medido con el descuento, el Pack x100 por transferencia quedaba
+    // abajo de $55.000 y el que paga mejor pagaba envío.
+    const unit = Math.round(pack(100).unitario * 0.9);
     const pedido = validateAndPriceOrder({
-      items: [{ id: 'pack:mayorista:6cm:1', title: 'Pack Mayorista x100', quantity: 100, unit_price: unit }],
+      items: [{ id: 'sticker:goku:6cm', title: 'Goku', quantity: 100, unit_price: unit }],
       shipping: { methodValue: 'envio', ...datos(interior) },
-      paymentMethod: 'mercadopago'
+      paymentMethod: 'transferencia'
     });
     expect(pedido.ok).toBe(true);
-    expect(pedido.itemsTotal).toBe(unit * 100);
-    expect(pedido.itemsTotal).toBeGreaterThanOrEqual(UMBRAL_NACIONAL);
+    expect(pedido.itemsTotal).toBeLessThan(UMBRAL_NACIONAL);
     expect(pedido.shippingCost).toBe(0);
   });
 
   it('el flag `envioGratis` del payload no compra nada', () => {
     // Defensa contra un carrito viejo de localStorage (traían el flag) y contra
     // un payload editado a mano: el servidor no lo lee.
-    conLaPromoViva();
-    const pedido = validateAndPriceOrder({
-      items: [
-        { id: 'pack:mayorista100:6cm:1', title: 'Pack Mayorista PROMO x100', quantity: 1, unit_price: MAYORISTA100_PRICE, envioGratis: true }
-      ],
-      shipping: { methodValue: 'envio', cost: 0, envioGratis: true, ...datos(interior) },
-      paymentMethod: 'mercadopago'
-    });
+    const pedido = pedidoDe(25, interior, { linea: { envioGratis: true }, shipping: { cost: 0, envioGratis: true } });
     expect(pedido.ok).toBe(true);
     expect(pedido.shippingCost).toBe(shipping.costInterior);
   });

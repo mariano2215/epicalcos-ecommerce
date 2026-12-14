@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { POPUP_CYBER } from '../config/popup.js';
-import { CYBER_END_MS, CYBER_START_MS, CYBER, priceForSize, round, setCyberPreview } from '../config/pricing.js';
+import { CYBER_END_MS, CYBER_START_MS, CYBER, cotizarCalcos, round, setCyberPreview } from '../config/pricing.js';
 import { RANGO_CORTO, textosPopupCyber } from '../config/epicyber.js';
 import { popupCyberPermitido, popupCyberVigente, puedeAbrirCyber } from './popupReglas.js';
 
@@ -55,7 +55,11 @@ const { handler: webhook } = await import('../../../netlify/functions/mercadopag
 const MAIL = 'ana@example.com';
 const EN_FECHA = '2026-11-03T12:00:00-03:00';
 const X10 = 9990;
-const x10Transferencia = round(X10 * 0.9);
+// Desde la spec 047 el servidor cobra la escalera y no el precio de campaña:
+// el pedido de prueba son 25 calcos (Pack Termo) por transferencia, que es lo
+// mínimo que llega al 10 %.
+const TERMO = cotizarCalcos(25);
+const termoTransferencia = round(TERMO.unitario * 0.9);
 
 const respuesta = (body) => ({
   ok: true,
@@ -87,11 +91,11 @@ const lead = (email, oferta = 'cyber') => ({
   body: JSON.stringify({ email, ...(oferta ? { oferta } : {}) })
 });
 
-const pedido = ({ email = MAIL, id = 'pack:cyber:4cm:10:1', unit_price = x10Transferencia } = {}) => ({
+const pedido = ({ email = MAIL, id = 'sticker:anime-1:4cm', quantity = 25, unit_price = termoTransferencia } = {}) => ({
   httpMethod: 'POST',
   headers: { origin: 'https://epicalcos.com' },
   body: JSON.stringify({
-    items: [{ id, title: 'Pack Cyber x10 · 4 cm', quantity: 1, unit_price }],
+    items: [{ id, title: 'Goku · 4 cm', quantity, unit_price }],
     payer: { name: 'Ana', email, phone: '3416806675', address: 'Córdoba 1234' },
     shipping: { methodValue: 'retiro' }
   })
@@ -150,11 +154,13 @@ describe('espejo y textos', () => {
     expect(t.pie).toContain('Un regalo por mail');
   });
 
-  it('el mínimo no deja un pedido a pérdida con el regalo, y cubre un x10 por transferencia', () => {
-    const calcos = Math.ceil(REGALO_CYBER.minimoCompra / priceForSize('4cm'));
-    const costo = 5000 + 119 * (calcos + REGALO_CYBER.qty);
-    expect(REGALO_CYBER.minimoCompra).toBeGreaterThan(costo);
-    expect(x10Transferencia).toBeGreaterThanOrEqual(REGALO_CYBER.minimoCompra);
+  it('el regalo no deja a pérdida ni el pedido más chico que se puede hacer', () => {
+    // Desde la spec 047 el pedido más chico son 10 calcos (Pack Inicial): ése,
+    // con el regalo encima, tiene que seguir cubriendo el costo de producción.
+    const chico = cotizarCalcos(10);
+    const costo = 5000 + 119 * (chico.calcos + REGALO_CYBER.qty);
+    expect(chico.total).toBeGreaterThan(costo);
+    expect(chico.total).toBeGreaterThanOrEqual(REGALO_CYBER.minimoCompra);
   });
 });
 
@@ -263,7 +269,7 @@ describe('comprar por transferencia', () => {
     await registrarRegalo(MAIL);
     const res = await crearTransferencia(pedido());
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body).total).toBe(x10Transferencia);
+    expect(JSON.parse(res.body).total).toBe(25 * termoTransferencia);
     expect(interno().text).toContain('REGALO EPICYBER: sumar 1 pack de 10 calcos sorpresa');
     expect(cliente().text).toContain('Tu regalo de EPICYBER va con este pedido');
     expect(cliente().html).toContain('Tu regalo de EPICYBER');
@@ -279,7 +285,7 @@ describe('comprar por transferencia', () => {
     await registrarRegalo(MAIL);
     await crearTransferencia(pedido());
     fetch.mockClear();
-    await crearTransferencia(pedido({ id: 'pack:cyber:4cm:10:2' }));
+    await crearTransferencia(pedido({ id: 'sticker:anime-2:4cm' }));
     expect(interno().text).not.toContain('REGALO EPICYBER');
   });
 
@@ -289,13 +295,14 @@ describe('comprar por transferencia', () => {
     expect(cliente().text).not.toContain('Tu regalo');
   });
 
-  it('abajo del mínimo no consume el regalo y ni consulta la base', async () => {
+  it('un pedido rechazado (abajo del mínimo de calcos) no consume el regalo', async () => {
+    // Desde la spec 047 ningún pedido válido queda abajo de `minimoCompra`
+    // ($8.000): el mínimo de 10 calcos ya son $16.900. Lo que sí puede pasar
+    // es un pedido rechazado, y ése no puede gastar el regalo.
     await registrarRegalo(MAIL);
-    blobs.caido = true; // si leyera, el aviso diría SIN VERIFICAR
-    const unit_price = round(priceForSize('6cm') * 0.9);
-    await crearTransferencia(pedido({ id: 'sticker:marvel-3:6cm', unit_price }));
-    expect(interno().text).not.toContain('REGALO EPICYBER');
-    blobs.caido = false;
+    const res = await crearTransferencia(pedido({ quantity: 9, unit_price: cotizarCalcos(10).unitario }));
+    expect(res.statusCode).toBe(400);
+    expect(interno()).toBeUndefined();
     expect(blobs.stores.get('cyber-regalo').get(MAIL).orderId).toBeUndefined();
   });
 

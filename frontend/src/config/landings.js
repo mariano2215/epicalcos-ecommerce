@@ -46,7 +46,7 @@ export const LANDINGS = [
       },
       {
         q: '¿Qué tamaño le va mejor a un termo?',
-        a: 'El de 6 cm. Es el que mejor entra en la panza de un termo estándar sin quedar chico ni deformarse en la curva. Si tu termo es de 1 litro o más, el de 9 cm también queda bien.'
+        a: 'El de 6 cm. Es el que mejor entra en la panza de un termo estándar sin quedar chico ni deformarse en la curva. Si tu termo es de 1 litro o más, el de 9 cm también queda bien: ése se pide por WhatsApp.'
       },
       {
         q: '¿Puedo poner varios?',
@@ -60,7 +60,7 @@ export const LANDINGS = [
     h1: 'Calcos para notebook',
     promesa: 'Personalizá tu compu con los diseños que te representan. Corte preciso, colores vivos y se despegan sin dejar marca.',
     tamanoRecomendado: DEFAULT_SIZE,
-    tamanoPorQue: 'Entran varios en la tapa sin taparse entre sí. Si querés uno solo bien protagonista, andá al de 9 cm.',
+    tamanoPorQue: 'Entran varios en la tapa sin taparse entre sí. Si querés uno solo bien protagonista, el de 9 cm se pide por WhatsApp.',
     categorias: ['gamer', 'anime', 'memes', 'rock-nacional', 'aesthetic', 'universo'],
     testimonio: 0,
     beneficios: [
@@ -88,14 +88,16 @@ export const LANDINGS = [
     emoji: '🚗',
     h1: 'Calcos para auto y moto',
     promesa: 'Vinilo pensado para la intemperie: sol, lluvia y lavados. El mismo que usamos para vidrieras.',
-    tamanoRecomendado: '9cm',
-    tamanoPorQue: 'A la distancia desde la que se mira un auto, los de 4 y 6 cm se pierden. El de 9 cm se lee.',
+    // El 9 cm se pide por WhatsApp desde la spec 047: acá se recomienda el más
+    // grande que se puede comprar en la web, y se dice dónde está el otro.
+    tamanoRecomendado: '6cm',
+    tamanoPorQue: 'Es el más grande que se arma acá. Si lo querés de 9 cm para que se lea desde la vereda, pedilo por WhatsApp.',
     categorias: ['formula-1', 'argentina', 'escudos-futbol', 'marcas', 'rock-nacional'],
     testimonio: 1,
     beneficios: [
       { icon: '🌧️', t: 'Aguanta la intemperie', d: 'Sol directo y lluvia. Es el material que usamos para vidrieras.' },
       { icon: '🧽', t: 'Aguanta el lavado', d: 'Lavadero a mano sin drama.' },
-      { icon: '📏', t: 'Tamaño que se lee', d: 'El de 9 cm se distingue desde la vereda.' }
+      { icon: '📏', t: 'Tamaño que se lee', d: 'El de 6 cm va en la luneta o el casco; el de 9 cm, por WhatsApp.' }
     ],
     faq: [
       {
@@ -108,7 +110,7 @@ export const LANDINGS = [
       },
       {
         q: '¿Qué tamaño conviene para un auto?',
-        a: 'El de 9 cm. A la distancia desde la que se mira un auto, los de 4 y 6 cm se pierden. Para el casco de una moto, el de 6 cm queda bien.'
+        a: 'El de 9 cm, que se pide por WhatsApp: a la distancia desde la que se mira un auto, el de 4 cm se pierde. Para la luneta o el casco de una moto, el de 6 cm (el más grande de la web) queda bien.'
       }
     ]
   }

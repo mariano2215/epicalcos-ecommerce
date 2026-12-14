@@ -6,28 +6,33 @@ import { useSeo } from '../lib/seo.js';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import FreeShippingProgress from '../components/FreeShippingProgress.jsx';
 import AvisoTransferencia from '../components/AvisoTransferencia.jsx';
+import ProgresoPack from '../components/ProgresoPack.jsx';
+import DesglosePack from '../components/DesglosePack.jsx';
 import { CyberUpsellCarrito } from '../components/cyber/CyberAvisos.jsx';
 import ShippingInfo from '../components/ShippingInfo.jsx';
 import { esPedidoVolumen } from '../lib/plazoProduccion.js';
 import SocialProof from '../components/SocialProof.jsx';
 import SuggestedStickers from '../components/SuggestedStickers.jsx';
 import { useCuponEnCarrito, CuponEnCarritoLinea } from '../components/popup/CuponEnCarrito.jsx';
-import { TRANSFER_PAYMENT_METHOD, TRANSFER_PCT, PROMO_3X2 } from '../config/pricing.js';
+import { TRANSFER_PAYMENT_METHOD, TRANSFER_PCT, TRANSFER_MIN_SUBTOTAL, MINIMO_CALCOS, PROMO_3X2 } from '../config/pricing.js';
 
 // `custom` = una línea por diseño personalizado: la cantidad son las copias de
 // ESE diseño, así que se edita como cualquier calco del catálogo.
 const EDITABLE = new Set(['sticker', 'fixed', 'custom']);
 
-// Recargo del Vinilo Holográfico (enmienda 22/9/2026): es `type: 'fixed'`,
-// pero NO es un producto que el cliente elija agregar o editar por su cuenta —
-// va siempre pegado a un diseño. Ni cantidad propia ni botón de quitar propio
-// (CartContext.removeItem ya lo saca solo cuando se saca el diseño).
-const esRecargoMaterial = (id) => String(id).startsWith('fixed:material-holografico:');
+// Las calcos sorpresa (spec 047) son una línea DERIVADA de la escalera: ni
+// cantidad propia ni botón de quitar — se van solas cuando el pedido sale del
+// tope del pack (ver `lineaRelleno` en CartContext).
+const esRelleno = (it) => it.type === 'relleno';
+
+/** El motivo del botón deshabilitado (lo lee `aria-describedby`). */
+const MOTIVO_MINIMO_ID = 'motivo-minimo-carrito';
 
 export default function Cart() {
   const {
     items, setQty, removeItem, subtotal, physicalSubtotal, clear, transferSavings,
-    promoActive, promo2x1Active, algunaPromoNxM, promoSavings, digitalOnly, pricedItems
+    promoActive, promo2x1Active, algunaPromoNxM, promoSavings, digitalOnly, pricedItems,
+    bloqueadoPorMinimo
   } = useCart();
   const navigate = useNavigate();
   const totalSinCupon = algunaPromoNxM ? subtotal - promoSavings : subtotal;
@@ -92,7 +97,8 @@ export default function Cart() {
         )}
         {/* El mismo componente va en el carrito lateral, así las dos pantallas
             no pueden decir cosas distintas. */}
-        <AvisoTransferencia className="mt-4" />
+        {!digitalOnly && <ProgresoPack id={MOTIVO_MINIMO_ID} className="mt-4" />}
+        <AvisoTransferencia className="mt-3" />
         <CyberUpsellCarrito className="mt-3" />
 
         <div className="grid lg:grid-cols-3 gap-6 mt-6">
@@ -136,13 +142,13 @@ export default function Cart() {
                         </div>
                       ) : null}
                     </div>
-                    {!esRecargoMaterial(it.id) && (
+                    {!esRelleno(it) && (
                       <button onClick={() => removeItem(it.id)} className="text-white/40 hover:text-white" aria-label="Quitar">✕</button>
                     )}
                   </div>
 
                   <div className="mt-3 flex items-center justify-between">
-                    {EDITABLE.has(it.type) && !esRecargoMaterial(it.id) ? (
+                    {EDITABLE.has(it.type) ? (
                       <div className="flex items-center gap-2">
                         <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(it.id, it.quantity - 1)} aria-label="Restar">–</button>
                         <span className="w-10 text-center font-semibold">{it.quantity}</span>
@@ -153,8 +159,8 @@ export default function Cart() {
                       // lo que le importa al cliente es cuántas calcos se lleva. Un archivo
                       // digital no tiene cantidad: se compra una vez y se descarga.
                       <span className="text-sm text-white/60">
-                        {esRecargoMaterial(it.id)
-                          ? 'Se agrega con tu diseño'
+                        {esRelleno(it)
+                          ? `🎁 ${it.quantity} de regalo — las elegimos nosotros`
                           : it.type === 'digital'
                             ? 'Archivos digitales'
                             : it.meta?.qty
@@ -195,6 +201,9 @@ export default function Cart() {
 
           <aside className="card-glass p-6 h-fit lg:sticky lg:top-24">
             <h3 className="font-display font-extrabold text-xl mb-4">Resumen</h3>
+            {/* El precio del pack, transparente (spec 047): calcos, precio por
+                calco, ahorro contra el Pack Inicial y la transferencia. */}
+            <DesglosePack className="mb-4" />
             <div className="flex justify-between text-white/70 mb-2">
               <span>Subtotal</span><span>{formatPrice(subtotal)}</span>
             </div>
@@ -250,8 +259,15 @@ export default function Cart() {
                 carrito 100 % digital no hay envío del que hablar. */}
             {!digitalOnly && <FreeShippingProgress subtotal={physicalSubtotal} className="mt-4" />}
 
-            <button onClick={() => navigate('/checkout')} className="btn-primary w-full mt-4">
-              Ir al checkout →
+            {/* Debajo del mínimo (spec 047): deshabilitado, y el motivo es el
+                aviso de arriba de la lista (`aria-describedby`). */}
+            <button
+              onClick={() => !bloqueadoPorMinimo && navigate('/checkout')}
+              disabled={bloqueadoPorMinimo}
+              aria-describedby={bloqueadoPorMinimo ? MOTIVO_MINIMO_ID : undefined}
+              className="btn-primary w-full mt-4 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {bloqueadoPorMinimo ? `Completá el mínimo de ${MINIMO_CALCOS} calcos` : 'Ir al checkout →'}
             </button>
 
             {/* Los medios de pago y el % por transferencia, ANTES de entrar al
@@ -268,7 +284,7 @@ export default function Cart() {
                   <span aria-hidden>🏦</span>
                   <span>
                     Transferencia bancaria —{' '}
-                    <strong className="text-emerald-400">{TRANSFER_PCT}% off en cualquier compra</strong>.
+                    <strong className="text-emerald-400">{TRANSFER_PCT}% off desde {formatPrice(TRANSFER_MIN_SUBTOTAL)}</strong>.
                   </span>
                 </li>
               </ul>

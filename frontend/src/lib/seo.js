@@ -110,7 +110,17 @@ export function productJsonLd(product) {
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
-      seller: { '@type': 'Organization', name: site.name }
+      seller: { '@type': 'Organization', name: site.name },
+      // Spec 047 (P-14): con pedido mínimo, la oferta lo dice. `C62` = unidades.
+      ...(product.minQuantity
+        ? {
+            eligibleQuantity: {
+              '@type': 'QuantitativeValue',
+              minValue: product.minQuantity,
+              unitCode: 'C62'
+            }
+          }
+        : {})
     }
   };
 }

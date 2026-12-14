@@ -30,7 +30,9 @@ describe('menú principal (spec 033)', () => {
       ['Mayorista +100 calcos', '/mayorista'],
       ['Negocio', '/negocio']
     ]);
+    // Spec 047: "Armá tu pack" vuelve al menú (la sección se republica).
     expect(grupo('minorista').items.map((l) => [l.label, l.to])).toEqual([
+      ['Armá tu pack', '/armar-pack'],
       ['Personalizados', '/personalizados'],
       ['Ver todas las categorías', '/categorias']
     ]);

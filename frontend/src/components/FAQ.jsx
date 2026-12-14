@@ -1,13 +1,54 @@
 import { useState } from 'react';
 import { shipping, devoluciones } from '../config/site.js';
 import { formatPrice } from '../lib/formato.js';
-import { TRANSFER_PCT } from '../config/pricing.js';
+import {
+  ESCALERA,
+  MINIMO_CALCOS,
+  PACKS_TARJETAS,
+  TRANSFER_PCT,
+  TRANSFER_MIN_SUBTOTAL
+} from '../config/pricing.js';
+import { trackFaqVerTodas } from '../lib/analytics.js';
 
+/**
+ * Los tramos de la escalera en una frase: "de 10 a 24, $ 1.690 c/u; …". Sale de
+ * la escalera para que la respuesta no pueda quedar vieja (spec 047, RF-L4).
+ * Los escalones de 500 y 1.000 no tienen tarjeta: se nombran al final.
+ */
+const tramos = PACKS_TARJETAS.map((p, i) => {
+  const siguiente = PACKS_TARJETAS[i + 1];
+  const rango = siguiente ? `de ${p.desde} a ${siguiente.desde - 1}` : `${p.desde} o más`;
+  return `${rango}, ${formatPrice(p.unitario)} c/u`;
+}).join('; ');
+const PRIMER_ESCALON_SIN_TARJETA = ESCALERA.find((e) => !e.enTarjetas);
+const PACK_X100 = PACKS_TARJETAS.find((p) => p.desde === 100);
+
+/**
+ * `principal: true` = una de las 6 que se ven de entrada en "Todas" (spec 047,
+ * RF-L3/RF-L5): con 23 preguntas a la vista, la sección era la más larga del
+ * Home y las dudas de compra quedaban enterradas. Van primero, en este orden.
+ * El JSON-LD sigue llevando TODAS.
+ */
 const faqs = [
   {
     tag: 'general',
+    principal: true,
     q: '¿Cuál es el pedido mínimo?',
-    a: 'No hay pedido mínimo: podés llevar un solo calco, del catálogo o con tu propio diseño. Si querés más cantidad, están los packs y el mayorista con descuento.'
+    // Spec 047: hasta el 14/12/2026 decía "No hay pedido mínimo".
+    a:
+      `El pedido mínimo es de ${MINIMO_CALCOS} calcos, combinando diseños del catálogo y propios. ` +
+      'Podés mezclar categorías, diseños y tamaños: lo que cuenta es el total de calcos del pedido, ' +
+      'no cuántas llevás de cada una.'
+  },
+  {
+    tag: 'general',
+    principal: true,
+    q: '¿Cómo baja el precio con la cantidad?',
+    a:
+      `Cada calco vale según cuántas tiene el pedido entero: ${tramos}` +
+      (PRIMER_ESCALON_SIN_TARJETA ? `, y desde ${PRIMER_ESCALON_SIN_TARJETA.desde} baja todavía más. ` : '. ') +
+      '4 y 6 cm valen lo mismo. Si quedás cerca del pack siguiente y te sale igual o más barato, te ' +
+      'cobramos ese y te completamos con calcos sorpresa (o las elegís vos, al mismo precio).'
   },
   {
     tag: 'general',
@@ -22,22 +63,29 @@ const faqs = [
   {
     tag: 'general',
     q: '¿Hacen diseños personalizados?',
-    a: 'Sí. En Personalizados elegís tamaño y corte, subís tu diseño (logo, frase o foto) y comprás desde una unidad. Lo producimos con el tamaño, el corte y el archivo que elegiste, sin vueltas.'
+    a:
+      'Sí. En Personalizados elegís tamaño y corte, subís tu diseño (logo, frase o foto) y lo sumás a tu ' +
+      `pack: cuenta para el mínimo de ${MINIMO_CALCOS} y para el precio por cantidad, igual que las del ` +
+      'catálogo. Lo producimos con el tamaño, el corte y el archivo que elegiste, sin vueltas.'
   },
   {
     tag: 'general',
+    principal: true,
     q: '¿Cómo pago?',
-    a: `Elegís el medio en el checkout: Mercado Pago (tarjeta de crédito, débito, dinero en cuenta, Rapipago o Pago Fácil) o transferencia bancaria directa. Pagando por transferencia tenés ${TRANSFER_PCT}% off en todo el pedido, desde 1 calco.`
+    a: `Elegís el medio en el checkout: Mercado Pago (tarjeta de crédito, débito, dinero en cuenta, Rapipago o Pago Fácil) o transferencia bancaria directa. Pagando por transferencia tenés ${TRANSFER_PCT}% OFF en todo el pedido desde ${formatPrice(TRANSFER_MIN_SUBTOTAL)} en productos.`
   },
   {
     tag: 'general',
     q: `¿Cómo funciona exactamente el ${TRANSFER_PCT}% OFF?`,
-    a: `Se activa cuando elegís pagar por transferencia bancaria, en cualquier compra y desde 1 calco: calcos, personalizados, packs, Polaroid, tatuajes o archivos (el envío no se descuenta). Con Mercado Pago el precio es el de vidriera, sin descuento. Lo vas a ver aplicado en el resumen del checkout antes de confirmar nada.`
+    // Spec 047 (P-3 = A): desde TRANSFER_MIN_SUBTOTAL a precio de vidriera.
+    // Hasta el 14/12/2026 corría "en cualquier compra".
+    a: `Se activa cuando elegís pagar por transferencia bancaria y los productos suman ${formatPrice(TRANSFER_MIN_SUBTOTAL)} o más a precio de lista (el envío no cuenta ni se descuenta): calcos, personalizados, packs, Polaroid o tatuajes. Con Mercado Pago el precio es el de vidriera, sin descuento. Lo vas a ver aplicado en el resumen del checkout antes de confirmar nada.`
   },
   {
     tag: 'general',
     q: '¿Qué tamaños hay y cuál me conviene?',
-    a: 'Tres: 4, 6 y 9 cm. El de 4 cm va para celular, llavero y objetos chicos. El de 6 cm es el más elegido y el que mejor queda en termo, notebook, botella y mate. El de 9 cm es para auto, casco, vidriera y objetos grandes. En cada ficha de producto hay una comparación a escala para que los veas.'
+    // P-2: 4 y 6 cm al mismo precio; el 9 cm sale de la web.
+    a: 'En la web, dos y al mismo precio: 4 y 6 cm. El de 4 cm va para celular, llavero y objetos chicos. El de 6 cm es el más elegido y el que mejor queda en termo, notebook, botella y mate. Para auto, casco o vidriera hacemos 9 cm: ese se pide por WhatsApp. En cada ficha de producto hay una comparación a escala para que los veas.'
   },
   {
     tag: 'general',
@@ -52,12 +100,12 @@ const faqs = [
   {
     tag: 'general',
     q: '¿Puedo elegir diseños distintos en el mismo pedido?',
-    a: 'Sí. Podés mezclar todos los diseños, categorías y tamaños que quieras en un mismo pedido, sin cantidad mínima por diseño. Todo suma para el descuento por volumen: lo que se cuenta son las calcos totales, no cuántas llevás de cada una.'
+    a: 'Sí. Podés mezclar todos los diseños, categorías y tamaños que quieras en un mismo pedido, sin cantidad mínima por diseño. Todo suma para el precio del pack: lo que se cuenta son las calcos totales, no cuántas llevás de cada una.'
   },
   {
     tag: 'general',
     q: '¿Dónde puedo pegarlas?',
-    a: 'En cualquier superficie lisa y no porosa: termo, mate, botella, notebook, celular, casco, auto, moto, valija, cuaderno, heladera, vidriera. Sobre tela, madera sin sellar o paredes con textura no agarran bien. Para el auto y la moto conviene el tamaño de 9 cm.'
+    a: 'En cualquier superficie lisa y no porosa: termo, mate, botella, notebook, celular, casco, auto, moto, valija, cuaderno, heladera, vidriera. Sobre tela, madera sin sellar o paredes con textura no agarran bien. Para el auto y la moto conviene el de 9 cm, que se pide por WhatsApp.'
   },
   {
     tag: 'general',
@@ -81,6 +129,7 @@ const faqs = [
   },
   {
     tag: 'general',
+    principal: true,
     q: '¿Cuánto tarda la producción?',
     // La frase de 100+ sale del config (spec 031, RF-P3): es el mismo plazo que
     // dicen el checkout y el mail de esos pedidos.
@@ -90,6 +139,7 @@ const faqs = [
   },
   {
     tag: 'general',
+    principal: true,
     q: '¿Hacen envíos?',
     // Costos y umbrales SIEMPRE del config: esta respuesta ya se había quedado
     // vieja una vez y contradecía al checkout.
@@ -103,6 +153,7 @@ const faqs = [
   },
   {
     tag: 'general',
+    principal: true,
     q: '¿Puedo cambiar o devolver el pedido?',
     // Hasta el 14/9/2026 esta respuesta decía "no aceptamos cambios ni
     // devoluciones". Los días salen del config porque la tira de arriba promete
@@ -122,7 +173,12 @@ const faqs = [
   {
     tag: 'mayorista',
     q: '¿Cuál es el pedido mínimo para mayorista?',
-    a: 'El Pack Mayorista parte de 100 calcos con 50% de descuento. Para pedidos más grandes o negocio personalizado, cotizamos por WhatsApp sin compromiso.'
+    // Spec 047: el mayorista es un escalón más de la escalera, no una promo aparte.
+    a:
+      `El mismo de toda la tienda, ${MINIMO_CALCOS} calcos: no hay una lista mayorista aparte, el precio ` +
+      `baja solo con la cantidad. El Pack Mayorista / Marca es de ${PACK_X100.desde} calcos a ` +
+      `${formatPrice(PACK_X100.desde * PACK_X100.unitario)} (${formatPrice(PACK_X100.unitario)} c/u), del ` +
+      'catálogo o con tu logo. Para pedidos más grandes cotizamos por WhatsApp sin compromiso.'
   },
   {
     tag: 'mayorista',
@@ -148,11 +204,20 @@ const TABS = [
   { key: 'mayorista', label: 'Mayorista' }
 ];
 
+/** En "Todas", las principales primero y en su orden; después el resto. */
+const PRINCIPALES = faqs.filter((f) => f.principal);
+const ORDENADAS = [...PRINCIPALES, ...faqs.filter((f) => !f.principal)];
+
 export default function FAQ() {
   const [open, setOpen] = useState(0);
   const [tab, setTab] = useState('all');
+  // RF-L3: en "Todas" se ven las 6 principales hasta que se pide el resto. En
+  // las otras pestañas, todas las de esa pestaña.
+  const [verTodas, setVerTodas] = useState(false);
 
-  const visible = tab === 'all' ? faqs : faqs.filter((f) => f.tag === tab);
+  const visible =
+    tab === 'all' ? (verTodas ? ORDENADAS : PRINCIPALES) : faqs.filter((f) => f.tag === tab);
+  const quedanOcultas = tab === 'all' && !verTodas;
 
   return (
     <section id="faq" className="seccion scroll-mt-24">
@@ -199,6 +264,22 @@ export default function FAQ() {
             );
           })}
         </div>
+
+        {quedanOcultas && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setVerTodas(true);
+                trackFaqVerTodas();
+              }}
+              className="btn-ghost min-h-[44px]"
+              aria-controls="faq"
+            >
+              Ver todas las preguntas ({ORDENADAS.length})
+            </button>
+          </div>
+        )}
 
         {/* JSON-LD FAQPage */}
         <script

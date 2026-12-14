@@ -25,14 +25,25 @@ import {
   promo3x2,
   repartoPromos,
   cuponTieneVentana,
-  ventanaCuponAbierta
+  ventanaCuponAbierta,
+  ESCALERA,
+  TAMANOS_ESCALERA,
+  TRANSFER_MIN_SUBTOTAL,
+  calcosDeLinea,
+  calcosPorUnidad,
+  cotizarCalcos,
+  tamanoRelleno,
+  tamanoDeLinea,
+  precioCalcoLinea,
+  proximoEscalon
 } from '../config/pricing.js';
 
 /**
  * Tipos de línea que entran en las promos N x M — la 3x2 por fecha y el cupón
- * de bundle, si hay alguno vivo: calcos de catálogo + personalizados.
+ * de bundle, si hay alguno vivo: calcos de catálogo + personalizados + las
+ * sorpresa de la escalera (espejo de `discountable` en el servidor).
  */
-const PROMO_ELIGIBLE_TYPES = new Set(['sticker', 'custom']);
+const PROMO_ELIGIBLE_TYPES = new Set(['sticker', 'custom', 'relleno']);
 
 const CartContext = createContext(null);
 const STORAGE_KEY = 'epicalcos.cart.v2';
@@ -74,23 +85,48 @@ export const esCustomHolografico = (id) => {
 };
 
 /**
- * Lo que se descarta al hidratar: las líneas que el servidor ya no acepta y,
- * con cada `custom:` holográfica, SU recargo (`fixed:material-holografico:{id}`,
- * ligado por el último segmento). Sin eso el recargo quedaría solo y el
- * servidor lo rechazaría como huérfano. Los recargos de un pack `negocio:`
- * holográfico no se tocan: ese pedido sigue siendo válido.
+ * Calcos de 9 cm (spec 047, P-2): ese tamaño salió de la web y se pide por
+ * WhatsApp. El servidor las rechaza, así que una línea guardada le trabaría el
+ * checkout entero.
+ */
+export const esLinea9cm = (id) =>
+  calcosPorUnidad(id) > 0 && !TAMANOS_ESCALERA.includes(tamanoDeLinea(id));
+
+/** Miniatura de las calcos sorpresa: un regalo sobre el fondo de la tienda. */
+export const IMAGEN_RELLENO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect width='200' height='200' rx='24' fill='#202020'/><text x='50%' y='54%' font-size='88' text-anchor='middle' dominant-baseline='middle'>🎁</text></svg>`
+  );
+
+/**
+ * Lo que se descarta al hidratar: las líneas que el servidor ya no acepta.
+ *
+ * - `custom:` del configurador viejo.
+ * - Calcos de 9 cm (spec 047).
+ * - El recargo fijo del holográfico (`fixed:material-holografico:{id}`): desde
+ *   la spec 047 el tornasolado se cobra POR CALCO dentro de su línea, y el
+ *   servidor rechaza el recargo suelto.
+ *
+ * Las `custom:` holográficas ya NO se descartan (se descartaban desde el
+ * 26/9/2026): vuelven a ser válidas con 100 calcos o más en el pedido.
  */
 export function purgarLineasRetiradas(items) {
   if (!Array.isArray(items)) return [];
-  const retiradas = new Set();
-  const recargos = new Set();
-  for (const i of items) {
-    if (esCustomViejo(i?.id) || esCustomHolografico(i?.id)) {
-      retiradas.add(i.id);
-      if (esCustomHolografico(i.id)) recargos.add(`fixed:${RECARGO_HOLOGRAFICO.id}:${String(i.id).split(':').at(-1)}`);
-    }
-  }
-  return items.filter((i) => !retiradas.has(i?.id) && !recargos.has(i?.id));
+  return items.filter(
+    (i) =>
+      !esCustomViejo(i?.id) &&
+      !esLinea9cm(i?.id) &&
+      !String(i?.id || '').startsWith(`fixed:${RECARGO_HOLOGRAFICO.id}`)
+  );
+}
+
+/** El aviso de lo que se sacó al cargar (solo las de 9 cm le importan al cliente). */
+export function avisoLineasRetiradas(items) {
+  if (!Array.isArray(items)) return null;
+  const n = items.filter((i) => esLinea9cm(i?.id)).reduce((a, i) => a + calcosDeLinea(i), 0);
+  if (!n) return null;
+  return `Sacamos ${n === 1 ? '1 calco' : `${n} calcos`} de 9 cm: ese tamaño ahora se pide por WhatsApp`;
 }
 
 /** Hidratación síncrona desde localStorage en el primer render (evita el race con el persist). */
@@ -103,7 +139,8 @@ function initState() {
       // un cambio de precios mandaría el viejo y el checkout se trabaría con
       // `price_mismatch`. Ver lib/precioVigente.js.
       items: purgarLineasRetiradas(items).map(conPrecioVigente),
-      drawerOpen: false
+      drawerOpen: false,
+      avisoInicial: avisoLineasRetiradas(items)
     };
   } catch {
     return initialState;
@@ -179,6 +216,12 @@ export function CartProvider({ children }) {
   }, [toast]);
 
   const notify = useCallback((msg) => setToast(msg), []);
+
+  // Aviso único de lo que se sacó del carrito guardado al cargar (spec 047).
+  useEffect(() => {
+    if (state.avisoInicial) setToast(state.avisoInicial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Con el carrito abierto no hay toast: la línea nueva ya aparece en la lista,
   // que es la confirmación. El toast va `fixed` abajo al centro con z-index 100
@@ -382,10 +425,43 @@ export function CartProvider({ children }) {
    * suman como cualquier cosa que viaje en la caja: es plata del pedido.
    */
   const derived = useMemo(() => {
-    const items = state.items.map((i) => ({ ...i, price: precioVidrieraLinea(i) }));
+    // ─── Escalera (spec 047) ───────────────────────────────────────────────
+    // El precio de cada línea de calcos sale de cuántas calcos tiene el
+    // carrito ENTERO. Se deriva en cada render y no se guarda nunca (mismo
+    // criterio que `precioVidrieraLinea`): un carrito guardado se re-cotiza solo.
+    const calcos = state.items.reduce((a, i) => a + calcosDeLinea(i), 0);
+    const cotizacion = cotizarCalcos(calcos);
+    const conEscalera = state.items.map((i) => {
+      if (!calcosPorUnidad(i.id)) return { ...i, price: precioVidrieraLinea(i) };
+      const base = precioCalcoLinea(i.id, cotizacion.unitario);
+      return { ...i, basePrice: base, price: base };
+    });
+    // Las calcos sorpresa que completan el pack cuando el tope cobra el
+    // siguiente (P-1 = B). Línea DERIVADA: nunca entra al estado ni al
+    // localStorage, así que no se puede editar ni quedar vieja. El servidor
+    // exige exactamente esta cantidad en este tamaño (`relleno_invalido`).
+    const tamRelleno = tamanoRelleno(state.items);
+    // Sin imagen, el drawer y /carrito dibujarían un <img> roto (pasó con el
+    // recargo holográfico hasta la spec 033).
+    const lineaRelleno =
+      cotizacion.relleno > 0
+        ? {
+            id: `relleno:${tamRelleno}`,
+            type: 'relleno',
+            name: `Calcos sorpresa para completar tu ${cotizacion.escalon.nombre} · ${sizeLabel(tamRelleno)}`,
+            categoryLabel: 'Las elige EPICALCOS',
+            image: IMAGEN_RELLENO,
+            size: tamRelleno,
+            basePrice: cotizacion.unitario,
+            price: cotizacion.unitario,
+            quantity: cotizacion.relleno
+          }
+        : null;
+    const items = lineaRelleno ? [...conEscalera, lineaRelleno] : conEscalera;
 
     const subtotal = items.reduce((a, i) => a + i.price * i.quantity, 0);
-    const totalItems = items.reduce((a, i) => a + i.quantity, 0);
+    // Sin el relleno: es lo que la persona agregó (el badge del header).
+    const totalItems = state.items.reduce((a, i) => a + i.quantity, 0);
     // `transferSavings` (cuánto se ahorra pagando por transferencia) NO se
     // calcula acá: ver el comentario junto a `pricedItems`, más abajo.
 
@@ -408,7 +484,9 @@ export function CartProvider({ children }) {
     const eligibleUnitBasePrices = [];
     const unidadesCategoria = [];
     const unidadesResto = [];
-    for (const i of state.items) {
+    // Con `items` (base de escalera y relleno incluidos) y no con `state.items`:
+    // el servidor arma estas bolsas con la base que le puso la escalera.
+    for (const i of items) {
       if (!PROMO_ELIGIBLE_TYPES.has(i.type)) continue;
       const bolsa = esPromo2x1(i.id) ? unidadesCategoria : unidadesResto;
       for (let k = 0; k < i.quantity; k++) {
@@ -459,7 +537,15 @@ export function CartProvider({ children }) {
     return {
       items,
       subtotal,
+      // Vidriera física: decide el envío gratis (P-4 = B, espejo de
+      // `fisicoVidriera` en el servidor). No cambia con el medio de pago.
       physicalSubtotal: subtotal - digitalSubtotal,
+      calcos,
+      cotizacion,
+      lineaRelleno,
+      faltanMinimo: cotizacion.faltanMinimo,
+      bloqueadoPorMinimo: cotizacion.faltanMinimo > 0,
+      proximo: calcos > 0 ? proximoEscalon(calcos) : null,
       hasDigital,
       digitalOnly,
       totalItems,
@@ -545,6 +631,13 @@ export function CartProvider({ children }) {
     PROMO_3X2.buy,
     derived.promoActive && derived.unidadesResto.length >= PROMO_3X2.buy
   );
+  // Escalones de la escalera (spec 047). Por lo cobrado y no por lo agregado:
+  // con el tope, 18 calcos ya desbloquean el Pack x25.
+  const cobradas = derived.cotizacion.cobradas;
+  useAvisoDesbloqueo('escalon_25', ESCALERA[1].desde, cobradas >= ESCALERA[1].desde);
+  useAvisoDesbloqueo('escalon_50', ESCALERA[2].desde, cobradas >= ESCALERA[2].desde);
+  useAvisoDesbloqueo('escalon_100', ESCALERA[3].desde, cobradas >= ESCALERA[3].desde);
+  useAvisoDesbloqueo('escalon_250', ESCALERA[4].desde, cobradas >= ESCALERA[4].desde);
 
   const pricedItems = useCallback(
     (paymentMethod, couponCode, couponIssuedAt) => {
@@ -565,9 +658,15 @@ export function CartProvider({ children }) {
       // ¿El cupón es el único descuento que corre? (bundle o `exclusivo`).
       const anulaTodo = couponAnulaTodo(codigo);
       const incluyeCustom = couponIncluyeCustom(codigo);
-      // Transferencia (spec 027): sin umbral, a todo producto. Un cupón que anula
+      // Transferencia: a todo producto, desde TRANSFER_MIN_SUBTOTAL a precio de
+      // vidriera (spec 047; desde la 027 corría sin umbral). Un cupón que anula
       // todo también la anula: ese cupón es el único descuento.
-      const transferRate = !anulaTodo && paymentMethod === TRANSFER_PAYMENT_METHOD ? TRANSFER_DISCOUNT : 0;
+      const transferRate =
+        !anulaTodo &&
+        paymentMethod === TRANSFER_PAYMENT_METHOD &&
+        derived.subtotal >= TRANSFER_MIN_SUBTOTAL
+          ? TRANSFER_DISCOUNT
+          : 0;
       const conTransferencia = (i) =>
         transferRate ? { ...i, price: round(i.price * (1 - transferRate)) } : i;
       // El cupón de % ahora SÍ suma con la promo (ver el aviso del bloque de
@@ -603,7 +702,8 @@ export function CartProvider({ children }) {
 
       // Fuera de una agrupación N x M, el % solo toca calcos de catálogo — salvo
       // que el cupón traiga `incluyeCustom`, que suma los personalizados sueltos.
-      const alcanza = (i) => i.type === 'sticker' || (incluyeCustom && i.type === 'custom');
+      const alcanza = (i) =>
+        i.type === 'sticker' || i.type === 'relleno' || (incluyeCustom && i.type === 'custom');
 
       // Lo que el % de arriba no alcanza (packs, negocio, fijos, digitales y el
       // personalizado suelto sin `incluyeCustom`) igual tiene la transferencia
@@ -686,6 +786,12 @@ export const useCart = () => {
   if (!ctx) throw new Error('useCart debe usarse dentro de <CartProvider>');
   return ctx;
 };
+
+/**
+ * El precio por calco que cobra el carrito AHORA (spec 047): el del escalón
+ * alcanzado, o el del Pack Inicial con menos de 10.
+ */
+export const usePrecioCalco = () => useCart().cotizacion.unitario;
 
 // El formateador vive en lib/formato.js para que `config/` también pueda usarlo
 // sin importar React. Se re-exporta acá: todo el sitio ya lo importa de este módulo.

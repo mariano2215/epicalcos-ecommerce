@@ -10,7 +10,16 @@ import StickyMobileBar from '../components/StickyMobileBar.jsx';
 import TrustBadges from '../components/TrustBadges.jsx';
 import { getCategory } from '../data/categories.js';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
-import { SIZES, DEFAULT_SIZE, priceForSize, sizeLabel, precioVidriera, PROMO_ARGENTINA } from '../config/pricing.js';
+import {
+  SIZES,
+  DEFAULT_SIZE,
+  priceForSize,
+  sizeLabel,
+  precioVidriera,
+  cotizarCalcos,
+  MINIMO_CALCOS,
+  PROMO_ARGENTINA
+} from '../config/pricing.js';
 import { shipping } from '../config/site.js';
 import { useSeo, productJsonLd } from '../lib/seo.js';
 import { trackViewItem } from '../lib/analytics.js';
@@ -30,7 +39,7 @@ export default function Producto() {
   const { slug, num } = useParams();
   const category = getCategory(slug);
   const navigate = useNavigate();
-  const { addSticker } = useCart();
+  const { addSticker, calcos: calcosEnCarrito } = useCart();
 
   const [items, setItems] = useState(null); // null = cargando
   const [size, setSize] = useState(DEFAULT_SIZE);
@@ -106,9 +115,14 @@ export default function Producto() {
     return { prev: at(index - 1), next: at(index + 1) };
   }, [items, index]);
 
-  // Precio de vidriera: la mitad durante la promo de Argentina. El carrito
-  // recalcula igual; esto es para que la ficha no anuncie otro número.
-  const { price: unit, listPrice, enPromo } = precioVidriera(sticker?.id, size);
+  // Precio (spec 047): el de la ESCALERA para el pedido entero —lo que ya hay
+  // en el carrito más estas— que es lo que va a cobrar el carrito. 4 y 6 cm
+  // valen lo mismo (P-2). Durante una promo por categoría (Argentina), la de
+  // la promo, como antes.
+  const vidriera = precioVidriera(sticker?.id, size);
+  const { listPrice, enPromo } = vidriera;
+  const cotFicha = cotizarCalcos(calcosEnCarrito + qty);
+  const unit = enPromo ? vidriera.price : cotFicha.unitario;
 
   // Meta Pixel / GA4: ViewContent al abrir la ficha, con el SKU del catálogo.
   useEffect(() => {
@@ -127,7 +141,7 @@ export default function Producto() {
   useSeo({
     title: sticker ? sticker.name : 'Producto',
     description: sticker
-      ? `${sticker.name}: calco de vinilo premium resistente al agua y al sol. Elegí tamaño (4/6/9 cm) y cantidad. Pagás con Mercado Pago, envíos a todo el país.`
+      ? `${sticker.name}: calco de vinilo premium resistente al agua y al sol, en 4 o 6 cm. Sumala a tu pack desde ${MINIMO_CALCOS} calcos combinando categorías. Pagás con Mercado Pago, envíos a todo el país.`
       : undefined,
     image: sticker?.image,
     type: 'product',
@@ -140,7 +154,10 @@ export default function Producto() {
           category: sticker.category,
           num: sticker.number,
           categoryLabel: sticker.categoryLabel,
-          price: unit,
+          // El precio de referencia (Pack Inicial), no el que depende del
+          // carrito de quien la mira: el JSON-LD lo lee un buscador.
+          price: priceForSize(DEFAULT_SIZE),
+          minQuantity: MINIMO_CALCOS,
           stock: 999
         })
       : undefined
@@ -250,8 +267,14 @@ export default function Producto() {
                 {enPromo && (
                   <span className="text-white/40 text-xl line-through mb-1">{formatPrice(listPrice)}</span>
                 )}
-                <span className="text-white/50 text-sm mb-1">/ unidad · {sizeLabel(size)}</span>
+                <span className="text-white/50 text-sm mb-1">c/u en tu pack · {sizeLabel(size)}</span>
               </div>
+              {!enPromo && (
+                <p className="text-white/60 text-sm mt-1">
+                  {cotFicha.escalon.nombre} · baja con la cantidad. Mínimo {MINIMO_CALCOS} calcos por pedido,
+                  combinando diseños.
+                </p>
+              )}
               {enPromo && (
                 <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-brand-fuchsia/15 border border-brand-fuchsia/40 px-2.5 py-1 text-xs font-bold text-white">
                   🇦🇷 {PROMO_ARGENTINA.titulo}
@@ -264,7 +287,9 @@ export default function Producto() {
               {/* Selector de tamaño */}
               <div className="mt-5">
                 <span className="text-xs uppercase tracking-widest text-white/40">Tamaño</span>
-                <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Elegir tamaño">
+                {/* P-2: 4 y 6 cm al mismo precio, así que el botón ya no lo
+                    repite. El 9 cm salió de la web (se pide por WhatsApp). */}
+                <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Elegir tamaño">
                   {SIZES.map((s) => {
                     const active = s.id === size;
                     return (
@@ -279,10 +304,7 @@ export default function Producto() {
                             : 'border-white/10 bg-white/[0.03] text-white/60 hover:border-white/25'
                         }`}
                       >
-                        <span className="block text-sm font-bold leading-none">{s.label}</span>
-                        <span className="block text-[11px] text-white/50 mt-1">
-                          {formatPrice(precioVidriera(sticker?.id, s.id).price)}
-                        </span>
+                        <span className="block text-sm font-bold leading-none py-1">{s.label}</span>
                       </button>
                     );
                   })}
@@ -357,14 +379,14 @@ export default function Producto() {
           <h2 className="font-display font-extrabold text-2xl mb-3">Descripción</h2>
           <p className="text-white/70 leading-relaxed max-w-2xl">
             {sticker.description ||
-              `${sticker.name} en vinilo premium de alta calidad. Corte preciso, colores vivos y terminación resistente al agua y al sol, ideal para notebook, botella, mate, casco, auto y mucho más. Elegí el tamaño que mejor te quede: 4, 6 o 9 cm.`}
+              `${sticker.name} en vinilo premium de alta calidad. Corte preciso, colores vivos y terminación resistente al agua y al sol, ideal para notebook, botella, mate, casco y mucho más. Elegí el tamaño que mejor te quede: 4 o 6 cm.`}
           </p>
 
           <dl className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-2xl">
             {[
               { label: 'Material', value: 'Vinilo premium' },
               { label: 'Resistencia', value: 'Agua y sol' },
-              { label: 'Tamaños', value: '4 · 6 · 9 cm' },
+              { label: 'Tamaños', value: SIZES.map((s) => s.label.replace(' cm', '')).join(' · ') + ' cm' },
               { label: 'Producción', value: shipping.production }
             ].map(({ label, value }) => (
               <div key={label} className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">
