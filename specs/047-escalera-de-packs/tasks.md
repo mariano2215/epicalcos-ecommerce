@@ -10,9 +10,9 @@
 
 ## ⛔ Antes de tocar una sola línea
 
-- [ ] Mariano respondió P-1 a P-15 (`requirements.md` §0) y aprobó la tabla de §9.1
+- [x] Mariano respondió P-1 a P-15 (`requirements.md` §0) y aprobó la tabla de §9.1 — 14/12/2026: "Acepto todas"
 - [ ] Mariano dijo **"Implementá la spec 047"**
-- [ ] Si alguna respuesta difiere de la recomendación: `requirements.md`, `design.md` y esta lista actualizados **antes** de empezar (buscar `⇄ P-n` en el design)
+- [x] Si alguna respuesta difiere de la recomendación: `requirements.md`, `design.md` y esta lista actualizados **antes** de empezar — no aplica: todas iguales a la recomendación
 - [ ] Decidido cuándo se publica (design §9.3: antes o después del 18/12)
 
 ## Cómo usar esta lista

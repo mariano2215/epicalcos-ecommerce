@@ -7,9 +7,8 @@
 | **Validado el** | |
 | **Resultado** | ⬜ pendiente |
 
-> Los montos son los de `requirements.md` §9.1 y §9.2 con las recomendaciones
-> de §0. Si Mariano elige otra opción, se actualizan acá **antes** de
-> implementar.
+> Los montos son los de `requirements.md` §9.1 y §9.2, con las decisiones de
+> §0 aprobadas por Mariano el 14/12/2026 (todas según la recomendación).
 
 ---
 

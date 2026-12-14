@@ -5,10 +5,13 @@
 | **Spec** | `047-escalera-de-packs` |
 | **Requirements** | [`requirements.md`](requirements.md) |
 | **Fecha** | 14/12/2026 |
+| **Estado** | `APPROVED` (14/12/2026) — no autoriza la implementación |
 
-> Escrito con las recomendaciones de `requirements.md` §0 (P-1 = B, P-2 = A,
-> P-3 = A, P-4 = B, P-5 = B, P-6 = B, P-7 = B, P-9 = A). Donde otra respuesta
-> cambia el diseño, está marcado con **⇄ P-n**.
+> Escrito con las decisiones de `requirements.md` §0, aprobadas por Mariano el
+> 14/12/2026 tal como estaban recomendadas (P-1 = B, P-2 = A, P-3 = A,
+> P-4 = B, P-5 = B, P-6 = B, P-7 = B, P-9 = A). La marca **⇄ P-n** dice qué
+> decisión sostiene cada punto: si algún día se revisa una, ahí está lo que
+> cambia.
 
 ---
 
@@ -69,7 +72,7 @@ no coincide.
 | `calcosDeLinea` se **muda a `pricing.js`** (los dos lados) | Importarla desde `lib/plazoProduccion.js` | `plazoProduccion` importa de `config/pricing.js`: el import inverso arma un ciclo. Pasa a vivir donde se usa para cobrar y `plazoProduccion` la importa |
 | Las líneas viejas (`pack:mayorista100`, `negocio:`, `volumen:`…) **se siguen aceptando**, cobradas por escalera | Migrarlas a calcos sueltas o borrarlas | Sus ids ya dicen cuántas calcos son, y su detalle de diseños viaja en `comments`. Recotizarlas no pierde nada; borrarlas le vacía el carrito a alguien que ya eligió 100 diseños |
 | **Sin interruptor** para volver al esquema viejo | `ESCALERA_ACTIVA` en los dos lados | Mantener dos motores de precio vivos duplica el espejo. La vuelta atrás es `git revert` del merge (§9) |
-| `TRANSFER_MIN_SUBTOTAL` sobre vidriera de **todos** los productos | Solo calcos | Es lo que promete la tira ("desde $29.900") ⇄ **P-3 = B**: pasa a contar calcos (`calcos >= 25`) |
+| `TRANSFER_MIN_SUBTOTAL` sobre vidriera de **todos** los productos | Solo calcos | Es lo que promete la tira ("desde $29.900") ⇄ **P-3** (con B se contarían calcos, `calcos >= 25`) |
 
 ---
 
@@ -229,8 +232,8 @@ Orden dentro de `validateAndPriceOrder()`:
 7. `transferRate` = 10 % si transferencia, sin cupón que anule todo y
    `subtotalVidriera ≥ TRANSFER_MIN_SUBTOTAL`.
 8. Cupón y transferencia por unidad: `round(base × (1 − rate))`, igual que hoy.
-9. Envío con `calculateShipping({ subtotal: fisicoVidriera })` ⇄ **P-4 = A**:
-   `physicalTotal` ya descontado, como hoy.
+9. Envío con `calculateShipping({ subtotal: fisicoVidriera })` ⇄ **P-4** (con A
+   se seguiría midiendo sobre `physicalTotal` ya descontado, como hoy).
 
 ---
 

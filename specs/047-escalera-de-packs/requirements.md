@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `047-escalera-de-packs` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** · 💲 **cambia el precio de TODAS las calcos: necesita las decisiones de §0 y la tabla de §9.1 aprobadas** |
+| **Estado** | `APPROVED` (14/12/2026) — ⛔ **sigue sin autorizar la implementación**: hace falta "Implementá la spec 047" |
 | **Fecha** | 14/12/2026 |
 | **Autor** | Claude, a partir del pedido de Mariano del 14/12/2026 ("nueva estrategia comercial y de precios por volumen") |
 
@@ -12,14 +12,17 @@
 
 ---
 
-## 0. Decisiones que faltan
+## 0. Decisiones (resueltas el 14/12/2026)
 
 El pedido trae la escalera completa. Cruzada con las reglas vigentes
-(`docs/business-rules.md`) y con los números, aparecen choques que decide
-Mariano. Cada uno tiene una recomendación: **el resto de esta spec está escrito
-con la recomendación** y dice qué cambia si se elige otra cosa.
+(`docs/business-rules.md`) y con los números, aparecían choques que decide
+Mariano. Cada uno tenía una recomendación.
 
-| # | Decisión | Opciones | Recomendación |
+> ✅ **Resueltas el 14/12/2026.** Mariano aceptó **todas** las recomendaciones
+> ("Acepto todas"), y con eso la tabla de §9.1. La columna "Opciones" queda
+> como registro de lo que se descartó; lo que vale es la columna "Decidido".
+
+| # | Decisión | Opciones | Decidido |
 |---|---|---|---|
 | **P-1** | **Los saltos de la escalera** | **A)** literal: entre 18 y 24 calcos se paga más que por 25 (24 = $40.560, 25 = $29.900), y lo mismo en 36–49, 66–99 y 202–249. **B)** tope: si el pack siguiente cuesta lo mismo o menos que lo que suma el carrito, se cobra ese pack y se completa con calcos que elige el cliente o, si no elige, sorpresa | **B.** Con A, sumar la calco 25 **baja** el total $10.660, y 46 calcos ($55.016) viajan gratis a todo el país mientras que 50 ($42.900) no. B es la regla que Mariano ya aprobó en la spec 032 ("pedís 240, te llevás 250"): agregar una calco nunca baja el total (verificado de 10 a 1.000: 0 bajadas) |
 | **P-2** | **Tamaños** | **A)** una escalera para 4 y 6 cm; el 9 cm sale de la web y se cotiza por WhatsApp. **B)** la misma escalera para los tres. **C)** 9 cm con escalera propia (tabla aparte) | **A.** Es lo que ya hacen la escala de la 032 y EPICYBER. Con B el 9 cm (hoy $2.650) pasa a costar menos que hoy el de 6 cm |
@@ -294,15 +297,15 @@ pedidos web pagos del CRM, "EPI-"):
 Precio por calco **de toda la compra** según cuántas calcos lleva el carrito.
 Mismo precio en 4 y 6 cm (P-2 = A).
 
-| Pack | Desde | Por calco | Total del pack | Con transferencia (lo que se cobra) | Ahorro por calco vs. Pack Inicial (P-5 = B) | *vs. $1.800 (P-5 = A)* | Envío gratis |
-|---|---|---|---|---|---|---|---|
-| Inicial | 10 | $1.690 | $16.900 | no aplica (< $29.900) | — | *6 %* | — |
-| Termo / Regalo | 25 | $1.196 | $29.900 | $26.900 | 29 % | *34 %* | — |
-| Épico | 50 | $858 | $42.900 | $38.600 | 49 % | *52 %* | Rosario |
-| Mayorista / Marca | 100 | $559 | $55.900 | $50.300 | 67 % | *69 %* | todo el país |
-| Negocio Pro | 250 | $450 | $112.500 | $101.250 | 73 % | *75 %* | todo el país |
-| *(P-7 = B)* | *500* | *$424* | *$212.000* | *$191.000* | *75 %* | *76 %* | *todo el país* |
-| *(P-7 = B)* | *1.000* | *$371* | *$371.000* | *$334.000* | *78 %* | *79 %* | *todo el país* |
+| Pack | Desde | Por calco | Total del pack | Con transferencia (lo que se cobra) | Ahorro por calco vs. Pack Inicial | Envío gratis |
+|---|---|---|---|---|---|---|
+| Inicial | 10 | $1.690 | $16.900 | no aplica (< $29.900) | — | — |
+| Termo / Regalo | 25 | $1.196 | $29.900 | $26.900 | 29 % | — |
+| Épico | 50 | $858 | $42.900 | $38.600 | 49 % | Rosario |
+| Mayorista / Marca | 100 | $559 | $55.900 | $50.300 | 67 % | todo el país |
+| Negocio Pro | 250 | $450 | $112.500 | $101.250 | 73 % | todo el país |
+| (P-7) | 500 | $424 | $212.000 | $191.000 | 75 % | todo el país |
+| (P-7) | 1.000 | $371 | $371.000 | $334.000 | 78 % | todo el país |
 
 Tornasolado (P-8): + $200 por calco → x100 $75.900, x250 $162.500.
 
@@ -320,10 +323,10 @@ Tornasolado (P-8): + $200 por calco → x100 $75.900, x250 $162.500.
 | 100 a 201 | calcos × $559 | $55.900 a $112.359 | 0 |
 | **202 a 249** | **Pack x250** | **$112.500** | 48 a 1 |
 | 250 a 471 | calcos × $450 | $112.500 a $211.950 | 0 |
-| *472 a 499* | *Pack x500* | *$212.000* | *28 a 1* |
-| *500 a 874* | *calcos × $424* | *$212.000 a $370.576* | *0* |
-| *875 a 999* | *Pack x1.000* | *$371.000* | *125 a 1* |
-| *1.000* | *Pack x1.000* | *$371.000* | *0* |
+| 472 a 499 | Pack x500 | $212.000 | 28 a 1 |
+| 500 a 874 | calcos × $424 | $212.000 a $370.576 | 0 |
+| 875 a 999 | Pack x1.000 | $371.000 | 125 a 1 |
+| 1.000 | Pack x1.000 | $371.000 | 0 |
 
 Con 1.000+ calcos, cotización por WhatsApp/formulario (hoy igual).
 
