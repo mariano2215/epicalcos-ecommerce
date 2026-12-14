@@ -13,7 +13,7 @@
 - [x] Mariano respondió P-1 a P-15 (`requirements.md` §0) y aprobó la tabla de §9.1 — 14/12/2026: "Acepto todas"
 - [ ] Mariano dijo **"Implementá la spec 047"**
 - [x] Si alguna respuesta difiere de la recomendación: `requirements.md`, `design.md` y esta lista actualizados **antes** de empezar — no aplica: todas iguales a la recomendación
-- [ ] Decidido cuándo se publica (design §9.3: antes o después del 18/12)
+- [x] Decidido cuándo se publica — 14/12/2026: **después del 18/12** (merge a `main` no antes del 19/12, design §9.3)
 
 ## Cómo usar esta lista
 

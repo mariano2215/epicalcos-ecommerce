@@ -295,10 +295,11 @@ Actualizar `docs/analytics.md`.
    la transferencia solo con un mail de prueba (crea pedido en el CRM).
 2. **Un solo deploy** con motor y pantallas juntos: medio deploy mostraría
    $1.690 en el Home y cobraría $2.100, o al revés.
-3. **Cuándo**: la fecha de Navidad para Rosario vence el 17/12 y la de retiro
-   el 18/12. Cambiar todos los precios en la última semana de regalos es una
-   decisión comercial: recomiendo publicar **después del 18/12**, salvo que
-   Mariano prefiera aprovechar el empujón de diciembre.
+3. **Cuándo**: **después del 18/12** — decidido por Mariano el 14/12/2026.
+   La fecha de Navidad para Rosario vence el 17/12 y la de retiro el 18/12:
+   no se cambian todos los precios en la última semana de regalos. El merge a
+   `main` (que es el deploy) no va antes del 19/12; la rama y su vista previa
+   pueden estar listas antes.
 4. Mismo día: regenerar el feed de Meta (`scripts/build-meta-feed.mjs`).
 5. Checkouts abiertos al momento del deploy reciben `price_mismatch` → recargar
    (como en cada cambio de precios).
