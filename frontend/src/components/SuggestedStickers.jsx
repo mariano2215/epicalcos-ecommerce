@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
-import { SIZES, DEFAULT_SIZE, priceForSize } from '../config/pricing.js';
+import { SIZES, DEFAULT_SIZE, cotizarCalcos } from '../config/pricing.js';
 import {
   cargarManifest,
   categoriasFuente,
@@ -52,12 +52,19 @@ function preloadImages(list) {
 }
 
 /**
- * Card de sugerencia: mismo selector de tamaño que las del catálogo (4/6/9 cm)
+ * Card de sugerencia: mismo selector de tamaño que las del catálogo (4/6 cm)
  * pero compacto y sin link al detalle — desde el checkout no queremos que se
  * vaya a otra página.
+ *
+ * Spec 047: el precio es el de la escalera para el carrito con esta calco
+ * sumada, no el del Pack Inicial: con 18 calcos en el carrito, decir $1.690
+ * acá contradecía al resumen de al lado ($1.196). Los dos tamaños valen lo
+ * mismo (P-2), así que el botón de tamaño ya no lo repite.
  */
 function SugerenciaCard({ sticker, onAdd }) {
   const [size, setSize] = useState(DEFAULT_SIZE);
+  const { calcos } = useCart();
+  const unit = cotizarCalcos(calcos + 1).unitario;
 
   return (
     <article className="card-glass card-glass-hover overflow-hidden flex flex-col">
@@ -76,7 +83,7 @@ function SugerenciaCard({ sticker, onAdd }) {
         <h3 className="text-sm font-semibold leading-snug truncate">{sticker.name}</h3>
         <span className="text-white/50 text-xs mt-0.5">{sticker.categoryLabel}</span>
 
-        <div className="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Elegir tamaño">
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Elegir tamaño">
           {SIZES.map((s) => {
             const active = s.id === size;
             return (
@@ -92,7 +99,6 @@ function SugerenciaCard({ sticker, onAdd }) {
                 }`}
               >
                 <span className="block text-xs font-bold leading-none">{s.label}</span>
-                <span className="block text-[10px] text-white/50 mt-0.5">{formatPrice(s.price)}</span>
               </button>
             );
           })}
@@ -103,7 +109,7 @@ function SugerenciaCard({ sticker, onAdd }) {
           onClick={() => onAdd(size)}
           className="btn-primary w-full mt-2 !py-2.5 !px-3 text-xs min-h-[44px]"
         >
-          Agregar · {formatPrice(priceForSize(size))}
+          Agregar · {formatPrice(unit)}
         </button>
       </div>
     </article>

@@ -212,9 +212,10 @@ export function resumenPack(items) {
 export function packTexto(items) {
   const p = resumenPack(items);
   if (!p) return '';
+  // AC-X3: el taller lee "Pack x25" y cuántas sorpresas tiene que elegir.
   return (
-    `📦 Escalón x${p.escalon} · ${p.calcos} calcos` +
-    (p.relleno ? ` (incluye ${p.relleno} sorpresa${p.relleno === 1 ? '' : 's'})` : '')
+    `📦 Pack x${p.escalon} · ${p.calcos} calcos` +
+    (p.relleno ? ` (incluye ${p.relleno} ${p.relleno === 1 ? 'calco sorpresa' : 'calcos sorpresa'})` : '')
   );
 }
 

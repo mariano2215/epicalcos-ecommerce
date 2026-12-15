@@ -955,6 +955,9 @@ export function trackMinimoBloqueado({ calcos, faltan, origen }) {
 
 /** El carrito se completó solo con calcos sorpresa (el tope del pack). */
 export function trackRelleno({ calcos, pack, relleno }) {
+  // Una vez por sesión y pack: el carrito re-cotiza en cada render y cada
+  // cambio de cantidad, y sin esto un mismo relleno se contaría decenas de veces.
+  if (!primeraVezEnSesion(`relleno_pack.${pack}`)) return;
   pushDataLayer({ event: 'relleno_pack', calcos, pack, relleno });
   debug('relleno_pack', calcos, pack, relleno);
 }

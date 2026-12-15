@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCart, formatPrice } from '../context/CartContext.jsx';
-import { precioVidriera, sizeLabel } from '../config/pricing.js';
+import { precioVidriera, sizeLabel, cotizarCalcos } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { cargarManifest, categoriasFuente, elegirUno } from '../lib/sugerencias.js';
 
@@ -33,7 +33,7 @@ import { cargarManifest, categoriasFuente, elegirUno } from '../lib/sugerencias.
 export const ORDER_BUMP_LIST = 'order_bump_drawer';
 
 export default function OrderBump() {
-  const { items, addSticker, digitalOnly } = useCart();
+  const { items, addSticker, digitalOnly, calcos } = useCart();
   const [size] = useTamanoElegido();
   const [listas, setListas] = useState(null); // null = todavía cargando
   const [pick, setPick] = useState(null);
@@ -91,7 +91,11 @@ export default function OrderBump() {
   // Sin nada para ofrecer (o todavía cargando) el bump no ocupa lugar.
   if (!pick) return null;
 
-  const { price, listPrice, enPromo } = precioVidriera(pick.id, size);
+  // Spec 047: fuera de una promo por categoría, el precio que se ofrece es el
+  // de la escalera con esta calco sumada — el mismo que va a cobrar el carrito.
+  const vidriera = precioVidriera(pick.id, size);
+  const { listPrice, enPromo } = vidriera;
+  const price = enPromo ? vidriera.price : cotizarCalcos(calcos + 1).unitario;
 
   const agregar = () => {
     const agregado = pick.id;

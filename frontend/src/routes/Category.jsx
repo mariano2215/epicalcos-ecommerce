@@ -6,7 +6,7 @@ import SizePicker from '../components/SizePicker.jsx';
 import CategoryMenu from '../components/CategoryMenu.jsx';
 import DiscountNote from '../components/DiscountNote.jsx';
 import { CATEGORIES, getCategory } from '../data/categories.js';
-import { DEFAULT_SIZE, priceForSize, esCategoriaEn2x1 } from '../config/pricing.js';
+import { DEFAULT_SIZE, priceForSize, esCategoriaEn2x1, MINIMO_CALCOS, SIZES } from '../config/pricing.js';
 import { useSeo, breadcrumbJsonLd } from '../lib/seo.js';
 import { trackViewItemList } from '../lib/analytics.js';
 import { registrarVista } from '../lib/recientes.js';
@@ -24,7 +24,7 @@ export default function Category() {
   useSeo({
     title: category ? `${category.name} · Calcos premium` : 'Categoría',
     description: category
-      ? `Calcos de ${category.name.toLowerCase()} en Rosario. Elegí cada sticker, su tamaño (4/6/9 cm) y cantidad. Vinilo premium, pagás con Mercado Pago.`
+      ? `Calcos de ${category.name.toLowerCase()} en Rosario. Armá tu pack desde ${MINIMO_CALCOS} calcos combinando diseños, en 4 o 6 cm. Vinilo premium, pagás con Mercado Pago.`
       : undefined,
     jsonLd: category
       ? breadcrumbJsonLd([
@@ -133,7 +133,8 @@ export default function Category() {
           {[
             { label: 'Material', value: 'Vinilo premium' },
             { label: 'Resistencia', value: 'Agua y sol' },
-            { label: 'Tamaños', value: '4 · 6 · 9 cm' },
+            // Spec 047 (P-2): el 9 cm salió de la web; los tamaños salen de SIZES.
+            { label: 'Tamaños', value: SIZES.map((s) => s.label.replace(' cm', '')).join(' · ') + ' cm' },
             { label: 'Producción', value: '2-3 días hábiles' },
           ].map(({ label, value }) => (
             <div key={label} className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2">

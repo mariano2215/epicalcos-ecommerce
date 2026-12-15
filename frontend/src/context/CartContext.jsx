@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, useCallback } from 'react';
-import { trackAddToCart, trackRemoveFromCart } from '../lib/analytics.js';
+import { trackAddToCart, trackRemoveFromCart, trackRelleno } from '../lib/analytics.js';
 import { usePromoActive, use2x1PromoActive, useCyberActive } from '../lib/promo.js';
 import { useAvisoDesbloqueo } from '../lib/promoUnlock.js';
 import { META_LINE_SKU, FIXED_SKU, DIGITAL_SKU } from '../config/metaCatalog.js';
@@ -638,6 +638,21 @@ export function CartProvider({ children }) {
   useAvisoDesbloqueo('escalon_50', ESCALERA[2].desde, cobradas >= ESCALERA[2].desde);
   useAvisoDesbloqueo('escalon_100', ESCALERA[3].desde, cobradas >= ESCALERA[3].desde);
   useAvisoDesbloqueo('escalon_250', ESCALERA[4].desde, cobradas >= ESCALERA[4].desde);
+
+  // Aparecen las calcos sorpresa (spec 047, `relleno_pack`). Acá y no en el
+  // aviso por la misma razón que los desbloqueos: el aviso puede estar montado
+  // dos veces (drawer + /carrito). El evento se limita a uno por pack y sesión.
+  const { relleno, calcos: calcosCotizadas, escalon } = derived.cotizacion;
+  useEffect(() => {
+    if (relleno <= 0) return;
+    try {
+      trackRelleno({ calcos: calcosCotizadas, pack: escalon.id, relleno });
+    } catch {
+      /* el tracking nunca rompe el carrito */
+    }
+    // Solo cuando cambia el pack que se completa, no con cada calco.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [escalon.id, relleno > 0]);
 
   const pricedItems = useCallback(
     (paymentMethod, couponCode, couponIssuedAt) => {
