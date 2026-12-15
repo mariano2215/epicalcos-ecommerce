@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `047-escalera-de-packs` |
-| **Estado** | `APPROVED` (14/12/2026) — ⛔ **sigue sin autorizar la implementación**: hace falta "Implementá la spec 047" |
+| **Estado** | `IMPLEMENTED` (15/12/2026) — publicada a pedido de Mariano ("Mergea a main y cambia todo", 14/12/2026). Pasa a `DONE` cuando se cierren REG-2 y REG-3 de `acceptance.md` |
 | **Fecha** | 14/12/2026 |
 | **Autor** | Claude, a partir del pedido de Mariano del 14/12/2026 ("nueva estrategia comercial y de precios por volumen") |
 
