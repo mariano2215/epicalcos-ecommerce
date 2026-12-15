@@ -53,7 +53,9 @@ export default function ProgresoPack({ compacto = false, id, origen = 'carrito',
     return (
       <div className={`rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 ${compacto ? 'p-2.5' : 'p-3.5'} ${className}`}>
         <p id={id} className={`${texto} text-white/85`} role="status">
-          Te faltan <strong className="text-white">{faltanMinimo} calco{faltanMinimo === 1 ? '' : 's'}</strong> para completar el
+          {/* AC-M1: "Te falta 1 calco", no "Te faltan 1 calco". */}
+          {faltanMinimo === 1 ? 'Te falta' : 'Te faltan'}{' '}
+          <strong className="text-white">{faltanMinimo} calco{faltanMinimo === 1 ? '' : 's'}</strong> para completar el
           mínimo de {MINIMO_CALCOS} unidades.
         </p>
         {barra(pct, `Progreso hacia el mínimo de ${MINIMO_CALCOS} calcos`)}

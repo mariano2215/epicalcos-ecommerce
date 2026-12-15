@@ -653,3 +653,27 @@ registrarlo como dimensión personalizada de ítem. El Pixel no cambia.
 
 **Popup de regalo (spec 037):** `popup_view`, `popup_close` y `popup_email_submit` con
 `popup_variant: cyber_regalo`, y `generate_lead` con `promotion_id: epicyber_2026`.
+
+---
+
+## 11. Escalera de packs (spec 047, 15/12/2026)
+
+Todos salen de `lib/analytics.js`, envueltos en `try/catch` donde se llaman.
+
+| Evento | Cuándo | Parámetros |
+|---|---|---|
+| `select_promotion` (GA4) | CTA de una tarjeta de pack (Home, `/armar-pack`) o de las dos tarjetas del hero | `ecommerce.promotion_id` = `pack_x10` … `pack_x250` (o `hero_pack-mixto` / `hero_negocio`), `promotion_name`, `creative_slot` = `home_packs` / `armar_pack` / `hero` |
+| `minimo_bloqueado` | el carrito, el drawer o el checkout muestran el bloqueo por mínimo | `calcos`, `faltan`, `origen` (`carrito` / `drawer` / `checkout`). **Una vez por sesión y origen** |
+| `promo_unlock` | el pedido cruza un escalón | `promo: escalon_25` / `escalon_50` / `escalon_100` / `escalon_250`, `umbral`. Por lo **cobrado**: con 18 calcos ya se dispara `escalon_25` |
+| `relleno_pack` | aparecen calcos sorpresa | `calcos` (las del cliente), `pack` (`termo`, `epico`…), `relleno`. **Una vez por pack y sesión**, desde el provider del carrito |
+| `relleno_elegido` | toca "¿Preferís elegirlas?" | `pack`, `relleno` |
+| `faq_ver_todas` | "Ver todas las preguntas" | — |
+
+- `add_to_cart` desde "Los más elegidos" (botón "+ Sumar al pack") sigue con
+  `item_list_name: Los más vendidos`.
+- Desde el 15/12 los `value` cambian de forma: menos pedidos chicos (mínimo 10
+  calcos) y ticket más alto. Al comparar contra semanas anteriores, el ticket
+  sube por la regla, no por el funnel.
+- El 10 % por transferencia vuelve a tener umbral ($29.900), pero **no** se
+  agregó un `promo_unlock` para él: el desbloqueo que importa es el del
+  escalón x25, que coincide.

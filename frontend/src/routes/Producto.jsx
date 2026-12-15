@@ -5,6 +5,7 @@ import DiscountNote from '../components/DiscountNote.jsx';
 import { CyberAvisoProducto } from '../components/cyber/CyberAvisos.jsx';
 import ShippingInfo from '../components/ShippingInfo.jsx';
 import SizeGuide from '../components/SizeGuide.jsx';
+import { hrefWhatsapp } from '../lib/whatsapp.js';
 import SocialProof from '../components/SocialProof.jsx';
 import StickyMobileBar from '../components/StickyMobileBar.jsx';
 import TrustBadges from '../components/TrustBadges.jsx';
@@ -309,6 +310,16 @@ export default function Producto() {
                     );
                   })}
                 </div>
+                {/* P-2: el 9 cm se cotiza aparte. El mensaje ya dice qué
+                    diseño es, así no hace falta preguntarlo de vuelta. */}
+                <a
+                  href={hrefWhatsapp(`Hola! Quiero la calco ${sticker.name} en 9 cm. ¿Me pasan el precio?`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center min-h-[44px] mt-1 text-xs text-white/60 underline underline-offset-2 hover:text-white"
+                >
+                  ¿La querés de 9 cm? Pedila por WhatsApp
+                </a>
                 {/* `experimento`: la ficha es la única superficie que entra al
                     A/B `guia_tamano` (ver lib/experiments.js). */}
                 <SizeGuide selectedSize={size} onSelect={setSize} experimento />

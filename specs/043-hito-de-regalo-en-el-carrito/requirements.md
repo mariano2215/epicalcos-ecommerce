@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `043-hito-de-regalo-en-el-carrito` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** · 🎁 **es una promo: necesita aprobación** |
+| **Estado** | `DISCARDED` (15/12/2026) — la calco sorpresa a $20.000 queda superada por el relleno sorpresa de la spec 047 (spec 047, decisión P-13, aprobada por Mariano el 14/12/2026) |
 | **Fecha** | 20/11/2026 |
 | **Autor** | Claude, a partir del Plan de conversión del 20/11/2026 |
 

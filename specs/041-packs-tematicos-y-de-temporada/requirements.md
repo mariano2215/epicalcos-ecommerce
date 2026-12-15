@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `041-packs-tematicos-y-de-temporada` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** · 💲 **precios nuevos: necesita la tabla aprobada** |
+| **Estado** | `DISCARDED` (15/12/2026) — los packs por tema x24 a $39.900 quedan superados por la escalera de la spec 047 (el x25 cuesta $29.900) (spec 047, decisión P-13, aprobada por Mariano el 14/12/2026) |
 | **Fecha** | 20/11/2026 |
 | **Autor** | Claude, a partir del Plan de conversión del 20/11/2026 |
 

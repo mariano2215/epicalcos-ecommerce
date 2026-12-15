@@ -57,7 +57,7 @@ export default function AnnouncementBar({ negocio = false }) {
   return (
     <section
       className="anuncio-ticker"
-      aria-label="Envíos, promos y garantía"
+      aria-label="Envíos y promos"
       // Foco con el teclado = pausa (ver el CSS): es la vía para quien no usa mouse.
       tabIndex={0}
       data-pausado={pausada ? '' : undefined}

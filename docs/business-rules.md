@@ -9,6 +9,18 @@ Reglas comerciales **tal como están implementadas hoy**, extraídas del código
 
 Moneda: **ARS**. Todos los importes son enteros (`round = Math.round`).
 
+> **Spec 047 (publicada el 15/12/2026) — escalera de packs.** Ya no se vende de
+> a un calco: **mínimo 10 calcos por pedido** (catálogo + personalizadas,
+> combinables) y el precio por calco depende de la **cantidad total del
+> pedido** (§1 y §4). El 10 % por transferencia corre **desde $29.900** en
+> productos y el envío gratis se mide **a precio de vidriera** (§2 y §5). Se
+> retiraron la promo x100 a $52.999, la Promo Negocio a precio fijo, el pack
+> mayorista 50 %, el pack de personalizados 10 %, la escala de la spec 032, el
+> pack holográfico y el 9 cm (se pide por WhatsApp). Las promos 3x2 y 2x1
+> siguen apagadas y **no** se prenden con solo el interruptor: sobre la
+> escalera necesitan spec propia (`escalera.test.js` frena el deploy). Lo que
+> sigue en este documento sobre esas reglas retiradas es historia.
+
 > **5/10/2026**: la transferencia bajó a **10 %** (decisión de Mariano: *"pagando
 > con transferencia tenés un 10 % de descuento en todos los pedidos"*). Mismo
 > alcance que antes —todo producto, desde 1 unidad, sin tocar el envío—; cambió
@@ -26,67 +38,50 @@ Moneda: **ARS**. Todos los importes son enteros (`round = Math.round`).
 
 ## 1. Productos y precios base
 
-### Calcos de catálogo
-`config/pricing.js → SIZES`
+### Calcos de catálogo y personalizadas — escalera (spec 047)
+`config/pricing.js → ESCALERA` · espejo en `netlify/functions/lib/pricing.js`
 
-| Tamaño | Precio unitario |
-|---|---|
-| 4 cm | $1.600 |
-| 6 cm | $2.100 |
-| 9 cm | $2.650 |
+El precio por calco sale de la **cantidad total de calcos del pedido**
+(catálogo + personalizadas, cualquier tamaño). Polaroid, tatuajes e
+imprimibles **no** suman calcos.
 
-Default: **6 cm** (`DEFAULT_SIZE`).
-Catálogo: **61 categorías, 3.397 diseños**.
+| Calcos en el pedido | Pack | Por calco | Total del pack |
+|---|---|---|---|
+| 10 – 24 | Pack Inicial | $1.690 | x10 = $16.900 |
+| 25 – 49 | Pack Termo / Regalo | $1.196 | x25 = $29.900 |
+| 50 – 99 | Pack Épico (**RECOMENDADO**) | $858 | x50 = $42.900 |
+| 100 – 249 | Pack Mayorista / Marca | $559 | x100 = $55.900 |
+| 250 – 499 | Pack Negocio Pro | $450 | x250 = $112.500 |
+| 500 – 999 | (sin tarjeta) | $424 | |
+| 1.000+ | (sin tarjeta) | $371 | |
+
+- **Mínimo 10 calcos** (`MINIMO_CALCOS`). Con 1 a 9 el carrito, el drawer y
+  el checkout bloquean el pago y dicen cuántas faltan; el servidor rechaza con
+  `below_minimum`. Un pedido sin calcos (solo tatuajes, Polaroid o archivos)
+  no tiene mínimo.
+- **Relleno sorpresa (P-1 = B)**: si el pack siguiente cuesta lo mismo o menos
+  que lo que suma el carrito, se cobra ese pack y la diferencia viaja como
+  línea `relleno:{tamano}` ("calcos sorpresa", las elige EPICALCOS, en el
+  tamaño que más hay; empate → 6 cm). Ej.: 18 calcos → x25 ($29.900) con 7
+  sorpresa. El cliente puede elegirlas sin que cambie el total. El servidor
+  exige el relleno exacto (`relleno_invalido`) y no lo cuenta para el mínimo
+  ni para el escalón. Así **sumar una calco nunca baja el total** (probado de
+  1 a 1.000).
+- **Tamaños: 4 y 6 cm, mismo precio** (P-2). El 9 cm salió de la web: se
+  cotiza por WhatsApp (link con mensaje prearmado en la ficha). Las líneas de
+  9 cm guardadas se sacan del carrito con un aviso.
+- **Tornasolado**: + $200 por calco, solo con **100 calcos cobradas o más** en
+  el pedido (relleno incluido: con 66–99 la escalera ya completa el x100).
+- El "ahorro" se mide contra el Pack Inicial ($1.690): hasta **73 %**.
+- Default de tamaño: **6 cm** (`DEFAULT_SIZE`).
 
 El **precio de vidriera es el de Mercado Pago** (sin descuento). Los descuentos
 por transferencia y cupón se aplican recién en el checkout, porque dependen del
 carrito completo.
 
-### Calcos personalizados
-`config/personalizados.js`
-
-- Valen **lo mismo que uno de catálogo**, según tamaño, en **Vinilo Blanco** o
-  **DTF UV**.
-- **Vinilo Holográfico: solo en packs de 100 calcos** (spec 023, enmienda
-  26/9/2026 — Mariano: *"el recargo holográfico de $15.000 es por 100 calcos
-  en el pedido de $39.999, no por cada sticker. La compra mínima para
-  HOLOGRÁFICOS es de 100 calcos"*). Cada pack: **$52.999 + $20.000 de recargo
-  = $72.999** (con los precios de la spec 029; $47.999 + $18.000 con los de la
-  027, y $39.999 + $15.000 antes), en
-  **4 o 6 cm** (9 cm no), y con varios diseños las 100 son
-  **en total**, repartidas entre ellos — se cobra un solo pack. No existe la
-  calco holográfica suelta. Viaja como `negocio:vinilo-holografico:{tamano}:{ts}`
-  (a `NEGOCIO.price`) + su recargo `fixed:material-holografico:{ts}`; ninguna
-  de las dos entra en el 3x2 ni en el cupón; sí en el % por transferencia (10 %). El
-  servidor rechaza una `custom:` holográfica y un pack en 9 cm. (Del 22 al
-  26/9/2026 el recargo era de $15.000 **por diseño** con cualquier cantidad:
-  esas líneas se sacan solas de los carritos guardados.)
-- **Sin mínimo de compra** en Vinilo Blanco y DTF UV (antes eran 10 unidades).
-- El cliente sube su archivo, elige **tamaño** (sin preselección: un
-  personalizado solo se devuelve por falla) y cantidad; el corte va plegado, con
-  **silueta** por defecto (spec 023).
-- Cortes (no afectan el precio): silueta, cuadrado, círculo.
-- El único beneficio por cantidad es el **3x2** vigente (el configurador lo
-  muestra calculado igual que el servidor). Pagando por transferencia tienen
-  además el % por transferencia (10 %; desde la spec 027 los alcanza).
-- Con cantidades altas se recomienda la **Promo Negocio** cuando lo que suman
-  las copias de un diseño alcanza su precio (con el 3x2 vivo: 38 en 6 cm, 29 en
-  9 cm, 50 en 4 cm; sin el 3x2: 26, 20 y 34). La promo se puede tomar aunque el cliente quiera menos de 100
-  (Mariano, 14/9/2026).
-- **Tope automático a la Promo Negocio** (spec 023, enmienda 22/9/2026,
-  "topear el precio en $39.999"): si el diseño es **UNO solo**, en **6 cm** (el
-  tamaño de Negocio) y las copias ya cuestan lo mismo o más que Negocio, el
-  configurador **agrega directamente la línea de Negocio** (`negocio:{ts}`) en
-  vez de calcos `custom:` sueltos — el total nunca queda por encima de lo que
-  cuesta tomar la promo. Con más de un diseño, o en otro tamaño, sigue siendo
-  solo una recomendación con link a `/negocio` (Negocio entrega
-  específicamente 6 cm, no el tamaño que el cliente haya elegido). No aplica
-  al Vinilo Holográfico, que siempre va como su propio pack de 100 (arriba).
-  **Más de 100 copias** (fix 26/9/2026): cada 100 son un pack de Negocio y el
-  resto va suelto (3x2 si está vivo), salvo que ya cueste lo mismo que otro
-  pack. Ej. con el 3x2: 200 copias = 2 packs ($79.998); 237 = 2 packs + 37
-  sueltas; 138 = 2 packs. Antes era siempre UN pack: con 200 copias el
-  cliente pagaba $39.999 y recibía 100.
+> Hasta el 15/12/2026: 4 cm $1.600, 6 cm $2.100, 9 cm $2.650, sin mínimo, y
+> los personalizados con tope a la Promo Negocio. Ver el historial de git de
+> este archivo para el detalle.
 
 ### Productos de precio fijo
 
@@ -154,23 +149,25 @@ Alcance de cupones y promos: líneas `sticker` (catálogo) y, en promos N×M,
 también `custom` (personalizados). Packs, negocio y fijos ya traen su precio
 final. **La transferencia es la excepción: alcanza a todo producto.**
 
-### Descuento por transferencia (5/10/2026)
-`TRANSFER_DISCOUNT = 0.1` · `TRANSFER_PAYMENT_METHOD = 'transferencia'`
+### Descuento por transferencia (spec 047, 15/12/2026)
+`TRANSFER_DISCOUNT = 0.1` · `TRANSFER_MIN_SUBTOTAL = 29900` · `TRANSFER_PAYMENT_METHOD = 'transferencia'`
 
-**10 % off en cualquier compra, desde 1 unidad**, pagando por transferencia
-bancaria: calcos, personalizados, packs, Negocio, pack holográfico (y su
-recargo), Polaroid, tatuajes e imprimibles. **No** se descuenta el envío. Con
-Mercado Pago el precio es siempre el de vidriera.
+**10 % off desde $29.900 en productos** (medido a precio de vidriera, antes de
+cupón y transferencia), pagando por transferencia bancaria: calcos,
+personalizadas, Polaroid, tatuajes e imprimibles. **No** se descuenta el
+envío. Con Mercado Pago el precio es siempre el de vidriera.
 
-- Se **suma** a un cupón de % (EPICA10) y corre **encima** del 3x2/2x1 y de
-  Argentina: con EPICA10 da **20 %**. Mientras corre una promo N×M, lo que
-  suman transferencia + cupón queda topeado en **30 %** (`percentCap`): con
-  10 % + 10 % el tope no muerde. Se dejó en 30 % a propósito (bajarlo sería
-  cambiar una promo que nadie pidió cambiar).
+- El umbral es el Pack Termo: 10 calcos ($16.900) no tienen descuento; 25
+  ($29.900) sí, y cobran $26.900. $29.899 en productos → sin descuento.
+- Se redondea **por calco**: x50 = 50 × round($858 × 0,9) = **$38.600** (no
+  $38.610). Las tarjetas del Home usan la misma cuenta.
+- Se **suma** a un cupón de % (EPICA10): con EPICA10 da **20 %**.
 - Con un cupón que **anula todo** (EPI50, o uno de bundle) no corre, en ninguna
   línea: ese cupón es el único descuento.
-- El envío gratis se mide sobre el subtotal **ya descontado**.
+- El envío gratis se mide a **precio de vidriera** (P-4 = B): el x100 por
+  transferencia ($50.300) sigue viajando gratis a todo el país.
 
+> Hasta el 15/12/2026 corría **desde 1 unidad**, en cualquier compra.
 > Fue **20 %** del 1/10 al 5/10/2026 (spec 029) y **15 %** del 26/9 al 1/10/2026
 > (spec 027). Hasta el 26/9/2026 era un
 > **10 % "por volumen"**: solo calcos de catálogo y desde 10 unidades
@@ -338,8 +335,11 @@ un calco baje el total** hasta $800. Ejemplo real:
 La regla vigente tiene 0 anomalías en 60.480 transiciones verificadas y coincide
 con el óptimo real. Los tests están en `src/lib/reparto.test.js`.
 
-### 3.2 Promo mayorista — 100 calcos a $52.999 — ✅ VIVA (desde el 7/9/2026, sin fecha de fin)
-`PROMO_MAYORISTA_100` · `activa: true` · vence **14/8/2026 23:59** (ART)
+### 3.2 Promo mayorista — 100 calcos a $52.999 — ⛔ RETIRADA (spec 047, 15/12/2026)
+`PROMO_MAYORISTA_100` · `activa: false` en los dos lados. La reemplaza el Pack
+Mayorista / Marca x100 de la escalera ($55.900, que sí viaja gratis a todo el
+país). Un `pack:mayorista100` guardado se cobra por escalera (100 calcos).
+Lo que sigue es cómo funcionaba.
 
 - Pack de **exactamente 100 calcos** a precio fijo $52.999 (spec 029; $47.999 desde la 027, antes $39.999).
 - Los 100 pueden ser 100 diseños **distintos** (catálogo y/o subidos por el
@@ -468,42 +468,23 @@ recibe 1 pack de 10 calcos sorpresa de 4 cm. Uno por mail.
 
 ## 4. Packs
 
-### Escalera de packs de catálogo (`/armar-pack`)
-`CATALOG_PACKS`
+### Escalera de packs (`/armar-pack`, Home, `/mayorista`)
+Las cinco tarjetas del Home y de `/armar-pack` son los escalones con
+`enTarjetas` de `ESCALERA` (§1): x10, x25, x50 (destacada, "RECOMENDADO"),
+x100 y x250. Cada CTA abre el armador con esa meta (`/armar-pack?n=25`).
+`/mayorista` es el armador con meta 100 y acceso al x250. Los números de las
+tarjetas salen de `lib/tarjetasPacks.js` con las mismas reglas que el carrito.
 
-| Cantidad | Etiqueta | Se oculta durante la promo mayorista |
-|---|---|---|
-| x10 | Para empezar | no |
-| x20 | Más variedad (destacado) | **sí** |
-| x50 | Para fanáticos | **sí** |
+### Packs para negocios (`/negocio`)
+El logo del cliente en vinilo blanco o tornasolado, en cantidades de la
+escalera (x50, x100, x250 u otra ≥ 10, `?n=` precarga la cantidad). Emite
+líneas `custom:` y cobra la escalera; el tornasolado, desde 100.
 
-### Pack mayorista
-`WHOLESALE_QTY = 100` · `WHOLESALE_DISCOUNT = 0.5`
-**Desde** 100 calcos (mínimo, sin tope), **50 % off** en todos los tamaños.
-Línea `pack:mayorista:{size}:{ts}`. Paga envío por umbral como todo el resto —
-pero con los umbrales del 21/8/2026 **los tres tamaños viajan gratis a todo el
-país**: el pack de 100 sale $60.000 en 4 cm, $80.000 en 6 cm y $100.000 en 9 cm,
-y todos superan los $50.000. Antes, con el umbral en $75.000, el de 4 cm pagaba
-los $8.500 de Correo Argentino al interior.
-
-### Pack de personalizados
-`PERSONALIZADOS_MIN = 10` · `PERSONALIZADOS_DISCOUNT = 0.10`
-Línea `pack:personalizados:{size}:{ts}`, mínimo 10 unidades, 10 % ya incluido.
-
-> **Convivencia intencional** (confirmado por Mariano, 11/8/2026): el
-> configurador nuevo emite líneas `custom:` **sin mínimo y sin descuento**, y
-> esta rama `pack:personalizados` sigue viva porque **las 10 unidades son el
-> umbral para acceder al 10 % off** del pack (que ya viene en el precio; el
-> % por transferencia se suma aparte desde la spec 027; 20 % desde la 029 y
-> 10 % desde el 5/10/2026).
-> No es código residual: son dos ofertas distintas para el mismo producto.
-
-### Promo Negocio
-`NEGOCIO = { qty: 100, size: '6cm', price: 52999, listPrice: 127999 }`
-
-100 calcos de **un solo diseño** (el logo del cliente) en 6 cm, precio fijo
-$52.999 (spec 029; $47.999 desde la 027, antes $39.999). `listPrice` es solo el tachado de display. Línea `negocio:{ts}`,
-**1 unidad por línea**. Paga envío por umbral, como todo.
+### Retirados con la spec 047
+- Pack mayorista 50 % (`pack:mayorista:{size}:{ts}`), pack de personalizados
+  10 % (`pack:personalizados:…`), Promo Negocio a $52.999 (`negocio:{ts}`),
+  escala de la 032 (`volumen:…`) y el pack holográfico. Sus líneas guardadas
+  **se siguen pudiendo pagar**: cuentan sus calcos y se cobran por escalera.
 
 ---
 
@@ -535,13 +516,13 @@ Además, el envío es **$0** cuando:
 **No hay ninguna otra forma de tener envío gratis.** Ningún pack, promo ni cupón
 saltea el umbral, y el servidor no lee ningún flag del cliente.
 
-⚠️ **Un descuento ALEJA del envío gratis.** El umbral se mide sobre el subtotal
-ya descontado (`physicalTotal`), así que con `EPI50` (50 % off) hace falta el
-**doble** de precio de lista para cruzarlo: $70.000 en Rosario y $110.000 en el
-resto del país. Un carrito de $80.000 en 6 cm hoy viaja gratis a todo el país;
-con el cupón pasa a $40.000 y paga envío. Es correcto según la regla y está
-aceptado en `specs/009-cupon-epi50` §9.1 — **no** se arregla salteando el umbral
-(ver el bloque de abajo).
+**El umbral se mide a precio de vidriera** (spec 047, P-4 = B): ni la
+transferencia ni un cupón alejan del envío gratis. El x50 ($42.900) viaja
+gratis en Rosario; el x100 ($55.900) a todo el país, también por
+transferencia. 65 calcos ($55.770) también viajan gratis al país.
+
+> Hasta el 15/12/2026 el umbral se medía sobre el subtotal ya descontado: con
+> EPI50 hacía falta el doble de precio de lista para cruzarlo.
 
 ### Ninguna promo regala el envío (12/8/2026)
 Existió un `FREE_SHIPPING_PACK_TYPES = ['mayorista', 'mayorista100']` que ponía
@@ -613,7 +594,7 @@ mostraba "producción: 5 a 7 días", que era un plazo de taller inflado.
 
 ## 6. Pedidos y pago
 
-- **Sin pedido mínimo**: se puede comprar un solo calco (`minimumCalcos: 1`).
+- **Pedido mínimo: 10 calcos** (`minimumCalcos: MINIMO_CALCOS`, spec 047), combinables. Sin calcos, no hay mínimo.
 - Medios: **Mercado Pago** y **transferencia bancaria**.
 - Id de pedido: `EPI-{timestamp}-{random}` (es el `external_reference` de MP).
 
@@ -762,6 +743,10 @@ El cliente calcula lo que muestra; el servidor **revalida y rechaza**.
 `price_mismatch`.**
 
 Qué está espejado y hay que cambiar en ambos lados:
+- `ESCALERA`, `MINIMO_CALCOS`, `TRANSFER_MIN_SUBTOTAL`,
+  `RECARGO_TORNASOLADO_POR_CALCO`, `TORNASOLADO_MINIMO_CALCOS`,
+  `TAMANOS_ESCALERA`, `cotizarCalcos`, `tamanoRelleno` (spec 047;
+  `escalera.test.js` compara los dos lados de 0 a 1.000 calcos)
 - `SIZES` / `SIZE_PRICES`
 - `COUPONS` / `COUPON_BUNDLES` / `COUPON_ENDS_MS`
 - `PROMO_3X2` (`endsAt`, `buy`, `pay`, `percentCap`)
@@ -769,16 +754,14 @@ Qué está espejado y hay que cambiar en ambos lados:
 - `PROMO_ARGENTINA` (`activa`, `categoria`, `discount`, `startsAt`, `endsAt`)
 - `NEGOCIO.price`, `FIXED_PRICES`, `DIGITAL_PRICES`
 - umbrales y costos de envío, ciudades `nearby`
-- `BULK_THRESHOLD`, `BULK_DISCOUNT`, `MAX_STICKER_DISCOUNT`
-- `PERSONALIZADOS_MIN`, `PERSONALIZADOS_DISCOUNT`
-- `WHOLESALE_QTY`, `WHOLESALE_DISCOUNT`
+- `MAX_STICKER_DISCOUNT`
 
 Verificación:
 ```bash
 npm test --prefix frontend
 ```
-`promoPricing.test.js`, `envio.test.js` y `precioPersonalizados.test.js`
-comparan ambos lados. **Un cambio de precio sin test verde no se deploya.**
+`escalera.test.js`, `promoPricing.test.js`, `envio.test.js` y
+`precioPersonalizados.test.js` comparan ambos lados. **Un cambio de precio sin test verde no se deploya.**
 
 ---
 

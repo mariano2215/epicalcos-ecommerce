@@ -10,6 +10,7 @@ import {
 } from '../config/site.js';
 import { TRANSFER_PCT, TRANSFER_MIN_SUBTOTAL, MINIMO_CALCOS } from '../config/pricing.js';
 import { formatPrice } from '../lib/formato.js';
+import { trackMinimoBloqueado } from '../lib/analytics.js';
 import AvisoNavidad from './AvisoNavidad.jsx';
 import { zonaNavidad } from '../lib/navidad.js';
 
@@ -70,6 +71,17 @@ export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMeth
   // Con el mail del popup de EPICYBER: comprar con otro es la forma más fácil de
   // quedarse sin el regalo (spec 037, RF-9).
   const [form, setForm] = useState(() => ({ ...initial, email: leerMailRegalo() }));
+
+  // `minimo_bloqueado` desde el checkout: acá no está ProgresoPack, que es el
+  // que lo manda en el carrito y el drawer. Una vez por sesión y origen.
+  useEffect(() => {
+    if (!bloqueadoPorMinimo) return;
+    try {
+      trackMinimoBloqueado({ calcos: MINIMO_CALCOS - faltanMinimo, faltan: faltanMinimo, origen: 'checkout' });
+    } catch {
+      /* el tracking nunca rompe la compra */
+    }
+  }, [bloqueadoPorMinimo, faltanMinimo]);
   const [errors, setErrors] = useState({});
   const shippingMethod = digitalOnly ? 'digital' : form.shippingMethod;
 
@@ -396,8 +408,10 @@ export default function CheckoutForm({ onSubmit, onShippingChange, onPaymentMeth
 
       {bloqueadoPorMinimo && (
         <p id="motivo-minimo-checkout" className="rounded-xl p-3 text-sm border border-brand-yellow/40 bg-brand-yellow/10 text-white/85" role="status">
-          Te faltan <strong className="text-white">{faltanMinimo} calco{faltanMinimo === 1 ? '' : 's'}</strong> para completar el mínimo de{' '}
-          {MINIMO_CALCOS} unidades. Sumalas desde las sugeridas de abajo sin perder lo que cargaste.
+          {faltanMinimo === 1 ? 'Te falta' : 'Te faltan'}{' '}
+          <strong className="text-white">{faltanMinimo} calco{faltanMinimo === 1 ? '' : 's'}</strong> para completar el mínimo de{' '}
+          {MINIMO_CALCOS} unidades. {faltanMinimo === 1 ? 'Sumala' : 'Sumalas'} desde las sugeridas de abajo sin perder lo que
+          cargaste.
         </p>
       )}
       <button

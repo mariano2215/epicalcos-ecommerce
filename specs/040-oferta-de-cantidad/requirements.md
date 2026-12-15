@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `040-oferta-de-cantidad` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** · 💲 **cambia precios: necesita la tabla aprobada** |
+| **Estado** | `DISCARDED` (15/12/2026) — "Llevá 12, pagá 10" queda superada por la escalera de packs de la spec 047 (spec 047, decisión P-13, aprobada por Mariano el 14/12/2026) |
 | **Fecha** | 20/11/2026 |
 | **Autor** | Claude, a partir del Plan de conversión del 20/11/2026 |
 

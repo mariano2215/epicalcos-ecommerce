@@ -213,6 +213,26 @@ describe('AC-P2 / AC-P3 · relleno sorpresa y total que nunca baja', () => {
   });
 });
 
+describe('AC-P9 · Polaroid y tatuajes no suman calcos', () => {
+  it('2 packs de Polaroid + 10 calcos: Polaroid a su precio y escalón x10', () => {
+    // Con 2 packs corre el descuento por volumen de Polaroid (spec 019), igual
+    // que antes de la 047: −$300 por foto.
+    const precioPolaroid = 16000 - fe.POLAROID_VOLUMEN_OFF_PACK;
+    const polaroid = { id: 'fixed:polaroid-x10-7x10', quantity: 2, precio: precioPolaroid };
+    const { items, cot } = pedido([...calcos(10), polaroid]);
+    expect(cot.escalon.desde).toBe(10);
+    expect(cot.unitario).toBe(1690);
+    const res = validar(items);
+    expect(res.ok, `${res.error} ${res.detail || ''}`).toBe(true);
+    expect(res.itemsTotal).toBe(16900 + 2 * precioPolaroid);
+  });
+
+  it('Polaroid no completa el mínimo: 9 calcos + Polaroid se rechazan', () => {
+    const { items } = pedido([...calcos(9), { id: 'fixed:polaroid-x10-7x10', quantity: 3, precio: 16000 }]);
+    expect(validar(items).error).toBe('below_minimum');
+  });
+});
+
 describe('AC-M · mínimo de 10 calcos', () => {
   it('el servidor rechaza 9 calcos con below_minimum y un mensaje para el cliente', () => {
     const items = [{ id: 'sticker:a-1:6cm', title: 'a', quantity: 9, unit_price: 1690 }];
