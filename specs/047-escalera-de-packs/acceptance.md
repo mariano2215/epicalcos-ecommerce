@@ -4,7 +4,7 @@
 |---|---|
 | **Spec** | `047-escalera-de-packs` |
 | **Requirements** | [`requirements.md`](requirements.md) |
-| **Validado el** | 15/12/2026 (vista previa local y tests; los **(prod)**, después del deploy) |
+| **Validado el** | 15/12/2026: vista previa local y tests; en producción, header, Home, carrito de 10 y 25 y feed |
 | **Resultado** | ⚠️ publicable: 2 desvíos explicados (AC-P6 y la tarea 7.3) y pendientes de producción (REG-2, REG-3) |
 
 > Los montos son los de `requirements.md` §9.1 y §9.2, con las decisiones de
@@ -31,7 +31,7 @@
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-P1 | *(RF-P1, RF-P2)* 10 / 25 / 50 / 100 / 250 calcos mezclando catálogo y personalizadas dan **$16.900 / $29.900 / $42.900 / $55.900 / $112.500** exactos en drawer, /carrito, checkout y en la preferencia de MP | carritos en la vista previa + `escalera.test.js` **(prod: 10 y 25)** | ✅ `escalera.test.js` (los 5, mezclando catálogo y personalizadas, contra el servidor); vista previa: 18 calcos → $29.900 en drawer, /carrito y checkout. Preferencia de MP: ⬜ **(prod)** |
+| AC-P1 | *(RF-P1, RF-P2)* 10 / 25 / 50 / 100 / 250 calcos mezclando catálogo y personalizadas dan **$16.900 / $29.900 / $42.900 / $55.900 / $112.500** exactos en drawer, /carrito, checkout y en la preferencia de MP | carritos en la vista previa + `escalera.test.js` **(prod: 10 y 25)** | ✅ `escalera.test.js` (los 5, mezclando catálogo y personalizadas, contra el servidor); vista previa: 18 calcos → $29.900 en drawer, /carrito y checkout. Producción 15/12: carrito de 10 → $16.900 y de 25 → $29.900 ($26.900 por transferencia). Preferencia de MP: ⬜ **(prod)** |
 | AC-P2 | *(RF-P3)* Con 18 calcos el total es $29.900 y aparece "te llevás 7 calcos más": eligiendo 7 el total no cambia; sacando 1 (17) da $28.730 | vista previa | ✅ test (18 → $29.900 con 7 sorpresa; 17 → $28.730); vista previa: "Te sumamos 7 calcos sorpresa… ¿Preferís elegirlas?" |
 | AC-P3 | *(RF-P3)* De 10 a 1.000 calcos, sumar una nunca baja el total | `escalera.test.js` | ✅ test, 1 a 1.000: 0 bajadas |
 | AC-P4 | *(RF-P4)* Con el carrito vacío una ficha dice $1.690 c/u; con 30 calcos en el carrito, la misma ficha dice $1.196 c/u y "baja con la cantidad" | vista previa | ✅ vista previa: carrito vacío → $1.690 "Pack Inicial · baja con la cantidad"; con 30 → $1.196 "Pack Termo / Regalo" |
@@ -54,7 +54,7 @@
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-T1 | *(RF-T1)* Con 10 calcos ($16.900) la transferencia no descuenta y el checkout dice cuánto falta; con 25, cobra $26.900 | vista previa **(prod)** | ✅ test (10 → $16.900; 25 → $26.900); vista previa: con 6 calcos "Te faltan $ 19.760 para el 10% OFF". **(prod)** ⬜ |
+| AC-T1 | *(RF-T1)* Con 10 calcos ($16.900) la transferencia no descuenta y el checkout dice cuánto falta; con 25, cobra $26.900 | vista previa **(prod)** | ✅ test (10 → $16.900; 25 → $26.900); vista previa: con 6 calcos "Te faltan $ 19.760 para el 10% OFF". Producción 15/12: con 10 calcos "Te faltan $ 13.000 para el 10% OFF"; con 25, $26.900 por transferencia ✅ |
 | AC-T2 | *(RF-T1)* Productos por $29.899 → sin descuento; $29.900 → con descuento | test del servidor | ✅ test: $29.899 (10 calcos + imprimibles) sin descuento; $29.900 con descuento |
 | AC-T3 | *(RF-T2)* La tarjeta del x50 dice $38.600 con transferencia y el checkout cobra $38.600 | vista previa | ✅ tarjeta "$ 38.600 con transferencia" y test contra el servidor ($38.600) |
 | AC-T4 | *(RF-T3)* Ningún texto dice "desde 1 calco" ni "en cualquier compra" | grep de Fase 6 | ✅ grep sobre `dist` y fuentes |
@@ -66,7 +66,7 @@
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-H1 | *(RF-H1, RF-H2)* Arriba del menú hay **una** franja con "🚚 Envío gratis desde $ 35.000 en Rosario y $ 55.000 al resto del país" y "💸 10% OFF por transferencia desde $ 29.900" | captura 375 px **(prod)** | ✅ vista previa a 375 px y 1280 px. **(prod)** ⬜ |
+| AC-H1 | *(RF-H1, RF-H2)* Arriba del menú hay **una** franja con "🚚 Envío gratis desde $ 35.000 en Rosario y $ 55.000 al resto del país" y "💸 10% OFF por transferencia desde $ 29.900" | captura 375 px **(prod)** | ✅ vista previa a 375 px y 1280 px. Producción 15/12: la franja exacta ✅ |
 | AC-H2 | *(RF-H3)* Ninguna fecha vencida en la franja (con el reloj al 19/12 no hay frase de Navidad) | test de `anunciosVigentes` | ✅ `anuncios.test.js` (tira exacta al 26/12, sin Navidad) |
 | AC-H3 | *(RF-H4)* La franja se frena con un toque y con foco de teclado | vista previa | ⬜ no se probó: la tira no cambió de componente (spec 020) |
 | AC-HO1 | *(RF-HO1, RF-HO2)* H1 y subtítulo con el texto exacto; "+72" sale de `CATEGORY_COUNT` | captura + test | ✅ vista previa + `selectorCompra.test.js` ("+72" de `CATEGORY_COUNT`) |
@@ -97,7 +97,7 @@
 | AC-X1 | *(RF-X1)* El grep de la tarea 0.3 sobre el build y las fuentes no encuentra texto visible con precios ni reglas viejas | `grep` sobre `frontend/dist` y fuentes | ✅ grep sobre `dist`: solo quedan las frases del 9 cm "por WhatsApp" y un texto de promo del armador que no se renderiza (rama `promo?.active`, ya sin quien la active) |
 | AC-X2 | *(RF-X2)* Términos dice mínimo 10 calcos | vista previa | ✅ vista previa |
 | AC-X3 | *(RF-X3)* El mail al cliente y el aviso interno de un pedido de 18 calcos dicen "Pack x25" y "7 calcos sorpresa" | test de `notify` + pedido de prueba por transferencia | ✅ test: "📦 Pack x25 · 25 calcos (incluye 7 calcos sorpresa)" en el mail y en las notas del CRM. Pedido de prueba por transferencia: ⬜ |
-| AC-X4 | Feed de Meta regenerado con el precio de P-14 | `head public/data/meta-catalog.csv` **(prod)** | ✅ CSV regenerado ($1.690 por diseño, "Packs desde 10 calcos"). **(prod)** ⬜ |
+| AC-X4 | Feed de Meta regenerado con el precio de P-14 | `head public/data/meta-catalog.csv` **(prod)** | ✅ CSV regenerado ($1.690 por diseño, "Packs desde 10 calcos"). Producción 15/12: `/data/meta-catalog.csv` con 1690.00 ARS ✅ |
 
 ---
 

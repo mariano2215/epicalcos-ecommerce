@@ -110,7 +110,7 @@ aparezca fuera de scope va a "Hallazgos" y no se arregla acá (CLAUDE.md regla 8
 
 - [x] 9.1 PR + vista previa de Netlify; `acceptance.md` recorrido punto por punto con resultado real — sin PR: Mariano pidió merge directo a `main`. Vista previa local del build (`vite preview`) en vez de la de Netlify
 - [x] 9.2 Capturas a 375 px y 1280 px: header, hero, packs, carrito con relleno, checkout bloqueado — vista previa local, 15/12/2026
-- [ ] 9.3 Merge y deploy en la fecha acordada; feed de Meta regenerado el mismo día
+- [x] 9.3 Merge y deploy en la fecha acordada; feed de Meta regenerado el mismo día — 15/12/2026, `main` en 00548e8f (fast-forward desde 893839ec); el feed sale con $1.690 y 6.681 diseños
 - [ ] 9.4 Producción: una preferencia de MP de 10 y de 25 calcos con los totales exactos (sin pagar)
 - [ ] 9.5 `requirements.md` → `DONE`
 
