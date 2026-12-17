@@ -31,7 +31,8 @@ import { FIXED_SKU } from '../config/metaCatalog.js';
  *           nota?:string, onVariantChange?:(variantId:string,sizeId:string)=>void,
  *           subtitle:string, bullets:string[], specs?:{label:string,value:string}[], breadcrumb:string,
  *           upload?:{ titulo?:string, sustantivo?:string, formatos?:string[], descripcion?:import('react').ReactNode,
- *                     tamanoCm?:number|null, preset?:string, perUnit?:number, max?:number } }} props
+ *                     tamanoCm?:number|null, preset?:string, perUnit?:number, max?:number,
+ *                     vista?:'lista'|'polaroid' } }} props
  */
 export default function FixedProductPage({ product, emoji, photo, badge, title, subtitle, bullets, specs, breadcrumb, upload, sizes, variants, pricing, nota, onVariantChange }) {
   const { addFixed } = useCart();
@@ -236,6 +237,7 @@ export default function FixedProductPage({ product, emoji, photo, badge, title, 
               formatos={upload.formatos}
               descripcion={upload.descripcion}
               preset={upload.preset}
+              vista={upload.vista}
               onChange={onArchivosChange}
             />
           </div>

@@ -84,6 +84,10 @@ export default function Polaroid() {
         formatos: ['png', 'jpg', 'jpeg'],
         perUnit: POLAROID_FOTOS_POR_PACK,
         tamanoCm: 10,
+        // Las fotos cargadas se ven como mini Polaroid de igual tamaño, no como
+        // lista de archivos: acá el cliente reconoce sus fotos, no sus nombres.
+        // /tatuajes sigue en lista porque acepta PDF y AI, que no tienen miniatura.
+        vista: 'polaroid',
         // Preset propio de Polaroid → carpeta `polaroid/` en Cloudinary. Si la env
         // no está seteada, `preset` es undefined y uploadService cae al preset
         // default (personalizados/): la subida sigue funcionando sin romperse.

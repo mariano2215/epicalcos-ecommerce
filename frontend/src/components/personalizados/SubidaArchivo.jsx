@@ -10,6 +10,106 @@ let uid = 0;
 const nextId = () => `f${Date.now().toString(36)}${++uid}`;
 const ext = (name) => name.split('.').pop()?.toLowerCase() || '';
 
+/*
+ * Medidas de la mini Polaroid, compartidas por la tarjeta y por el casillero
+ * de "Sumar": los dos arman la misma caja (borde de 6 px, ventana 3:4, pie de
+ * 24 px) para medir lo mismo aunque el casillero quede solo en una fila. Si se
+ * cambia una medida en un lado y no en el otro, la grilla vuelve a quedar
+ * despareja, que es justo lo que esto vino a arreglar.
+ */
+const POLAROID_MARCO = 'p-1.5';
+const POLAROID_VENTANA = 'aspect-[3/4]';
+const POLAROID_PIE = 'h-6';
+
+/**
+ * Una foto cargada, dibujada como la Polaroid que va a recibir el cliente:
+ * marco blanco, ventana vertical 3:4 (la de las fotos de la ficha) y el pie más
+ * ancho con el número y el estado de la subida.
+ *
+ * La foto va con `object-cover`: llena la ventana sin importar su proporción.
+ * Antes, en la lista, cada miniatura usaba `object-contain` y una panorámica
+ * quedaba como una tira y una vertical como un palito; además el renglón de
+ * peso y píxeles saltaba a dos líneas en unas filas y en otras no, y ningún
+ * cuadrante medía lo mismo. Acá todo lo que varía por foto (nombre, aviso de
+ * resolución, error) sale de la tarjeta: va al `title`, al `aria-label` o a la
+ * lista de notas debajo de la grilla.
+ */
+function TarjetaPolaroid({ a, n, subidaActiva, onQuitar }) {
+  const enCola = subidaActiva && !a.uploading && !a.url && !a.error;
+  return (
+    <li className="relative">
+      <figure className={`${POLAROID_MARCO} rounded-[3px] bg-white shadow-md shadow-black/40`}>
+        <div className={`relative ${POLAROID_VENTANA} overflow-hidden bg-neutral-200`}>
+          {a.preview ? (
+            <img
+              src={a.preview}
+              alt={`Foto ${n}`}
+              title={a.nombre}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="grid h-full place-items-center text-2xl" role="img" aria-label={`Foto ${n}, sin vista previa`}>
+              🖼️
+            </div>
+          )}
+          {a.error && <div className="absolute inset-0 bg-black/55" aria-hidden="true" />}
+          {(a.aviso || a.error) && (
+            <span
+              className={`absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${
+                a.error ? 'bg-brand-pink text-white' : 'bg-brand-yellow text-black'
+              }`}
+              aria-hidden="true"
+            >
+              !
+            </span>
+          )}
+        </div>
+        <figcaption className={`${POLAROID_PIE} flex items-center justify-between gap-1 px-0.5 text-[11px] font-semibold text-neutral-500`}>
+          <span aria-hidden="true">{n}</span>
+          {a.uploading && (
+            <span
+              className="h-1 flex-1 max-w-[3.5rem] overflow-hidden rounded-full bg-neutral-200"
+              role="progressbar"
+              aria-label={`Subiendo foto ${n}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={a.progress}
+            >
+              <span className="block h-full bg-brand-fuchsia transition-[width]" style={{ width: `${a.progress}%` }} />
+            </span>
+          )}
+          {a.url && (
+            <span className="text-emerald-600">
+              <span aria-hidden="true">✓</span>
+              <span className="sr-only">Foto {n} subida</span>
+            </span>
+          )}
+          {enCola && <span className="font-medium text-neutral-400">en cola</span>}
+          {a.error && <span className="text-red-600">error</span>}
+        </figcaption>
+      </figure>
+      {/* 44 × 44 de área táctil aunque el círculo que se ve sea de 24: con el
+          pulgar, una X chica en una foto de 90 px se erra o se toca la de al lado. */}
+      <button
+        type="button"
+        data-quitar
+        onClick={(e) => onQuitar(a.id, e)}
+        aria-label={`Quitar foto ${n} (${a.nombre})`}
+        className="group absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full focus-visible:outline-none"
+      >
+        <span
+          className="grid h-6 w-6 place-items-center rounded-full bg-black/70 text-sm leading-none text-white shadow ring-1 ring-white/30 transition-colors group-hover:bg-black/90 group-focus-visible:ring-2 group-focus-visible:ring-brand-fuchsia"
+          aria-hidden="true"
+        >
+          ×
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /**
  * Subida de hasta {max} archivos. Valida formato/peso/resolución por archivo (la
  * resolución es AVISO, no bloqueo). Si Cloudinary está configurado, sube cada
@@ -24,9 +124,15 @@ const ext = (name) => name.split('.').pop()?.toLowerCase() || '';
  * especificación ya puesta). `apiRef` recibe `{ quitar(id) }` para que el padre
  * pueda sacar un archivo de la lista (ej. si su línea se borró desde el carrito).
  *
+ * `vista` decide cómo se muestran los archivos ya cargados:
+ * - `'lista'` (default): una fila por archivo con nombre, peso y píxeles. Es lo
+ *   que sirve para diseños y logos, donde el nombre importa y puede haber PDF o
+ *   AI sin miniatura.
+ * - `'polaroid'`: grilla de mini Polaroid. Ver `TarjetaPolaroid`.
+ *
  * @param {{ tamanoCm: number|null, max?: number, paso?: number|null, titulo?: string,
  *           sustantivo?: string, formatos?: string[], descripcion?: import('react').ReactNode,
- *           preset?: string, bloqueo?: import('react').ReactNode,
+ *           preset?: string, bloqueo?: import('react').ReactNode, vista?: 'lista'|'polaroid',
  *           apiRef?: import('react').MutableRefObject<{quitar:(id:string)=>void}|null>,
  *           onChange: (items:Array<{id,nombre,pesoMB,url}>) => void,
  *           onAdd?: (info:{nombre,pesoMB}) => void }} props
@@ -41,11 +147,13 @@ export default function SubidaArchivo({
   descripcion,
   preset,
   bloqueo,
+  vista = 'lista',
   apiRef,
   onChange,
   onAdd
 }) {
   const inputRef = useRef(null);
+  const grillaRef = useRef(null);
   const [drag, setDrag] = useState(false);
   const [archivos, setArchivos] = useState([]); // { id, nombre, pesoMB, width, height, preview, aviso, url, uploading, progress, error }
   const [errorGlobal, setErrorGlobal] = useState('');
@@ -193,6 +301,21 @@ export default function SubidaArchivo({
     });
   };
 
+  // En la grilla, la X que se tocó desaparece con su foto. Si tenía el foco, el
+  // foco caería al <body> y quien navega con teclado vuelve al principio de la
+  // página: lo pasamos a la X de la foto que ocupa ese lugar (o a la anterior,
+  // o al casillero de "Sumar" si no quedó ninguna).
+  const quitarDeGrilla = (id, e) => {
+    const teniaFoco = e.currentTarget === document.activeElement;
+    const idx = archivos.findIndex((x) => x.id === id);
+    quitar(id);
+    if (!teniaFoco) return;
+    setTimeout(() => {
+      const xs = grillaRef.current?.querySelectorAll('[data-quitar]') ?? [];
+      (xs[idx] || xs[idx - 1] || grillaRef.current?.querySelector('[data-sumar]'))?.focus();
+    }, 0);
+  };
+
   // Handle imperativo para el padre (ver `apiRef` en el docblock).
   useEffect(() => {
     if (!apiRef) return undefined;
@@ -204,6 +327,8 @@ export default function SubidaArchivo({
   }, [apiRef]);
 
   const lleno = archivos.length >= max;
+  const enGrilla = vista === 'polaroid' && archivos.length > 0;
+  const quedan = max - archivos.length;
 
   return (
     <section className="card-glass p-5">
@@ -237,7 +362,10 @@ export default function SubidaArchivo({
         </div>
       )}
 
-      {!bloqueo && !lleno && (
+      {/* Con la grilla armada, el dropzone grande se va y lo reemplaza el
+          casillero de "Sumar" al final de la grilla: arriba solo empujaba las
+          fotos media pantalla hacia abajo en el celular. */}
+      {!bloqueo && !lleno && !enGrilla && (
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -267,7 +395,90 @@ export default function SubidaArchivo({
         </label>
       )}
 
-      {archivos.length > 0 && (
+      {enGrilla && (
+        <>
+          {/* 3 columnas en 375 px dan Polaroid de ~90 px: se reconoce la foto y
+              entran las 10 de un pack en 4 filas. Sin scroll propio a propósito:
+              un scroll adentro de otro en el celular atrapa el pulgar.
+              `data-clarity-mask`: Clarity graba la página y las fotos del cliente
+              no tienen por qué quedar en una grabación (igual que en ZonaSubida). */}
+          <ul
+            ref={grillaRef}
+            aria-label={`${sustantivo} cargadas`}
+            data-clarity-mask="true"
+            className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5"
+          >
+            {archivos.map((a, i) => (
+              <TarjetaPolaroid key={a.id} a={a} n={i + 1} subidaActiva={uploadEnabled} onQuitar={quitarDeGrilla} />
+            ))}
+            {!bloqueo && !lleno && (
+              <li className="relative">
+                <button
+                  type="button"
+                  data-sumar
+                  onClick={() => inputRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDrag(true);
+                  }}
+                  onDragLeave={() => setDrag(false)}
+                  onDrop={onDrop}
+                  className="group relative block w-full rounded-[3px] focus-visible:outline-none"
+                >
+                  {/* Caja fantasma con las medidas exactas de una Polaroid: es
+                      lo que le da al casillero la misma altura que las fotos
+                      aunque caiga solo en una fila nueva. */}
+                  <span className={`block ${POLAROID_MARCO}`} aria-hidden="true">
+                    <span className={`block ${POLAROID_VENTANA}`} />
+                    <span className={`block ${POLAROID_PIE}`} />
+                  </span>
+                  <span
+                    className={`absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[3px] border-2 border-dashed px-2 text-center transition-colors group-focus-visible:border-brand-fuchsia ${
+                      drag ? 'border-brand-fuchsia bg-brand-fuchsia/10' : 'border-white/20 bg-white/[0.03] group-hover:border-white/40'
+                    }`}
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-xl leading-none" aria-hidden="true">
+                      +
+                    </span>
+                    <span className="text-xs font-semibold leading-tight">Sumar {sustantivo}</span>
+                    <span className="text-[11px] leading-tight text-white/50">
+                      {quedan === 1 ? 'Queda 1' : `Quedan ${quedan}`}
+                    </span>
+                  </span>
+                </button>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  multiple
+                  accept={formatos.map((f) => '.' + f).join(',')}
+                  onChange={onInput}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="sr-only"
+                />
+              </li>
+            )}
+          </ul>
+
+          {/* Lo que en la lista iba dentro de cada fila (y la hacía crecer):
+              el aviso de resolución y el error de subida, con el número de la
+              Polaroid para ubicarla. El error manda sobre el aviso. */}
+          {archivos.some((a) => a.aviso || a.error) && (
+            <ul className="mt-3 space-y-1 text-[11px] leading-snug">
+              {archivos
+                .map((a, i) => ({ a, n: i + 1 }))
+                .filter(({ a }) => a.aviso || a.error)
+                .map(({ a, n }) => (
+                  <li key={a.id} className={a.error ? 'text-brand-pink' : 'text-brand-yellow'}>
+                    {a.error ? `Foto ${n}: ${a.error}` : `⚠️ Foto ${n}: ${a.aviso}`}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {archivos.length > 0 && !enGrilla && (
         <ul
           className={`mt-3 space-y-2 ${archivos.length > 8 ? 'max-h-[26rem] overflow-y-auto pr-1' : ''}`}
         >
