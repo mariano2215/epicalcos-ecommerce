@@ -107,7 +107,21 @@ export default function FixedProductPage({ product, emoji, photo, badge, title, 
       <div className="container-app py-10">
         <Breadcrumbs items={[{ name: 'Inicio', to: '/' }, { name: 'Categorías', to: '/categorias' }, { name: breadcrumb }]} />
 
-        <div className="grid lg:grid-cols-2 gap-6 items-start mt-6">
+        {/* Con `upload`, la subida es el TERCER bloque de esta grilla y no una
+            card suelta abajo: en escritorio va en la columna izquierda, debajo
+            de la foto y con su mismo ancho, y la ficha ocupa las dos filas.
+            Antes iba afuera con `lg:max-w-2xl`: no coincidía con ninguna de las
+            dos columnas y dejaba un hueco vacío debajo de la foto.
+            `grid-rows-[auto_1fr]`: la fila 1 mide lo que la foto y lo que sobra
+            de la ficha cae en la fila 2, así la subida queda pegada a la foto
+            (con dos filas `auto`, la ficha se repartía entre ambas y abría un
+            espacio entre la foto y la subida). La ficha y la subida se estiran
+            (`self-stretch` + `estirar`) para que las dos columnas terminen en la
+            misma línea pase lo que pase: en /polaroid sin fotos manda la ficha,
+            con 10 fotos manda la subida, y en /tatuajes la ficha es más corta.
+            En el celular el orden es el del DOM: foto, ficha con el precio y el
+            botón, y recién ahí la subida. */}
+        <div className={`grid lg:grid-cols-2 gap-6 items-start mt-6 ${upload ? 'lg:grid-rows-[auto_1fr]' : ''}`}>
           {photo ? (
             <div className="card-glass aspect-square overflow-hidden">
               <img src={photo} alt={title} className="w-full h-full object-cover rounded-2xl" loading="eager" />
@@ -116,7 +130,7 @@ export default function FixedProductPage({ product, emoji, photo, badge, title, 
             <div className="card-glass aspect-square grid place-items-center text-[8rem]">{emoji}</div>
           )}
 
-          <div className="card-glass p-6 md:p-8">
+          <div className={`card-glass p-6 md:p-8 ${upload ? 'lg:row-span-2 lg:self-stretch' : ''}`}>
             <span className="badge badge-new mb-3">{badge}</span>
             <h1 className="font-display font-extrabold text-3xl md:text-4xl">{title}</h1>
             <p className="text-white/80 mt-3">{subtitle}</p>
@@ -220,28 +234,30 @@ export default function FixedProductPage({ product, emoji, photo, badge, title, 
               <p className="mt-3 text-xs text-white/50">
                 📸 {archivos.length > 0
                   ? `${archivos.length} archivo${archivos.length > 1 ? 's' : ''} listo${archivos.length > 1 ? 's' : ''} — se suman al pedido.`
-                  : `Subí tus ${upload.sustantivo ?? 'archivos'} abajo antes de agregar, o mandá todo por WhatsApp después.`}
+                  : // Sin "abajo": en escritorio la subida está a la izquierda, debajo de la foto.
+                    `Subí tus ${upload.sustantivo ?? 'archivos'} antes de agregar, o mandá todo por WhatsApp después.`}
               </p>
             )}
           </div>
-        </div>
 
-        {upload && (
-          <div className="mt-6 lg:max-w-2xl">
-            <SubidaArchivo
-              tamanoCm={upload.tamanoCm ?? null}
-              max={uploadMax}
-              paso={null}
-              titulo={upload.titulo}
-              sustantivo={upload.sustantivo}
-              formatos={upload.formatos}
-              descripcion={upload.descripcion}
-              preset={upload.preset}
-              vista={upload.vista}
-              onChange={onArchivosChange}
-            />
-          </div>
-        )}
+          {upload && (
+            <div className="lg:col-start-1 lg:self-stretch">
+              <SubidaArchivo
+                estirar
+                tamanoCm={upload.tamanoCm ?? null}
+                max={uploadMax}
+                paso={null}
+                titulo={upload.titulo}
+                sustantivo={upload.sustantivo}
+                formatos={upload.formatos}
+                descripcion={upload.descripcion}
+                preset={upload.preset}
+                vista={upload.vista}
+                onChange={onArchivosChange}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

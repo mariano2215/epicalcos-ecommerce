@@ -130,9 +130,14 @@ function TarjetaPolaroid({ a, n, subidaActiva, onQuitar }) {
  *   AI sin miniatura.
  * - `'polaroid'`: grilla de mini Polaroid. Ver `TarjetaPolaroid`.
  *
+ * `estirar` (desde `lg`) hace que la card llene el alto de su celda y que el
+ * dropzone crezca con ella. Lo usa FixedProductPage para que la subida termine
+ * a la misma altura que la ficha de al lado.
+ *
  * @param {{ tamanoCm: number|null, max?: number, paso?: number|null, titulo?: string,
  *           sustantivo?: string, formatos?: string[], descripcion?: import('react').ReactNode,
  *           preset?: string, bloqueo?: import('react').ReactNode, vista?: 'lista'|'polaroid',
+ *           estirar?: boolean,
  *           apiRef?: import('react').MutableRefObject<{quitar:(id:string)=>void}|null>,
  *           onChange: (items:Array<{id,nombre,pesoMB,url}>) => void,
  *           onAdd?: (info:{nombre,pesoMB}) => void }} props
@@ -148,6 +153,7 @@ export default function SubidaArchivo({
   preset,
   bloqueo,
   vista = 'lista',
+  estirar = false,
   apiRef,
   onChange,
   onAdd
@@ -329,9 +335,15 @@ export default function SubidaArchivo({
   const lleno = archivos.length >= max;
   const enGrilla = vista === 'polaroid' && archivos.length > 0;
   const quedan = max - archivos.length;
+  const conDropzone = !bloqueo && !lleno && !enGrilla;
+
+  // `flex-col` solo mientras se ve el dropzone, que es lo único que crece: en
+  // flex los márgenes no colapsan, y sin dropzone el `mb-3` de la descripción
+  // y el `mt-3` de la grilla sumarían 24 px en vez de los 12 de siempre.
+  const claseEstirar = estirar ? `lg:h-full ${conDropzone ? 'lg:flex lg:flex-col' : ''}` : '';
 
   return (
-    <section className="card-glass p-5">
+    <section className={`card-glass p-5 ${claseEstirar}`}>
       <div className="flex items-baseline gap-2 mb-1">
         {paso != null && (
           <span className="grid place-items-center w-6 h-6 rounded-full bg-brand-fuchsia/20 text-brand-fuchsia text-xs font-bold shrink-0">
@@ -365,7 +377,7 @@ export default function SubidaArchivo({
       {/* Con la grilla armada, el dropzone grande se va y lo reemplaza el
           casillero de "Sumar" al final de la grilla: arriba solo empujaba las
           fotos media pantalla hacia abajo en el celular. */}
-      {!bloqueo && !lleno && !enGrilla && (
+      {conDropzone && (
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -374,6 +386,8 @@ export default function SubidaArchivo({
           onDragLeave={() => setDrag(false)}
           onDrop={onDrop}
           className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed cursor-pointer px-4 py-6 text-center transition-colors ${
+            estirar ? 'lg:flex-1' : ''
+          } ${
             drag ? 'border-brand-fuchsia bg-brand-fuchsia/10' : 'border-white/15 hover:border-white/30 bg-white/[0.02]'
           }`}
         >
@@ -398,7 +412,10 @@ export default function SubidaArchivo({
       {enGrilla && (
         <>
           {/* 3 columnas en 375 px dan Polaroid de ~90 px: se reconoce la foto y
-              entran las 10 de un pack en 4 filas. Sin scroll propio a propósito:
+              entran las 10 de un pack en 4 filas. En escritorio la subida ocupa
+              media ficha (ver FixedProductPage), así que en `lg` vuelve a 4
+              columnas y recién en `xl` pasa a 5: siempre entre ~95 y ~135 px.
+              Sin scroll propio a propósito:
               un scroll adentro de otro en el celular atrapa el pulgar.
               `data-clarity-mask`: Clarity graba la página y las fotos del cliente
               no tienen por qué quedar en una grabación (igual que en ZonaSubida). */}
@@ -406,7 +423,7 @@ export default function SubidaArchivo({
             ref={grillaRef}
             aria-label={`${sustantivo} cargadas`}
             data-clarity-mask="true"
-            className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5"
+            className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5"
           >
             {archivos.map((a, i) => (
               <TarjetaPolaroid key={a.id} a={a} n={i + 1} subidaActiva={uploadEnabled} onQuitar={quitarDeGrilla} />
