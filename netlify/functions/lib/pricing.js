@@ -456,8 +456,8 @@ export const FIXED_PRICES = {
   // para la validación cruzada que exige esta línea junto al pack.
   'material-holografico': 20000,
   // Fotos Polaroid x10 por tamaño Y material — espejo de POLAROID_SIZES del
-  // frontend (`price` y `priceIman`). Imantadas = +$700 por foto = +$7.000 por
-  // pack, igual en los tres tamaños.
+  // frontend (`price` y `priceIman`). Imantadas = +$750 por foto = +$7.500 por
+  // pack, igual en los tres tamaños (spec 029).
   // ⚠️ Si agregás o cambiás uno, cambialo TAMBIÉN en frontend/src/config/pricing.js:
   // lo verifica frontend/src/lib/promoPricing.test.js en los dos sentidos.
   'polaroid-x10-5x8': 12000,

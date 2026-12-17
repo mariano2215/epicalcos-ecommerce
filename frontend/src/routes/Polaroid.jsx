@@ -3,6 +3,7 @@ import {
   POLAROID,
   POLAROID_SIZES,
   POLAROID_FOTOS_POR_PACK,
+  POLAROID_IMAN_POR_FOTO,
   POLAROID_VOLUMEN_MIN_PACKS,
   POLAROID_VOLUMEN_OFF_POR_FOTO,
   polaroidProductId,
@@ -45,7 +46,11 @@ export default function Polaroid() {
         label: 'Terminación',
         options: [
           { id: 'comunes', label: 'Comunes', hint: 'Papel fotográfico mate' },
-          { id: IMANTADAS, label: 'Imantadas', hint: '+$600 por foto · van a la heladera' }
+          // El recargo sale de la constante y no escrito a mano: la spec 029 lo
+          // subió a $750 y este texto siguió diciendo "+$600", así que el cliente
+          // veía un precio y pagaba otro. La constante está atada a `priceIman`
+          // por promoPricing.test.js y transferencia.test.js.
+          { id: IMANTADAS, label: 'Imantadas', hint: `+$${POLAROID_IMAN_POR_FOTO} por foto · van a la heladera` }
         ]
       }}
       pricing={{
