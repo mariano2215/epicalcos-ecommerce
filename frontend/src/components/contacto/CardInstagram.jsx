@@ -65,8 +65,8 @@ export default function CardInstagram() {
                 alt={post.alt}
                 loading="lazy"
                 decoding="async"
-                width={640}
-                height={640}
+                width={1080}
+                height={1080}
                 onError={() => marcarRota(post.src)}
                 // ⚠️ EL ZOOM SOLO DONDE HAY UN MOUSE DE VERDAD. En un teléfono no
                 // existe el hover: lo que hace iOS es dejar el estado PEGADO

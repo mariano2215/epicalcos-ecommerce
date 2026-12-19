@@ -246,10 +246,28 @@ la card: las miniaturas van de 90 a **103 px** a 375 px, y a 130 px en desktop.
 zoom no existe; las tres celdas miden lo mismo, son cuadradas, comparten radio y
 las tres pintan.
 
+### 🐞 Las miniaturas se veían recortadas (corregido el 19/12/2026)
+
+Mariano pidió que la grilla mostrara los posteos en 1080×1080 y enteros. Las
+tres miniaturas eran el `og:image` de Instagram: un recorte al centro y con zoom,
+a 640 px. Como los posteos son placas con texto, se veían rotas ("ANTES /
+DESPUÉ" cortado, un "EL" suelto abajo del mate, "Mis dos moods" sin los
+monigotes completos).
+
+`scripts/build-instagram.mjs` ahora baja la foto entera desde la página
+`/embed/` del posteo y arma cuadrados de **1080×1080**: el posteo cuadrado se
+escala y los de 4:5 entran enteros, completados a los costados con su color de
+fondo. Pesan 33, 36 y 70 KB (**139 KB** en total, todavía dentro del presupuesto
+de 150) y siguen cargando en `lazy`.
+
+**Verificado** en local a 375 px (celdas de 101 px) y 1280 px (128 px): las tres
+cargan a 1080×1080 naturales, se ven completas, sin franjas visibles y sin
+errores en la consola.
+
 ### Notas
 
 - Se agregaron **dos contextos de `whatsapp_click` que no estaban en la spec**
   (`contacto_form_ok` y `contacto_form_error`). El del error importa: es la
   persona a la que se le rompió el formulario, y sin ese evento no hay forma de
   saber si logró escaparse a WhatsApp o si la consulta se perdió.
-- Las 3 imágenes de la grilla pesan **60 KB** en total (el presupuesto era 150).
+- Las 3 imágenes de la grilla pesaban **60 KB** en total (el presupuesto era 150); desde el 19/12/2026, a 1080×1080, pesan **139 KB**.

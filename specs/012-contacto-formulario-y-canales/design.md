@@ -359,16 +359,20 @@ fotos que cambian cuando Mariano quiera, no vale la pena.
 
 ```
 POSTS[] en el script          scripts/build-instagram.mjs          el sitio
-(3 links + su alt)      ──►   lee el og:image del posteo,     ──►  public/images/instagram/*.webp
+(3 links + su alt)      ──►   baja la foto entera del embed, ──►  public/images/instagram/*.webp
                               lo convierte a webp                  src/data/instagram.js
 ```
 
-⚠️ El `og:image` de Instagram **es el recorte cuadrado que la propia Instagram
-usa en la grilla del perfil** (`FEED.best_image_urlgen`), así que la card queda
-igual que el perfil real. La URL del CDN viene firmada: tocarle el parámetro
-`stp` para pedir el original sin recortar devuelve un 403 con el cuerpo vacío
-(probado). Si algún día se quiere un encuadre propio, el script acepta un
-archivo local con el mismo nombre y lo usa en lugar de bajarlo.
+⚠️ **Corregido el 19/12/2026.** Hasta ese día el script bajaba el `og:image`,
+con la idea de que era el recorte de la grilla del perfil. Lo es, y ese fue el
+problema: es un recorte al centro y con zoom, a 640 px, y los posteos de la marca
+son placas con texto. En la card se veía "ANTES / DESPUÉ" cortado y el mate con
+un "EL" suelto abajo. Ahora el script lee el `srcset` de la página `/embed/` del
+posteo (la foto entera, hasta 1403 px) y arma un cuadrado de **1080×1080**: el
+posteo cuadrado se escala; el 4:5 entra entero y se completa a los costados con
+su propio color de fondo, sin recortar nada. Si el embed deja de servir, el
+script falla en vez de volver al recorte. Sigue aceptando un archivo local con
+el mismo nombre para un encuadre propio.
 
 - `frontend/src/data/instagram.js` exporta `[{ src, permalink, alt }, …]` —
   **generado, no se edita a mano** (igual que `src/data/marcas.js`).

@@ -9,24 +9,31 @@
  * kilobytes, cookies de terceros o un token que vence cada 60 días. Ver
  * specs/012-contacto-formulario-y-canales/design.md §11.
  *
- * DE DÓNDE SALE LA IMAGEN: del `og:image` del propio posteo, que es la
- * miniatura que Instagram usa en la grilla del perfil (FEED.best_image_urlgen).
- * Por eso la card queda igual que el perfil real.
+ * DE DÓNDE SALE LA IMAGEN: de la página `/embed/` del posteo, que trae en el
+ * `srcset` la foto ENTERA hasta su resolución original (1254 px el cuadrado,
+ * 1403×1753 los 4:5).
  *
- * ⚠️ NO SE PUEDE PEDIR EL ORIGINAL SIN RECORTAR: la URL del CDN viene firmada y
- * la firma cubre el parámetro `stp`. Tocarlo para pedir la imagen entera
- * devuelve un 403 con el cuerpo vacío (probado el 25/8/2026). Si algún día se
- * quiere otro encuadre, poné el archivo a mano en SRC_LOCAL con el nombre del
- * posteo (<id>.jpg) y el script lo usa en lugar de bajarlo.
+ * ⚠️ NO USAR EL `og:image`. Es lo que usaba este script hasta el 19/12/2026 y
+ * fue el defecto: es un recorte al centro y con zoom (pensado para la grilla
+ * del perfil, que hoy es 3:4), a 640 px. En la card se veía "ANTES / DESPUÉ"
+ * cortado y el mate con un "EL" suelto abajo — tres posteos rotos en vez de
+ * tres posteos. Tampoco se puede pedir el original tocando la URL del og:image:
+ * la firma del CDN cubre el parámetro `stp` y devuelve un 403 (probado el
+ * 25/8/2026). Si el embed deja de servir, el script falla a propósito en vez
+ * de volver en silencio al recorte.
+ *
+ * Si algún día se quiere otro encuadre, poné el archivo a mano en SRC_LOCAL con
+ * el nombre del posteo (<id>.jpg) y el script lo usa en lugar de bajarlo.
  *
  * ⚠️ EL `alt` SE ESCRIBE A MANO, acá abajo. Instagram ya no sirve
  * `og:description` a un cliente sin sesión, y la bajada de un posteo tampoco
  * sería un buen texto alternativo. Sin esto son tres imágenes mudas para un
  * lector de pantalla.
  *
- * Salida: frontend/public/images/instagram/<id>.webp de 640×640 (el slot más
- * grande son ~200 px, así que cubre pantallas 3×) + reescribe
- * frontend/src/data/instagram.js, que es lo que consume el componente.
+ * Salida: frontend/public/images/instagram/<id>.webp de 1080×1080 — el tamaño
+ * nativo de un posteo de Instagram, pedido así por Mariano — + reescribe
+ * frontend/src/data/instagram.js, que es lo que consume el componente. Pesan
+ * 33–70 KB cada una y la card las carga en `lazy`, al final de la página.
  *
  * Uso:  node scripts/build-instagram.mjs
  * Requiere `magick` y `cwebp` — los mismos que build-marcas.mjs.
@@ -44,8 +51,8 @@ const OUT_DATA = join(ROOT, 'frontend', 'src', 'data', 'instagram.js');
 /** Carpeta opcional para pisar una miniatura con un encuadre propio. */
 const SRC_LOCAL = process.env.INSTAGRAM_SRC || join(ROOT, '..', 'Instagram EPICALCOS');
 
-/** Lado del archivo final. El slot más grande de la grilla son ~200 px. */
-const LADO = 640;
+/** Lado del archivo final: el de un posteo de Instagram. */
+const LADO = 1080;
 /** Calidad de cwebp. 80 es el punto donde una foto deja de mejorar a simple vista. */
 const CALIDAD = 80;
 
@@ -71,16 +78,52 @@ const POSTS = [
   }
 ];
 
-/** Instagram solo devuelve las meta og: a un cliente que se identifica como bot. */
 const UA = 'facebookexternalhit/1.1';
 
-async function ogImage(permalink) {
-  const res = await fetch(permalink, { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`${permalink} respondió ${res.status}`);
+/**
+ * La foto entera, en la resolución más grande que ofrece el embed del posteo.
+ * En un carrusel es la primera foto, que es la que se ve en el perfil.
+ */
+async function imagenOriginal(permalink) {
+  const embed = permalink.replace(/\/?$/, '/') + 'embed/';
+  const res = await fetch(embed, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`${embed} respondió ${res.status}`);
   const html = await res.text();
-  const m = html.match(/property="og:image" content="([^"]+)"/);
-  if (!m) throw new Error(`sin og:image en ${permalink} (¿el posteo es público?)`);
-  return m[1].replace(/&amp;/g, '&');
+  const tag = html.match(/<img[^>]*EmbeddedMediaImage[^>]*>/)?.[0];
+  const srcset = tag?.match(/srcset="([^"]+)"/)?.[1];
+  if (!srcset) throw new Error(`sin imagen en ${embed} (¿el posteo es público? ¿es un reel?)`);
+  // Las URL del CDN llevan comas escapadas como %2C, así que se parte solo en
+  // las comas que preceden a un "https".
+  const candidatos = srcset
+    .replace(/&amp;/g, '&')
+    .split(/,(?=https)/)
+    .map((s) => {
+      const [url, ancho] = s.trim().split(/\s+/);
+      return { url, ancho: parseInt(ancho, 10) || 0 };
+    })
+    .sort((a, b) => b.ancho - a.ancho);
+  return candidatos[0].url;
+}
+
+/** Ancho y alto de un archivo, según ImageMagick. */
+function medidas(archivo) {
+  const [w, h] = execFileSync('magick', ['identify', '-format', '%w %h', `${archivo}[0]`])
+    .toString()
+    .trim()
+    .split(' ')
+    .map(Number);
+  return { w, h };
+}
+
+/** Color promedio de la esquina superior izquierda: el fondo del posteo. */
+function colorDeFondo(archivo) {
+  return execFileSync('magick', [
+    archivo,
+    '-crop', '12x12+0+0', '+repage',
+    '-resize', '1x1!',
+    '-format', '%[pixel:p{0,0}]',
+    'info:'
+  ]).toString().trim();
 }
 
 const tmp = join(tmpdir(), `epicalcos-ig-${Date.now()}`);
@@ -105,22 +148,30 @@ for (const post of POSTS) {
       console.log(`· ${post.id}: usando el archivo local de ${SRC_LOCAL}`);
       execFileSync('magick', [local, crudo]);
     } else {
-      const url = await ogImage(post.permalink);
-      const buf = Buffer.from(await (await fetch(url)).arrayBuffer());
-      writeFileSync(crudo, buf);
+      const url = await imagenOriginal(post.permalink);
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`la imagen respondió ${res.status}`);
+      writeFileSync(crudo, Buffer.from(await res.arrayBuffer()));
     }
 
-    // Recorte al cuadrado desde el centro + resize. El og:image ya viene
-    // cuadrado (640×639 por redondeo), así que esto casi siempre es un no-op:
-    // está para que un archivo local con otra proporción no rompa la grilla.
-    execFileSync('magick', [
-      crudo,
-      '-auto-orient',
-      '-resize', `${LADO}x${LADO}^`,
-      '-gravity', 'center',
-      '-extent', `${LADO}x${LADO}`,
-      join(tmp, `${post.id}-cuadrado.png`)
-    ]);
+    // ⚠️ EL POSTEO ENTERO, NUNCA RECORTADO. Un posteo de 4:5 recortado al
+    // cuadrado pierde el título de arriba o el logo de abajo, y son placas con
+    // texto: cortadas se ven rotas. Así que el que no es cuadrado entra entero
+    // y se completa a los costados con su propio color de fondo. Funciona
+    // porque los posteos de la marca son placas de fondo liso; una foto que
+    // llegue al borde mostraría dos franjas — para esa, un archivo cuadrado a
+    // mano en SRC_LOCAL.
+    const { w, h } = medidas(crudo);
+    const ajuste =
+      Math.abs(w - h) <= 2
+        ? ['-resize', `${LADO}x${LADO}^`, '-gravity', 'center', '-extent', `${LADO}x${LADO}`]
+        : [
+            '-resize', `${LADO}x${LADO}`,
+            '-background', colorDeFondo(crudo),
+            '-gravity', 'center',
+            '-extent', `${LADO}x${LADO}`
+          ];
+    execFileSync('magick', [crudo, '-auto-orient', ...ajuste, join(tmp, `${post.id}-cuadrado.png`)]);
     execFileSync('cwebp', [
       '-q', String(CALIDAD),
       '-quiet',
