@@ -422,3 +422,4 @@ evidencia de producción:
 | 26/12/2026 | Controles (9.3) | Semana 2: 9/1/2027 · 4: 23/1/2027 · 8: 20/2/2027 · 12: 20/3/2027 |
 | 26/12/2026 | Enmienda E-1 | 11 QR borrados, 3.192 diseños agrandados, 6.746 archivos renombrados, tarjetas sin recortes y todos los nombres en el feed. Los nombres de marca salieron el mismo día que los propios, por pedido de Mariano: si hay rechazos, `NOMBRES_DE_MARCA = false` |
 | 26/12/2026 | Enmienda E-2 | 390 diseños enderezados y 349 recortes transparentes agrandados. Cinco nombres describían la postura torcida ("Stitch Haciendo la Vertical") y se corrigieron |
+| 26/12/2026 | Originales de iCloud | Emparejados por imagen; los dudosos y las 180 repeticiones se miraron a ojo. Un original repetido lleva `-copia`. Lista de nombres anteriores: `_nombres-anteriores.csv`, en la misma carpeta. Los originales del segundo lote ("CALCOS NUEVAS PARA WEB") ya no están en su lugar: no se pudieron renombrar |

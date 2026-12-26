@@ -351,3 +351,16 @@ La feature está terminada **solo** cuando todo esto es cierto:
 | AC-E6 | El agrandado no corta dibujos | ✅ 95 casos raros y al azar comparados antes/después |
 | AC-E7 | `npm test` en verde | ✅ 1.033 |
 | AC-E8 | En producción | ✅ `1f423cf8`: imagen vieja → 301, QR → categoría, 6.669 filas en el feed y ninguna con "Calco #", 0 imágenes cortadas en Disney y Anime |
+
+---
+
+## Enmienda E-2 — validación (26/12/2026)
+
+| # | Criterio | Resultado |
+|---|---|---|
+| AC-E9 | Los diseños torcidos se ven derechos y conservan número y SKU | ✅ 390, mirados uno por uno ya girados; `skus.json` sin cambios |
+| AC-E10 | Correr `enderezar-stickers.py` de nuevo no gira nada | ✅ "ya estaba: 390" |
+| AC-E11 | Los recortes transparentes chicos llenan la tarjeta | ✅ 349 |
+| AC-E12 | `npm test` en verde | ✅ 1.033 |
+| AC-E13 | En producción | ✅ `0029eb98`: 40 imágenes al azar iguales a las enderezadas, dirección anterior → 301, 0 cortadas en Friends, Viajes y Disney |
+| AC-E14 | Los originales de iCloud llevan el nombre y se puede volver atrás | ✅ 3.628 de 3.632. Sin tocar: 2 PDF, 1 recorte de texto y una carita que no coincide con ninguna del catálogo. Mismos archivos y mismo peso que antes, y el CSV devuelve los nombres anteriores exactos |
