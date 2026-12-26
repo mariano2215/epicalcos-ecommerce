@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Herramienta de Mariano y del taller, no una página de venta: repite el catálogo
+     entero y competiría con las fichas en Google. -->
+<meta name="robots" content="noindex">
+<title>Lista de diseños | EPICALCOS</title>
+<link rel="icon" href="/favicon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,sans-serif;background:#eceef2;color:#16181d}
+header{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #d5d8df;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+h1{font-size:18px;margin:0;flex:1 1 100%}
+input,select,button{font:inherit;color:inherit;min-height:44px;padding:8px 12px;border:1px solid #6d7382;border-radius:8px;background:#fff}
+input{flex:2 1 200px;min-width:0}
+select{flex:1 1 150px;min-width:0}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #b3005e;outline-offset:2px}
+#n{flex:1 1 auto}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:16px;margin:0;list-style:none}
+#g a{display:block;height:100%;background:#fff;border-radius:10px;padding:8px;color:inherit;text-decoration:none}
+#g a:hover strong{text-decoration:underline}
+#g img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#c9ccd4;border-radius:6px}
+strong{display:block;margin-top:8px;font-weight:600;overflow-wrap:anywhere}
+small{color:#4d5361;font-size:14px}
+#mas{display:block;margin:0 auto 32px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lista de diseños</h1>
+  <input type="search" id="q" placeholder="Buscar: goku, messi, luna…" aria-label="Buscar diseños">
+  <select id="c" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+  <span id="n" role="status">Cargando…</span>
+  <button id="csv" type="button" hidden>Descargar para Excel</button>
+</header>
+<main><ul id="g"></ul><button id="mas" type="button" hidden>Mostrar más</button></main>
+<script>
+// Lee /data/buscador.json, el mismo archivo que usa el buscador de la tienda: por
+// eso la lista queda al día sola cuando se suma o se corrige un diseño.
+const $ = (id) => document.getElementById(id);
+const plano = (s) => String(s).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+// Copia de slugDiseno (src/lib/nombreDiseno.js): este archivo no pasa por el
+// bundle. listaDisenos.test.js compara el resultado con los archivos publicados.
+/* slug:inicio */
+function slug(nombre) {
+  const base = plano(nombre).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (base.length <= 50) return base;
+  const corte = base.lastIndexOf('-', 50);
+  return base.slice(0, corte > 0 ? corte : 50);
+}
+/* slug:fin */
+// Categorías que no se leen bien con solo poner mayúsculas al slug. Una nueva que
+// falte acá igual aparece, sin tildes.
+const CATEGORIAS = { arcoiris: 'Arcoíris', bts: 'BTS', 'clubes-rosario': 'Clubes de Rosario', 'coca-cola-pepsi': 'Coca-Cola y Pepsi', 'comida-y-bebida': 'Comida y Bebida', 'rey-leon': 'El Rey León', 'lord-of-the-rings': 'El Señor de los Anillos', 'escudos-futbol': 'Escudos de Fútbol', 'formula-1': 'Fórmula 1', 'greys-anatomy': "Grey's Anatomy", 'lilo-y-stitch': 'Lilo y Stitch', 'musica-latina': 'Música Latina', nba: 'NBA', 'newells-old-boys': "Newell's Old Boys", 'rick-y-morty': 'Rick y Morty', vsco: 'VSCO' };
+const TANDA = 120;
+let todos = [], lista = [], puestos = 0, espera;
+
+function sumar() {
+  const f = document.createDocumentFragment();
+  for (const d of lista.slice(puestos, puestos + TANDA)) {
+    const li = document.createElement('li'), a = document.createElement('a'), img = new Image();
+    img.loading = 'lazy'; img.alt = ''; img.width = img.height = 150;
+    img.src = `/stickers/${d.cat}/${d.archivo}.webp`;
+    a.href = `/producto/${d.cat}/${d.archivo}`;
+    const t = document.createElement('strong'), s = document.createElement('small');
+    t.textContent = `${d.nombre} #${d.num}`; s.textContent = d.categoria;
+    a.append(img, t, s); li.append(a); f.append(li);
+  }
+  $('g').append(f);
+  puestos = Math.min(puestos + TANDA, lista.length);
+  $('mas').hidden = puestos >= lista.length;
+}
+function filtrar() {
+  const palabras = plano($('q').value).split(/\s+/).filter(Boolean), cat = $('c').value;
+  lista = todos.filter((d) => (!cat || d.cat === cat) && palabras.every((p) => d.texto.includes(p)));
+  $('n').textContent = lista.length ? `${lista.length.toLocaleString('es-AR')} ${lista.length === 1 ? 'diseño' : 'diseños'}` : 'No hay diseños con esa búsqueda';
+  $('g').replaceChildren(); puestos = 0; sumar();
+}
+function descargar() {
+  const celda = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  // Punto y coma y BOM: así Excel en español separa las columnas y respeta las tildes.
+  const filas = [['Categoría', 'Número', 'Nombre', 'SKU'], ...lista.map((d) => [d.categoria, d.num, d.nombre, d.sku])];
+  const url = URL.createObjectURL(new Blob(['\ufeff' + filas.map((f) => f.map(celda).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'epicalcos-lista-de-disenos.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function cargar() {
+  try {
+    const r = await fetch('/data/buscador.json');
+    if (!r.ok) throw new Error(r.status);
+    const { c } = await r.json();
+    for (const cat of Object.keys(c)) {
+      const categoria = CATEGORIAS[cat] || cat.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join(' ');
+      $('c').add(new Option(categoria, cat));
+      for (const [num, nombre, tags, sku] of c[cat]) {
+        const s = slug(nombre);
+        todos.push({ cat, categoria, num, nombre: nombre || categoria, sku, archivo: s ? `${s}-${num}` : num, texto: plano(`${nombre} ${tags} ${categoria} ${num}`) });
+      }
+    }
+    $('csv').hidden = false;
+    filtrar();
+  } catch {
+    $('n').textContent = 'No se pudo cargar la lista. Revisá la conexión y volvé a abrir la página.';
+  }
+}
+$('q').oninput = () => { clearTimeout(espera); espera = setTimeout(filtrar, 200); };
+$('c').onchange = filtrar;
+$('mas').onclick = sumar;
+$('csv').onclick = descargar;
+cargar();
+</script>
+</body>
+</html>
