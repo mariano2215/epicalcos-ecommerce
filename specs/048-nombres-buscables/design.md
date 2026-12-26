@@ -770,3 +770,23 @@ transparencia, y esas van de borde a borde en la tarjeta. Los recortes conservan
 
 **Límite:** los originales también son de 600 px, así que un dibujo que ocupaba un
 tercio del cuadro queda algo más blando. En la tarjeta no se nota.
+
+### Enmienda E-2 — derechos (RF-E6 a RF-E9)
+
+**Derechos.** Los recortes salieron de planchas de impresión, donde se giran para
+aprovechar el papel. El ángulo no se puede calcular: se miraron los 2.161 y se
+anotó el de cada uno en `scripts/data/enderezados.json`, con el md5 del archivo
+torcido. `enderezar-stickers.py` gira solo si el md5 coincide, así que correrlo dos
+veces no los da vuelta de nuevo. Los de fondo gris ya venían derechos.
+
+**Transparentes chicos.** `encuadrar-stickers.py` ahora también les saca el margen
+vacío a los recortes: 349 ocupaban menos del 86 % del cuadro.
+
+**Las imágenes conservan su dirección.** No hace falta invalidar nada: el sitio las
+sirve con `max-age=0, must-revalidate`. Si algún día se les pone caché larga (spec
+030), un cambio como este tardaría en verse.
+
+**Originales de iCloud.** Los importadores renumeraron y sacaron repetidos, así que
+el archivo `88.png` no es el diseño 88. Se empareja por parecido de imagen contra la
+versión del catálogo anterior a E-1. Lo que no tiene pareja segura conserva su
+nombre. El CSV con el nombre anterior de cada uno queda en la misma carpeta.

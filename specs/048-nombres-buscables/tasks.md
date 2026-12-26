@@ -391,8 +391,8 @@ están en `design.md` §16.
 | El término buscado viaja a GA4 tal como se escribió | `lib/analytics.js` | Ya estaba en `design.md` §16 |
 | `/api/` a secas responde 200 con el HTML del SPA, igual que antes de esta spec. Las rutas `/api/*` reales no | `netlify.toml` | Sin efecto para nadie: dejarlo |
 | ~~Diseños que son un código QR~~ | catálogo | Resuelto en E-1: borrados (11: a la lista original le faltaba `anime/42`) |
-| Muchos recortes vienen girados 90° (`disney/1`, `disney/5`, `disney/9`, `disney/17`…) | catálogo | Enderezarlos: hay que mirar los 2.161 recortes |
-| Algún recorte trae la cuadrícula de "transparente" pegada en la imagen | catálogo | Buscarlos junto con los girados |
+| ~~Muchos recortes vienen girados 90°~~ | catálogo | Resuelto en E-2: se miraron los 2.161 y se enderezaron 390 |
+| Algún recorte trae la cuadrícula de "transparente" pegada en la imagen | catálogo | Sin hacer: hay que redibujar el fondo de cada uno |
 | `nba/117` ("Meme Hombre con Turbante") puede traer un rechazo en Meta | catálogo | Mirarlo en el diagnóstico de Commerce Manager |
 | Google marca problemas no críticos en los datos de producto (campos opcionales que no se declaran) | `lib/seo.js` | Ver si conviene declarar envío y devoluciones |
 
@@ -421,3 +421,4 @@ evidencia de producción:
 | 26/12/2026 | Feed (8.1, 8.2) | 2.034 diseños propios con su nombre; 4.641 de marca con el título de siempre y `marca_tercero`. Ids idénticos, `skus.json` sin cambios, 0 filas de Weed. Para 8.5: `NOMBRES_DE_MARCA = true` en `build-meta-feed.mjs` |
 | 26/12/2026 | Controles (9.3) | Semana 2: 9/1/2027 · 4: 23/1/2027 · 8: 20/2/2027 · 12: 20/3/2027 |
 | 26/12/2026 | Enmienda E-1 | 11 QR borrados, 3.192 diseños agrandados, 6.746 archivos renombrados, tarjetas sin recortes y todos los nombres en el feed. Los nombres de marca salieron el mismo día que los propios, por pedido de Mariano: si hay rechazos, `NOMBRES_DE_MARCA = false` |
+| 26/12/2026 | Enmienda E-2 | 390 diseños enderezados y 349 recortes transparentes agrandados. Cinco nombres describían la postura torcida ("Stitch Haciendo la Vertical") y se corrigieron |

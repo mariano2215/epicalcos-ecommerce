@@ -251,7 +251,8 @@ import-catalogo-completo.mjs → ⛔ solo para un reemplazo total (ver abajo).
                               RECONSTRUYE todo el catálogo desde iCloud:
                               convierte a .webp, deduplica por contenido y
                               reescribe src/data/categories.js
-encuadrar-stickers.py → agranda los dibujos chicos sobre fondo gris (Python + Pillow)
+enderezar-stickers.py → gira los que vinieron acostados (lista en scripts/data/enderezados.json)
+encuadrar-stickers.py → agranda los dibujos chicos, con fondo gris o transparente (Python + Pillow)
 nombres.mjs agregar   → suma los nombres de los diseños nuevos; después `aprobar`
 renombrar-stickers.mjs → el archivo pasa a llamarse como el diseño
 build-duplicados.mjs  → duplicados.json
@@ -278,6 +279,8 @@ reemplaza el catálogo entero, hay que volver a nombrarlo.
 `public/stickers/<categoria>/<n>.webp` con el número que sigue, y escribir los
 nombres en un JSON (`{"anime/119": "Nombre"}`):
 ```bash
+python3 scripts/enderezar-stickers.py --sumar <categoria>/<n> <grados>   # solo si vino acostado
+python3 scripts/enderezar-stickers.py
 python3 scripts/encuadrar-stickers.py
 node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
 node scripts/renombrar-stickers.mjs && node scripts/build-duplicados.mjs

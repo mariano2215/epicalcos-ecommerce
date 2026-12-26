@@ -429,3 +429,16 @@ Pedido de Mariano después de publicar, con dos capturas de Disney.
 
 **Fuera de alcance:** la carpeta de originales de iCloud, los diseños que vienen
 girados 90° y los códigos de barras de Spotify o Pixar, que son parte del dibujo.
+
+---
+
+## 14. Enmienda E-2 — diseños derechos y carpeta de originales (26/12/2026)
+
+Pedido de Mariano: *"enderezalos, haz los cambios en las carpetas y actualiza"*.
+
+| # | Requisito |
+|---|---|
+| **RF-E6** | Los diseños que vinieron acostados, de cabeza o torcidos se ven derechos. **No cambian de número** ni de SKU |
+| **RF-E7** | No se endereza lo que está inclinado a propósito (un avión, una mariposa, el canalla que grita) |
+| **RF-E8** | Los recortes transparentes chicos llenan la tarjeta, igual que los de fondo gris (RF-E5) |
+| **RF-E9** | Los originales de iCloud llevan el nombre del diseño y su número. No se borra ninguno y el cambio se puede deshacer |
