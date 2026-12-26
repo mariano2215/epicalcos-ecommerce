@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { textosFeed } from './feedDiseno.js';
@@ -46,6 +46,12 @@ describe('el feed publicado', () => {
     expect(porId.size).toBe(csv.length - 1);
     const mal = enFeed.filter(({ cat, it }) => !porId.get(it.sku)?.includes(`https://epicalcos.com${urlFicha(cat, it)},`));
     expect(mal.map(({ it }) => it.id)).toEqual([]);
+  });
+  // El producto de Personalizados estuvo meses con la foto rota: se borró el .png y el
+  // sitio contesta 200 con el HTML del Home, así que nada avisaba.
+  it('la foto de cada producto existe', () => {
+    const rutas = csv.slice(1).map((l) => l.match(/https:\/\/epicalcos\.com(?:\/\.netlify\/images\?url=)?(\/[^,&]+\.(?:webp|jpe?g|png))/i)?.[1]);
+    expect(rutas.filter((r) => !r || !existsSync(join(ROOT, 'frontend', 'public', r)))).toEqual([]);
   });
   it('nada de Weed (RF-F6)', () => {
     expect(csv.filter((l) => l.includes('/weed/'))).toEqual([]);

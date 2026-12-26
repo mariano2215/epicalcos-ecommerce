@@ -93,7 +93,7 @@ const FEED_CSV = join(DATA, 'meta-catalog.csv');
 
 /** Imagen real por línea especial (el resto usa placeholder — ver missingImg). */
 const SPECIAL_IMAGES = {
-  personalizados: '/testimonials/personalizados-1.png',
+  personalizados: '/testimonials/personalizados-1.webp',
   mayorista: '/meta/mayorista.jpg',
   negocio: '/meta/negocio.jpg',
   tatuajes: '/meta/tatuajes.jpg',
