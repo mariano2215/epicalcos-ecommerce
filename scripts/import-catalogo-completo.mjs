@@ -30,6 +30,12 @@
  * reemplazo total del catálogo y el registro sigue siendo append-only (ver
  * build-meta-feed.mjs), pero conviene saberlo antes de correrlo.
  *
+ * ⛔ Desde la spec 048 (26/12/2026), NO usarlo para sumar diseños: los nombres
+ * también van por "<slug>/<n>" (scripts/data/nombres.json), así que renumerar
+ * deja "Goku" sobre otro dibujo, en la tienda, en Google y en Meta, sin ningún
+ * error. Además devuelve los 39 Mickey y Minnie a Rosario Central, que es donde
+ * siguen en la carpeta fuente. Para sumar: docs/database.md §2.
+ *
  * Uso:
  *   node scripts/import-catalogo-completo.mjs [--cache <dir>] [--dry]
  *

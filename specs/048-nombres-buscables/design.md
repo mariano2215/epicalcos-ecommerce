@@ -5,7 +5,7 @@
 | **Spec** | `048-nombres-buscables` |
 | **Requirements** | [`requirements.md`](requirements.md) |
 | **Fecha** | 15/12/2026 · actualizado el 26/12/2026 con las decisiones de Mariano |
-| **Estado** | `READY FOR REVIEW` — ⛔ no autoriza la implementación |
+| **Estado** | `IN PROGRESS` — publicada el 26/12/2026 |
 
 > **Este documento define CÓMO se implementará.** Está escrito con las decisiones
 > de Mariano del 26/12/2026 (`requirements.md` §0): URLs con nombre, nombre propio
@@ -497,13 +497,13 @@ nombre se corrige después sin romper links (RF-U3).
 Mariano pasa las imágenes en una sesión. El orden del pipeline queda:
 
 ```bash
-node scripts/import-catalogo-completo.mjs
-node scripts/build-catalog.mjs
+# Los .webp nuevos van a mano, con el número que sigue. El importador completo
+# NO: renumera todo y deja los nombres sobre otros dibujos (26/12/2026).
 node scripts/build-duplicados.mjs
-node scripts/build-portadas.mjs
 # Claude mira cada imagen nueva y escribe el JSON de nombres
 node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
 node scripts/build-catalog.mjs            # aplica lo aprobado
+node scripts/build-portadas.mjs
 node scripts/build-meta-feed.mjs
 ```
 

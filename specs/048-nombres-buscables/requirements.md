@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `048-nombres-buscables` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** |
+| **Estado** | `IN PROGRESS` — publicada el 26/12/2026, ver `acceptance.md` |
 | **Fecha** | 15/12/2026 · decisiones cerradas el 26/12/2026 |
 | **Autor** | Claude (redacción), a partir de un pedido de Mariano |
 | **Relación** | Une y reemplaza a la **018** (nombres, `DRAFT`) y a la parte de nombres y buscador de la **046**. Cerrado el 26/12/2026: la 018 está en `DISCARDED` y la 046 quedó sin esos requisitos (P-7) |

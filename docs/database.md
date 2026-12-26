@@ -243,7 +243,8 @@ La URL vieja redirige sola a la nueva: se resuelve por el número.
 ### Cómo se regenera
 Scripts manuales en `/scripts` (Node, no corren en el build):
 ```
-import-catalogo-completo.mjs → RECONSTRUYE todo el catálogo desde iCloud:
+import-catalogo-completo.mjs → ⛔ solo para un reemplazo total (ver abajo).
+                              RECONSTRUYE todo el catálogo desde iCloud:
                               convierte a .webp, deduplica por contenido y
                               reescribe src/data/categories.js
 build-duplicados.mjs  → duplicados.json
@@ -256,9 +257,13 @@ optimize-images.mjs   → optimización de imágenes
 
 Van en ese orden (salvo los dos últimos). `import-catalogo.mjs` e
 `import-category-full.mjs` son los importadores viejos (una categoría por vez,
-dedupe por número de archivo): siguen ahí pero para el lote actual usá
-import-catalogo-completo.mjs.
+dedupe por número de archivo): siguen ahí pero para el lote actual seguí
+"Sumar un diseño nuevo con nombre", más abajo.
 ```
+
+⛔ **`import-catalogo-completo.mjs` renumera todo**, y los nombres, los SKUs y las
+URLs van por número: correrlo deja cada nombre sobre otro dibujo. Si algún día se
+reemplaza el catálogo entero, hay que volver a nombrarlo.
 
 **Sumar un diseño nuevo con nombre**: dejar el `.webp` en
 `public/stickers/<categoria>/<n>.webp` con el número que sigue, y escribir los
