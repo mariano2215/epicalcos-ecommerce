@@ -1,0 +1,2437 @@
+{
+ "_meta": {
+  "descripcion": "Reglas para derivar tags y marca del nombre de un diseño (spec 048, design §7.2). Todo sin acentos: se compara normalizado y por palabra entera. `categorias`: marca y tags que valen para TODOS los diseños de la categoría. `terminos`: lo que aparece en el nombre -> tags que suma. `marcas`: en las categorías con marca false, un nombre que tenga uno de estos términos muestra algo de un tercero. `frase`: palabras que delatan un texto; el diseño suma el tag 'frase'."
+ },
+ "categorias": {
+  "aesthetic": {
+   "marca": false,
+   "tags": [
+    "aesthetic"
+   ]
+  },
+  "animales": {
+   "marca": false,
+   "tags": [
+    "animal",
+    "perro"
+   ]
+  },
+  "anime": {
+   "marca": true,
+   "tags": [
+    "anime",
+    "manga"
+   ]
+  },
+  "arcoiris": {
+   "marca": false,
+   "tags": [
+    "arcoiris",
+    "rainbow"
+   ]
+  },
+  "argentina": {
+   "marca": false,
+   "tags": [
+    "argentina"
+   ]
+  },
+  "arte": {
+   "marca": false,
+   "tags": [
+    "arte"
+   ]
+  },
+  "aura": {
+   "marca": false,
+   "tags": [
+    "aura",
+    "energia"
+   ]
+  },
+  "bad-bunny": {
+   "marca": true,
+   "tags": [
+    "bad bunny",
+    "benito"
+   ]
+  },
+  "bob-esponja": {
+   "marca": true,
+   "tags": [
+    "bob esponja",
+    "spongebob"
+   ]
+  },
+  "boca-juniors": {
+   "marca": true,
+   "tags": [
+    "boca",
+    "xeneize",
+    "futbol"
+   ]
+  },
+  "breaking-bad": {
+   "marca": true,
+   "tags": [
+    "breaking bad",
+    "serie"
+   ]
+  },
+  "bts": {
+   "marca": true,
+   "tags": [
+    "bts",
+    "kpop"
+   ]
+  },
+  "caras-sonrientes": {
+   "marca": false,
+   "tags": [
+    "carita",
+    "emoji"
+   ]
+  },
+  "cartoon-network": {
+   "marca": true,
+   "tags": [
+    "cartoon network",
+    "dibujitos"
+   ]
+  },
+  "clubes-rosario": {
+   "marca": true,
+   "tags": [
+    "rosario",
+    "futbol",
+    "club"
+   ]
+  },
+  "coca-cola-pepsi": {
+   "marca": true,
+   "tags": [
+    "coca cola",
+    "pepsi",
+    "gaseosa"
+   ]
+  },
+  "comida-y-bebida": {
+   "marca": false,
+   "tags": [
+    "comida",
+    "bebida"
+   ]
+  },
+  "corazones": {
+   "marca": false,
+   "tags": [
+    "corazon",
+    "amor"
+   ]
+  },
+  "disney": {
+   "marca": true,
+   "tags": [
+    "disney"
+   ]
+  },
+  "rey-leon": {
+   "marca": true,
+   "tags": [
+    "rey leon",
+    "lion king",
+    "disney"
+   ]
+  },
+  "lord-of-the-rings": {
+   "marca": true,
+   "tags": [
+    "senor de los anillos",
+    "lord of the rings",
+    "lotr"
+   ]
+  },
+  "escudos-futbol": {
+   "marca": true,
+   "tags": [
+    "escudo",
+    "futbol"
+   ]
+  },
+  "feminismo": {
+   "marca": false,
+   "tags": [
+    "feminismo",
+    "feminista"
+   ]
+  },
+  "flores": {
+   "marca": false,
+   "tags": [
+    "flor",
+    "flores"
+   ]
+  },
+  "formula-1": {
+   "marca": true,
+   "tags": [
+    "formula 1",
+    "f1"
+   ]
+  },
+  "frases": {
+   "marca": false,
+   "tags": [
+    "frase"
+   ]
+  },
+  "friends": {
+   "marca": true,
+   "tags": [
+    "friends",
+    "serie"
+   ]
+  },
+  "gamer": {
+   "marca": true,
+   "tags": [
+    "gamer",
+    "videojuego"
+   ]
+  },
+  "greys-anatomy": {
+   "marca": true,
+   "tags": [
+    "greys anatomy",
+    "greys anatomy",
+    "medicina",
+    "serie"
+   ]
+  },
+  "harry-potter": {
+   "marca": true,
+   "tags": [
+    "harry potter",
+    "hogwarts"
+   ]
+  },
+  "harry-styles": {
+   "marca": true,
+   "tags": [
+    "harry styles"
+   ]
+  },
+  "hockey": {
+   "marca": true,
+   "tags": [
+    "hockey",
+    "leonas"
+   ]
+  },
+  "lilo-y-stitch": {
+   "marca": true,
+   "tags": [
+    "lilo y stitch",
+    "disney"
+   ]
+  },
+  "los-simpsons": {
+   "marca": true,
+   "tags": [
+    "simpsons"
+   ]
+  },
+  "mandalas": {
+   "marca": false,
+   "tags": [
+    "mandala",
+    "yoga"
+   ]
+  },
+  "maradona": {
+   "marca": true,
+   "tags": [
+    "maradona",
+    "diego",
+    "futbol"
+   ]
+  },
+  "marcas": {
+   "marca": true,
+   "tags": [
+    "marca",
+    "logo"
+   ]
+  },
+  "mariposas": {
+   "marca": false,
+   "tags": [
+    "mariposa"
+   ]
+  },
+  "marvel": {
+   "marca": true,
+   "tags": [
+    "marvel",
+    "superheroe"
+   ]
+  },
+  "memes": {
+   "marca": false,
+   "tags": [
+    "meme",
+    "humor"
+   ]
+  },
+  "messi": {
+   "marca": true,
+   "tags": [
+    "messi",
+    "leo",
+    "futbol"
+   ]
+  },
+  "moda": {
+   "marca": false,
+   "tags": [
+    "moda",
+    "fashion"
+   ]
+  },
+  "musica-latina": {
+   "marca": true,
+   "tags": [
+    "musica"
+   ]
+  },
+  "naturaleza": {
+   "marca": false,
+   "tags": [
+    "naturaleza"
+   ]
+  },
+  "nba": {
+   "marca": true,
+   "tags": [
+    "nba",
+    "basquet",
+    "basket"
+   ]
+  },
+  "newells-old-boys": {
+   "marca": true,
+   "tags": [
+    "newells",
+    "nuls",
+    "lepra",
+    "futbol"
+   ]
+  },
+  "nike": {
+   "marca": true,
+   "tags": [
+    "nike"
+   ]
+  },
+  "pixar": {
+   "marca": true,
+   "tags": [
+    "pixar",
+    "disney"
+   ]
+  },
+  "pop-internacional": {
+   "marca": true,
+   "tags": [
+    "pop",
+    "musica"
+   ]
+  },
+  "racing": {
+   "marca": true,
+   "tags": [
+    "racing",
+    "futbol"
+   ]
+  },
+  "rick-y-morty": {
+   "marca": true,
+   "tags": [
+    "rick y morty",
+    "rick and morty"
+   ]
+  },
+  "river-plate": {
+   "marca": true,
+   "tags": [
+    "river",
+    "millonario",
+    "futbol"
+   ]
+  },
+  "rock-internacional": {
+   "marca": true,
+   "tags": [
+    "rock",
+    "musica",
+    "banda"
+   ]
+  },
+  "rock-nacional": {
+   "marca": true,
+   "tags": [
+    "rock nacional",
+    "musica",
+    "banda"
+   ]
+  },
+  "rosa": {
+   "marca": false,
+   "tags": [
+    "rosa",
+    "pink"
+   ]
+  },
+  "rosario-central": {
+   "marca": true,
+   "tags": [
+    "central",
+    "canalla",
+    "futbol"
+   ]
+  },
+  "santa-cruz": {
+   "marca": true,
+   "tags": [
+    "santa cruz",
+    "skate"
+   ]
+  },
+  "scaloneta": {
+   "marca": true,
+   "tags": [
+    "seleccion",
+    "argentina",
+    "mundial",
+    "futbol"
+   ]
+  },
+  "shaka-good-vibes": {
+   "marca": false,
+   "tags": [
+    "good vibes",
+    "buena vibra"
+   ]
+  },
+  "shrek": {
+   "marca": true,
+   "tags": [
+    "shrek"
+   ]
+  },
+  "starbucks": {
+   "marca": true,
+   "tags": [
+    "starbucks",
+    "cafe"
+   ]
+  },
+  "stranger-things": {
+   "marca": true,
+   "tags": [
+    "stranger things",
+    "serie"
+   ]
+  },
+  "tarot": {
+   "marca": false,
+   "tags": [
+    "tarot",
+    "carta"
+   ]
+  },
+  "taylor-swift": {
+   "marca": true,
+   "tags": [
+    "taylor swift",
+    "swiftie"
+   ]
+  },
+  "the-office": {
+   "marca": true,
+   "tags": [
+    "the office",
+    "serie"
+   ]
+  },
+  "universo": {
+   "marca": false,
+   "tags": [
+    "universo",
+    "espacio"
+   ]
+  },
+  "van-life": {
+   "marca": false,
+   "tags": [
+    "van life",
+    "viaje"
+   ]
+  },
+  "vans": {
+   "marca": true,
+   "tags": [
+    "vans"
+   ]
+  },
+  "verano": {
+   "marca": false,
+   "tags": [
+    "verano",
+    "playa"
+   ]
+  },
+  "viajes": {
+   "marca": false,
+   "tags": [
+    "viaje",
+    "viajar"
+   ]
+  },
+  "vsco": {
+   "marca": false,
+   "tags": [
+    "vsco",
+    "aesthetic"
+   ]
+  },
+  "weed": {
+   "marca": false,
+   "tags": [
+    "weed",
+    "marihuana",
+    "porro",
+    "420"
+   ]
+  }
+ },
+ "terminos": {
+  "goku": [
+   "dragon ball",
+   "dbz"
+  ],
+  "vegeta": [
+   "dragon ball",
+   "dbz"
+  ],
+  "gohan": [
+   "dragon ball",
+   "dbz"
+  ],
+  "trunks": [
+   "dragon ball",
+   "dbz"
+  ],
+  "majin buu": [
+   "dragon ball",
+   "dbz"
+  ],
+  "krilin": [
+   "dragon ball",
+   "dbz"
+  ],
+  "maestro roshi": [
+   "dragon ball",
+   "dbz"
+  ],
+  "bulma": [
+   "dragon ball",
+   "dbz"
+  ],
+  "piccolo": [
+   "dragon ball",
+   "dbz"
+  ],
+  "shenlong": [
+   "dragon ball",
+   "dbz"
+  ],
+  "freezer": [
+   "dragon ball",
+   "dbz"
+  ],
+  "dragon ball": [
+   "dragon ball",
+   "dbz"
+  ],
+  "naruto": [
+   "naruto",
+   "akatsuki"
+  ],
+  "kakashi": [
+   "naruto",
+   "akatsuki"
+  ],
+  "sasuke": [
+   "naruto",
+   "akatsuki"
+  ],
+  "itachi": [
+   "naruto",
+   "akatsuki"
+  ],
+  "akatsuki": [
+   "naruto",
+   "akatsuki"
+  ],
+  "gaara": [
+   "naruto",
+   "akatsuki"
+  ],
+  "sakura haruno": [
+   "naruto",
+   "akatsuki"
+  ],
+  "luffy": [
+   "one piece"
+  ],
+  "zoro": [
+   "one piece"
+  ],
+  "sanji": [
+   "one piece"
+  ],
+  "nami": [
+   "one piece"
+  ],
+  "chopper": [
+   "one piece"
+  ],
+  "pikachu": [
+   "pokemon"
+  ],
+  "pokemon": [
+   "pokemon"
+  ],
+  "mudkip": [
+   "pokemon"
+  ],
+  "eevee": [
+   "pokemon"
+  ],
+  "charizard": [
+   "pokemon"
+  ],
+  "bulbasaur": [
+   "pokemon"
+  ],
+  "squirtle": [
+   "pokemon"
+  ],
+  "gengar": [
+   "pokemon"
+  ],
+  "lucario": [
+   "pokemon"
+  ],
+  "mew": [
+   "pokemon"
+  ],
+  "snorlax": [
+   "pokemon"
+  ],
+  "gato": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "gatito": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "gatitos": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "gatos": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "cat": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "cats": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "meow": [
+   "gato",
+   "gatito",
+   "michi",
+   "cat"
+  ],
+  "perro": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "perros": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "golden": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "chihuahua": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "caniche": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "pitbull": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "dog": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "dogs": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "dogtor": [
+   "perro",
+   "perrito",
+   "dog"
+  ],
+  "rana": [
+   "rana",
+   "sapo"
+  ],
+  "ranas": [
+   "rana",
+   "sapo"
+  ],
+  "sapo": [
+   "rana",
+   "sapo"
+  ],
+  "rana rene": [
+   "kermit",
+   "rana rene",
+   "muppets"
+  ],
+  "kermit": [
+   "kermit",
+   "rana rene",
+   "muppets"
+  ],
+  "conejo": [
+   "conejo",
+   "bunny"
+  ],
+  "conejos": [
+   "conejo",
+   "bunny"
+  ],
+  "conejitos": [
+   "conejo",
+   "bunny"
+  ],
+  "carpincho": [
+   "carpincho",
+   "capibara",
+   "capybara"
+  ],
+  "carpinchos": [
+   "carpincho",
+   "capibara",
+   "capybara"
+  ],
+  "capy": [
+   "carpincho",
+   "capibara",
+   "capybara"
+  ],
+  "tortuga": [
+   "tortuga",
+   "mar"
+  ],
+  "tiburon": [
+   "tiburon",
+   "mar"
+  ],
+  "tiburones": [
+   "tiburon",
+   "mar"
+  ],
+  "mapache": [
+   "mapache",
+   "raccoon"
+  ],
+  "mariposa": [
+   "mariposa",
+   "butterfly"
+  ],
+  "mariposas": [
+   "mariposa",
+   "butterfly"
+  ],
+  "monarca": [
+   "mariposa",
+   "butterfly"
+  ],
+  "pato": [
+   "pato",
+   "duck"
+  ],
+  "girasol": [
+   "girasol",
+   "flor"
+  ],
+  "girasoles": [
+   "girasol",
+   "flor"
+  ],
+  "rosas": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "peonia": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "peonias": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "margarita": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "margaritas": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "tulipanes": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "lavanda": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "hibisco": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "hibiscos": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "amapolas": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "hortensia": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "sakura": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "flor": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "flores": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "lirio": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "lirios": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "nomeolvides": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "suculenta": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "suculentas": [
+   "flor",
+   "flores",
+   "planta"
+  ],
+  "monstera": [
+   "planta",
+   "hoja"
+  ],
+  "planta": [
+   "planta",
+   "hoja"
+  ],
+  "plantas": [
+   "planta",
+   "hoja"
+  ],
+  "hojas": [
+   "planta",
+   "hoja"
+  ],
+  "arcoiris": [
+   "arcoiris",
+   "rainbow"
+  ],
+  "orgullo": [
+   "orgullo",
+   "pride",
+   "lgbt"
+  ],
+  "pride": [
+   "orgullo",
+   "pride",
+   "lgbt"
+  ],
+  "lgbt": [
+   "orgullo",
+   "pride",
+   "lgbt"
+  ],
+  "trans kids": [
+   "orgullo",
+   "pride",
+   "lgbt"
+  ],
+  "corazon": [
+   "corazon",
+   "heart",
+   "amor"
+  ],
+  "corazones": [
+   "corazon",
+   "heart",
+   "amor"
+  ],
+  "calavera": [
+   "calavera",
+   "esqueleto"
+  ],
+  "esqueleto": [
+   "calavera",
+   "esqueleto"
+  ],
+  "esqueletos": [
+   "calavera",
+   "esqueleto"
+  ],
+  "muerte": [
+   "calavera",
+   "esqueleto"
+  ],
+  "bruja": [
+   "bruja",
+   "halloween"
+  ],
+  "brujas": [
+   "bruja",
+   "halloween"
+  ],
+  "witch": [
+   "bruja",
+   "halloween"
+  ],
+  "fantasma": [
+   "fantasma",
+   "halloween"
+  ],
+  "alien": [
+   "alien",
+   "extraterrestre",
+   "ovni"
+  ],
+  "ovni": [
+   "alien",
+   "extraterrestre",
+   "ovni"
+  ],
+  "extraterrestre": [
+   "alien",
+   "extraterrestre",
+   "ovni"
+  ],
+  "astronauta": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "nasa": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "saturno": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "jupiter": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "planeta": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "planetas": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "transbordador": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "cohete": [
+   "espacio",
+   "planeta",
+   "nasa"
+  ],
+  "luna": [
+   "luna",
+   "moon"
+  ],
+  "moon": [
+   "luna",
+   "moon"
+  ],
+  "sol": [
+   "sol",
+   "sun"
+  ],
+  "sun": [
+   "sol",
+   "sun"
+  ],
+  "sunshine": [
+   "sol",
+   "sun"
+  ],
+  "estrella": [
+   "estrella",
+   "star"
+  ],
+  "estrellas": [
+   "estrella",
+   "star"
+  ],
+  "smile": [
+   "smiley",
+   "carita",
+   "sonrisa"
+  ],
+  "smiles": [
+   "smiley",
+   "carita",
+   "sonrisa"
+  ],
+  "smiley": [
+   "smiley",
+   "carita",
+   "sonrisa"
+  ],
+  "shaka": [
+   "shaka",
+   "hang loose",
+   "surf"
+  ],
+  "surf": [
+   "surf",
+   "playa"
+  ],
+  "surfista": [
+   "surf",
+   "playa"
+  ],
+  "ola": [
+   "ola",
+   "mar",
+   "wave"
+  ],
+  "olas": [
+   "ola",
+   "mar",
+   "wave"
+  ],
+  "kanagawa": [
+   "ola",
+   "mar",
+   "wave",
+   "arte",
+   "pintura",
+   "cuadro"
+  ],
+  "playa": [
+   "playa",
+   "palmera",
+   "verano"
+  ],
+  "palmera": [
+   "playa",
+   "palmera",
+   "verano"
+  ],
+  "palmeras": [
+   "playa",
+   "palmera",
+   "verano"
+  ],
+  "montana": [
+   "montana",
+   "naturaleza"
+  ],
+  "montanas": [
+   "montana",
+   "naturaleza"
+  ],
+  "combi": [
+   "combi",
+   "motorhome",
+   "van life"
+  ],
+  "vanlife": [
+   "combi",
+   "motorhome",
+   "van life"
+  ],
+  "motorhome": [
+   "combi",
+   "motorhome",
+   "van life"
+  ],
+  "camioneta": [
+   "combi",
+   "motorhome",
+   "van life"
+  ],
+  "avion": [
+   "viaje",
+   "avion"
+  ],
+  "ticket": [
+   "viaje",
+   "avion"
+  ],
+  "boarding pass": [
+   "viaje",
+   "avion"
+  ],
+  "pasaporte": [
+   "viaje",
+   "avion"
+  ],
+  "valija": [
+   "viaje",
+   "avion"
+  ],
+  "mochila": [
+   "viaje",
+   "avion"
+  ],
+  "mapamundi": [
+   "viaje",
+   "avion"
+  ],
+  "camara": [
+   "camara",
+   "foto"
+  ],
+  "libro": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "libros": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "book": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "books": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "leyendo": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "bookshop": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "kindle": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "read": [
+   "libro",
+   "lectura",
+   "leer"
+  ],
+  "cafe": [
+   "cafe",
+   "coffee"
+  ],
+  "coffee": [
+   "cafe",
+   "coffee"
+  ],
+  "latte": [
+   "cafe",
+   "coffee"
+  ],
+  "espresso": [
+   "cafe",
+   "coffee"
+  ],
+  "caffeine": [
+   "cafe",
+   "coffee"
+  ],
+  "caffeinated": [
+   "cafe",
+   "coffee"
+  ],
+  "matcha": [
+   "matcha",
+   "te"
+  ],
+  "cerveza": [
+   "cerveza",
+   "birra"
+  ],
+  "beer": [
+   "cerveza",
+   "birra"
+  ],
+  "quilmes": [
+   "cerveza",
+   "birra"
+  ],
+  "corona extra": [
+   "cerveza",
+   "birra"
+  ],
+  "fernet": [
+   "fernet",
+   "coca"
+  ],
+  "pizza": [
+   "pizza",
+   "comida"
+  ],
+  "palta": [
+   "palta",
+   "avocado"
+  ],
+  "paltas": [
+   "palta",
+   "avocado"
+  ],
+  "dona": [
+   "dona",
+   "donut"
+  ],
+  "donas": [
+   "dona",
+   "donut"
+  ],
+  "frutilla": [
+   "fruta"
+  ],
+  "frutillas": [
+   "fruta"
+  ],
+  "cereza": [
+   "fruta"
+  ],
+  "cerezas": [
+   "fruta"
+  ],
+  "banana": [
+   "fruta"
+  ],
+  "sandia": [
+   "fruta"
+  ],
+  "anana": [
+   "fruta"
+  ],
+  "hongo": [
+   "hongo",
+   "mushroom"
+  ],
+  "hongos": [
+   "hongo",
+   "mushroom"
+  ],
+  "mate": [
+   "mate",
+   "yerba",
+   "argentina"
+  ],
+  "termo y mate": [
+   "mate",
+   "yerba",
+   "argentina"
+  ],
+  "messi": [
+   "messi",
+   "leo",
+   "futbol"
+  ],
+  "maradona": [
+   "maradona",
+   "diego",
+   "d10s",
+   "futbol"
+  ],
+  "dibu martinez": [
+   "dibu",
+   "arquero",
+   "seleccion"
+  ],
+  "dibu": [
+   "dibu",
+   "arquero",
+   "seleccion"
+  ],
+  "scaloneta": [
+   "seleccion",
+   "mundial"
+  ],
+  "scaloni": [
+   "seleccion",
+   "mundial"
+  ],
+  "campeones del mundo": [
+   "seleccion",
+   "mundial"
+  ],
+  "copa del mundo": [
+   "seleccion",
+   "mundial"
+  ],
+  "qatar": [
+   "seleccion",
+   "mundial"
+  ],
+  "malvinas": [
+   "malvinas",
+   "islas malvinas"
+  ],
+  "patagonia": [
+   "patagonia",
+   "sur"
+  ],
+  "fitz roy": [
+   "patagonia",
+   "sur"
+  ],
+  "bariloche": [
+   "patagonia",
+   "sur"
+  ],
+  "ushuaia": [
+   "patagonia",
+   "sur"
+  ],
+  "che guevara": [
+   "che",
+   "revolucion"
+  ],
+  "escudo": [
+   "escudo",
+   "futbol"
+  ],
+  "camiseta": [
+   "camiseta"
+  ],
+  "guitarra": [
+   "musica",
+   "vinilo"
+  ],
+  "vinilo": [
+   "musica",
+   "vinilo"
+  ],
+  "cassette": [
+   "musica",
+   "vinilo"
+  ],
+  "banksy": [
+   "banksy",
+   "arte",
+   "graffiti"
+  ],
+  "van gogh": [
+   "arte",
+   "pintura",
+   "cuadro"
+  ],
+  "monet": [
+   "arte",
+   "pintura",
+   "cuadro"
+  ],
+  "klimt": [
+   "arte",
+   "pintura",
+   "cuadro"
+  ],
+  "botticelli": [
+   "arte",
+   "pintura",
+   "cuadro"
+  ],
+  "frida kahlo": [
+   "arte",
+   "pintura",
+   "cuadro",
+   "frida"
+  ],
+  "girl power": [
+   "girl power",
+   "poder femenino"
+  ],
+  "grl pwr": [
+   "girl power",
+   "poder femenino"
+  ],
+  "patriarchy": [
+   "feminismo",
+   "feminista"
+  ],
+  "feminist": [
+   "feminismo",
+   "feminista"
+  ],
+  "feminista": [
+   "feminismo",
+   "feminista"
+  ],
+  "feminism": [
+   "feminismo",
+   "feminista"
+  ],
+  "rosie la remachadora": [
+   "feminismo",
+   "feminista"
+  ],
+  "utero": [
+   "utero",
+   "aborto legal"
+  ],
+  "my body my choice": [
+   "utero",
+   "aborto legal"
+  ],
+  "fuck you": [
+   "fuck you",
+   "dedo del medio"
+  ],
+  "fuck": [
+   "fuck you",
+   "dedo del medio"
+  ],
+  "paz": [
+   "paz",
+   "peace"
+  ],
+  "peace": [
+   "paz",
+   "peace"
+  ],
+  "good vibes": [
+   "good vibes",
+   "buena vibra",
+   "frase"
+  ],
+  "radiate positivity": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "choose happy": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "be kind": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "be happy": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "choose joy": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "positive energy": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "no bad vibes": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "stay positive": [
+   "positivo",
+   "buena vibra",
+   "frase"
+  ],
+  "yin yang": [
+   "yin yang",
+   "equilibrio"
+  ],
+  "ojo turco": [
+   "ojo turco",
+   "proteccion"
+  ],
+  "hamsa": [
+   "ojo turco",
+   "proteccion"
+  ],
+  "jesus": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "god": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "sagrado corazon": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "virgen": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "faith": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "romans": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "daniel 3": [
+   "religion",
+   "fe",
+   "dios"
+  ],
+  "enfermera": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "estetoscopio": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "electrocardiograma": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "medica": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "dr": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "doctor": [
+   "medicina",
+   "enfermeria",
+   "salud"
+  ],
+  "mental health": [
+   "salud mental"
+  ],
+  "anxiety": [
+   "salud mental"
+  ],
+  "breakdown": [
+   "salud mental"
+  ],
+  "dinosaurio": [
+   "dinosaurio",
+   "dino"
+  ],
+  "dado": [
+   "suerte",
+   "juego"
+  ],
+  "dados": [
+   "suerte",
+   "juego"
+  ],
+  "bola 8": [
+   "suerte",
+   "juego"
+  ],
+  "poker": [
+   "suerte",
+   "juego"
+  ],
+  "dolar": [
+   "plata",
+   "dinero"
+  ],
+  "dolares": [
+   "plata",
+   "dinero"
+  ],
+  "billetes": [
+   "plata",
+   "dinero"
+  ],
+  "tatuaje": [
+   "tattoo"
+  ],
+  "tatuada": [
+   "tattoo"
+  ],
+  "tatuado": [
+   "tattoo"
+  ],
+  "mickey": [
+   "mickey",
+   "raton mickey"
+  ],
+  "minnie": [
+   "minnie",
+   "raton mickey"
+  ],
+  "stitch": [
+   "stitch",
+   "ohana"
+  ],
+  "olaf": [
+   "frozen"
+  ],
+  "elsa": [
+   "frozen"
+  ],
+  "frozen": [
+   "frozen"
+  ],
+  "homero": [
+   "simpsons"
+  ],
+  "bart": [
+   "simpsons"
+  ],
+  "lisa": [
+   "simpsons"
+  ],
+  "marge": [
+   "simpsons"
+  ],
+  "krusty": [
+   "simpsons"
+  ],
+  "milhouse": [
+   "simpsons"
+  ],
+  "flanders": [
+   "simpsons"
+  ],
+  "walter white": [
+   "heisenberg",
+   "serie"
+  ],
+  "heisenberg": [
+   "heisenberg",
+   "serie"
+  ],
+  "jesse pinkman": [
+   "heisenberg",
+   "serie"
+  ],
+  "saul goodman": [
+   "heisenberg",
+   "serie"
+  ],
+  "spider-man": [
+   "spiderman",
+   "hombre arana"
+  ],
+  "spiderman": [
+   "spiderman",
+   "hombre arana"
+  ],
+  "spider-punk": [
+   "spiderman",
+   "hombre arana"
+  ],
+  "batman": [
+   "dc",
+   "superheroe"
+  ],
+  "joker": [
+   "dc",
+   "superheroe"
+  ],
+  "superman": [
+   "dc",
+   "superheroe"
+  ],
+  "grogu": [
+   "star wars",
+   "guerra de las galaxias"
+  ],
+  "baby yoda": [
+   "star wars",
+   "guerra de las galaxias"
+  ],
+  "yoda": [
+   "star wars",
+   "guerra de las galaxias"
+  ],
+  "darth vader": [
+   "star wars",
+   "guerra de las galaxias"
+  ],
+  "star wars": [
+   "star wars",
+   "guerra de las galaxias"
+  ],
+  "minecraft": [
+   "videojuego",
+   "gamer"
+  ],
+  "the sims": [
+   "videojuego",
+   "gamer"
+  ],
+  "stardew": [
+   "videojuego",
+   "gamer"
+  ],
+  "kingdom hearts": [
+   "videojuego",
+   "gamer"
+  ],
+  "undertale": [
+   "videojuego",
+   "gamer"
+  ],
+  "nintendo": [
+   "videojuego",
+   "gamer"
+  ],
+  "mario bros": [
+   "videojuego",
+   "gamer"
+  ],
+  "playstation": [
+   "videojuego",
+   "gamer"
+  ],
+  "hello kitty": [
+   "sanrio",
+   "kawaii"
+  ],
+  "kuromi": [
+   "sanrio",
+   "kawaii"
+  ],
+  "cinnamoroll": [
+   "sanrio",
+   "kawaii"
+  ],
+  "my melody": [
+   "sanrio",
+   "kawaii"
+  ],
+  "kawaii": [
+   "kawaii",
+   "tierno"
+  ],
+  "jordan": [
+   "jordan",
+   "chicago bulls"
+  ],
+  "jumpman": [
+   "jordan",
+   "chicago bulls"
+  ],
+  "michael jordan": [
+   "jordan",
+   "chicago bulls"
+  ],
+  "lebron": [
+   "lakers",
+   "lebron james"
+  ],
+  "kobe": [
+   "lakers",
+   "mamba"
+  ],
+  "bryant": [
+   "lakers",
+   "mamba"
+  ],
+  "bulls": [
+   "chicago bulls"
+  ],
+  "curry": [
+   "warriors",
+   "golden state"
+  ],
+  "ferrari": [
+   "ferrari",
+   "scuderia"
+  ],
+  "leclerc": [
+   "ferrari",
+   "scuderia"
+  ],
+  "colapinto": [
+   "franco colapinto",
+   "argentino"
+  ],
+  "senna": [
+   "ayrton senna",
+   "brasil"
+  ],
+  "soda stereo": [
+   "soda stereo",
+   "cerati"
+  ],
+  "cerati": [
+   "soda stereo",
+   "cerati"
+  ],
+  "charly garcia": [
+   "charly garcia",
+   "sui generis"
+  ],
+  "charly": [
+   "charly garcia",
+   "sui generis"
+  ],
+  "spinetta": [
+   "spinetta",
+   "flaco"
+  ],
+  "indio solari": [
+   "redondos",
+   "indio solari",
+   "ricota"
+  ],
+  "redondos": [
+   "redondos",
+   "indio solari",
+   "ricota"
+  ],
+  "redonditos": [
+   "redondos",
+   "indio solari",
+   "ricota"
+  ],
+  "patricio rey": [
+   "redondos",
+   "indio solari",
+   "ricota"
+  ],
+  "callejeros": [
+   "rock nacional"
+  ],
+  "la renga": [
+   "rock nacional"
+  ],
+  "divididos": [
+   "rock nacional"
+  ],
+  "los piojos": [
+   "rock nacional"
+  ],
+  "sumo": [
+   "rock nacional"
+  ],
+  "babasonicos": [
+   "rock nacional"
+  ],
+  "marihuana": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "cannabis": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "bong": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "porro": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "porros": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "fumando": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "thc": [
+   "marihuana",
+   "faso",
+   "420"
+  ],
+  "toma mate": [
+   "frase"
+  ],
+  "the mate club": [
+   "frase"
+  ],
+  "love mate": [
+   "frase"
+  ],
+  "que miras bobo": [
+   "frase"
+  ],
+  "sos la coca": [
+   "frase"
+  ],
+  "tarot": [
+   "tarot",
+   "carta",
+   "mistico"
+  ],
+  "gryffindor": [
+   "casa de hogwarts"
+  ],
+  "slytherin": [
+   "casa de hogwarts"
+  ],
+  "ravenclaw": [
+   "casa de hogwarts"
+  ],
+  "hufflepuff": [
+   "casa de hogwarts"
+  ],
+  "hermione": [
+   "harry potter"
+  ],
+  "ron weasley": [
+   "harry potter"
+  ],
+  "dobby": [
+   "harry potter"
+  ],
+  "hedwig": [
+   "harry potter"
+  ],
+  "snape": [
+   "harry potter"
+  ],
+  "dumbledore": [
+   "harry potter"
+  ],
+  "hagrid": [
+   "harry potter"
+  ],
+  "eleven": [
+   "stranger things"
+  ],
+  "demogorgon": [
+   "stranger things"
+  ],
+  "hellfire": [
+   "stranger things"
+  ],
+  "eddie munson": [
+   "stranger things"
+  ],
+  "hawkins": [
+   "stranger things"
+  ],
+  "frodo": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "gandalf": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "gollum": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "legolas": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "aragorn": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "sauron": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "hobbit": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "anillo unico": [
+   "el hobbit",
+   "tolkien"
+  ],
+  "simba": [
+   "hakuna matata"
+  ],
+  "mufasa": [
+   "hakuna matata"
+  ],
+  "timon": [
+   "hakuna matata"
+  ],
+  "pumba": [
+   "hakuna matata"
+  ],
+  "hakuna matata": [
+   "hakuna matata"
+  ],
+  "nala": [
+   "hakuna matata"
+  ],
+  "rafiki": [
+   "hakuna matata"
+  ],
+  "scar": [
+   "hakuna matata"
+  ],
+  "buzz": [
+   "toy story"
+  ],
+  "woody": [
+   "toy story"
+  ],
+  "toy story": [
+   "toy story"
+  ],
+  "sulley": [
+   "monsters inc"
+  ],
+  "mike wazowski": [
+   "monsters inc"
+  ],
+  "rayo mcqueen": [
+   "cars",
+   "rayo mcqueen"
+  ],
+  "cars": [
+   "cars",
+   "rayo mcqueen"
+  ],
+  "nemo": [
+   "buscando a nemo"
+  ],
+  "dory": [
+   "buscando a nemo"
+  ],
+  "wall-e": [
+   "wall-e",
+   "robot"
+  ],
+  "eva": [
+   "wall-e",
+   "robot"
+  ],
+  "lightning": [
+   "ratatouille",
+   "chef"
+  ],
+  "ratatouille": [
+   "ratatouille",
+   "chef"
+  ],
+  "remy": [
+   "ratatouille",
+   "chef"
+  ]
+ },
+ "marcas": [
+  "acne studios",
+  "addams",
+  "adventure is out there",
+  "afa",
+  "air france",
+  "american dad",
+  "american girl",
+  "animal crossing",
+  "anti social",
+  "appa",
+  "aura monster",
+  "avatar",
+  "backwoods",
+  "banksy",
+  "barbie",
+  "basquetbolista",
+  "beatles",
+  "bee movie",
+  "bell jar",
+  "billabong",
+  "blink",
+  "bob esponja",
+  "bob's burgers",
+  "bobby hill",
+  "boca juniors",
+  "bodhi",
+  "bongo cat",
+  "bratz",
+  "broadway",
+  "bts",
+  "buffy",
+  "bugs bunny",
+  "calcifer",
+  "camel",
+  "campanita",
+  "campbell",
+  "canon",
+  "cantante",
+  "carinosito",
+  "castillo vagabundo",
+  "chanel",
+  "cheems",
+  "cheetos",
+  "chicas super",
+  "chick-fil",
+  "chihiro",
+  "chiikawa",
+  "clipper",
+  "club penguin",
+  "coca",
+  "concept2",
+  "converse",
+  "coraje",
+  "corn dog",
+  "corona",
+  "crepusculo",
+  "cucurella",
+  "daria",
+  "david lynch",
+  "dibu",
+  "diet coke",
+  "disney",
+  "django",
+  "doge",
+  "dolly",
+  "don ramon",
+  "eddy",
+  "eevee",
+  "elf",
+  "elmo",
+  "emperador",
+  "enzo fernandez",
+  "era de hielo",
+  "fernet",
+  "fleabag",
+  "ford",
+  "frank ocean",
+  "frida",
+  "friends",
+  "garfield",
+  "getaway car",
+  "ginsburg",
+  "gnomos",
+  "goat aura",
+  "guante del infinito",
+  "gucci",
+  "guerrero espartano",
+  "gushers",
+  "h2o",
+  "hachiware",
+  "harry",
+  "harry styles",
+  "hello kitty",
+  "hombre de traje",
+  "hot chili",
+  "hubba",
+  "illuminati",
+  "instax",
+  "jason",
+  "jeep",
+  "jennifer",
+  "jugador",
+  "jurassic",
+  "kermit",
+  "kfc",
+  "kindle",
+  "king of the hill",
+  "kingdom",
+  "kingdom hearts",
+  "krusty",
+  "lady gaga",
+  "lego",
+  "leonas",
+  "lightyear",
+  "lilo",
+  "lizzie",
+  "logo",
+  "lotr",
+  "louis",
+  "lucky strike",
+  "lumon",
+  "mad",
+  "mafalda",
+  "makita",
+  "maquina del misterio",
+  "maradona",
+  "margiela",
+  "marilyn",
+  "marvel",
+  "marx",
+  "mcdonald",
+  "mean girls",
+  "meme bebe",
+  "meme con",
+  "meme conductor",
+  "meme hombre",
+  "meme mujer",
+  "meme riendose",
+  "meme senora",
+  "messi",
+  "mickey",
+  "miffy",
+  "minecraft",
+  "minion",
+  "minnie",
+  "murakami",
+  "musicales",
+  "musico",
+  "mystery machine",
+  "napoli",
+  "nara",
+  "nasa",
+  "neuman",
+  "nintendo",
+  "numero uno",
+  "nutella",
+  "obey",
+  "ohana",
+  "onlyfish",
+  "oreo",
+  "outer banks",
+  "pantone",
+  "papa francisco",
+  "parental advisory",
+  "parks and",
+  "patente",
+  "pato lucas",
+  "patricio",
+  "pearphone",
+  "pececito",
+  "perro cobarde",
+  "phoebe",
+  "picolas",
+  "plankton",
+  "plath",
+  "play-doh",
+  "plumbob",
+  "pogue",
+  "pokemon",
+  "pony",
+  "potter",
+  "pritty",
+  "project hail mary",
+  "pumas",
+  "pumpkin king",
+  "quiksilver",
+  "quilmes",
+  "rana rene",
+  "raw",
+  "red hot",
+  "red john",
+  "rhode",
+  "rick y morty",
+  "riquelme",
+  "river plate",
+  "rizla",
+  "robin hood",
+  "roll safe",
+  "route 66",
+  "runtz",
+  "santa cruz",
+  "sasquatch",
+  "scaloneta",
+  "scaloni",
+  "scooby",
+  "screaming hand",
+  "seleccion",
+  "severance",
+  "sex wax",
+  "she-ra",
+  "shrek",
+  "simpson",
+  "sims",
+  "snoopy",
+  "soulja",
+  "south park",
+  "spider",
+  "spirit",
+  "star wars",
+  "starbucks",
+  "stardew",
+  "steppenwolf",
+  "stitch",
+  "stussy",
+  "sulley",
+  "superpoderosas",
+  "sylvanian",
+  "taylor",
+  "tegridy",
+  "the office",
+  "think twice",
+  "this is fine",
+  "thrasher",
+  "tio rico",
+  "towelie",
+  "trinche",
+  "tripadvisor",
+  "twilight",
+  "undertale",
+  "uno",
+  "usagi",
+  "vampires",
+  "van gogh",
+  "victorious",
+  "villano",
+  "virginia woolf",
+  "volkswagen",
+  "wall e",
+  "warhol",
+  "watchmen",
+  "wazowski",
+  "windows",
+  "yoshitomo"
+ ],
+ "frase": [
+  "you",
+  "your",
+  "youre",
+  "im",
+  "i",
+  "dont",
+  "is",
+  "are",
+  "my",
+  "be",
+  "its",
+  "que",
+  "no",
+  "we",
+  "was",
+  "lets",
+  "cant",
+  "isnt",
+  "not",
+  "never",
+  "hay",
+  "somos",
+  "queremos",
+  "callamos",
+  "soy",
+  "sos"
+ ]
+}
