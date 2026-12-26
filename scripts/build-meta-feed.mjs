@@ -17,6 +17,8 @@
  *  5) Emite data/meta-catalog.csv, listo para cargar como "feed programado" en
  *     Commerce Manager apuntando a https://epicalcos.com/data/meta-catalog.csv
  *
+ * Los títulos salen del nombre aprobado de cada diseño (spec 048).
+ *
  * Correr:  node scripts/build-meta-feed.mjs      (después de build-catalog.mjs)
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -24,9 +26,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { site } from '../frontend/src/config/site.js';
 import { SPECIALS, categoryName } from '../frontend/src/data/categories.js';
+import { textosFeed } from '../frontend/src/lib/feedDiseno.js';
 import {
   ESCALERA,
-  MINIMO_CALCOS,
   WHOLESALE_QTY,
   TATUAJES,
   POLAROID,
@@ -70,6 +72,22 @@ const SKU_PAD = 6; // 000001
  * ⚠️ Se venden igual en la web. Esto es sólo el feed.
  */
 const SIN_FEED = new Set(['weed']);
+
+/**
+ * ¿Salen con su nombre los diseños de marcas y personajes de terceros?
+ *
+ * La publicación va en DOS pasos (spec 048, RF-F7): primero solo los propios, y
+ * una semana después, si el diagnóstico de Commerce Manager no suma rechazos por
+ * el título, los de marca. Todos juntos, un rechazo masivo no dejaría saber qué
+ * lo causó y podría arrastrar el catálogo entero.
+ *
+ * `false` desde el 26/12/2026. Para el segundo paso: `true`, correr este script,
+ * publicar y "Volver a cargar" el feed en Commerce Manager.
+ */
+const NOMBRES_DE_MARCA = false;
+/** `marca` por diseño: vive en el registro, no en los manifests que baja la tienda. */
+const NOMBRES = JSON.parse(readFileSync(join(__dirname, 'data', 'nombres.json'), 'utf8')).disenos;
+
 const REGISTRY = join(DATA, 'skus.json');
 const FEED_CSV = join(DATA, 'meta-catalog.csv');
 
@@ -143,18 +161,23 @@ for (const { slug } of catalog) {
     const num = String(it.id).split('-').pop();
     const sku = skuFor(`${slug}/${num}`);
     stickerCount++;
+    const textos = textosFeed(slug, name, it, {
+      marca: NOMBRES[`${slug}/${num}`]?.marca,
+      conNombreDeMarca: NOMBRES_DE_MARCA
+    });
     rows.push({
       id: sku,
-      title: `${name} · Calco #${num}`,
-      description: `Calco premium de ${name}. Vinilo resistente al agua y al sol, en 4 y 6 cm. Packs desde ${MINIMO_CALCOS} calcos, combinables entre categorías. Hecho en Rosario, envíos a todo el país.`,
+      title: textos.title,
+      description: textos.description,
       availability: 'in stock',
       condition: 'new',
       price: `${PRECIO_CALCO.toFixed(2)} ${CURRENCY}`,
-      link: `${SITE}/producto/${slug}/${num}`,
+      link: `${SITE}${textos.link}`,
       image_link: feedImage(it.file),
       brand: BRAND,
       inventory: STOCK,
-      product_type: name
+      product_type: name,
+      custom_label_1: textos.custom_label_1
     });
     return { ...it, sku, stock: STOCK };
   });
@@ -216,7 +239,8 @@ const COLUMNS = [
   'image_link',
   'brand',
   'inventory',
-  'product_type'
+  'product_type',
+  'custom_label_1'
 ];
 const esc = (v) => {
   const str = String(v ?? '');
