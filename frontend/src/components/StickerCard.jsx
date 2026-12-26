@@ -3,6 +3,7 @@ import { useCart, usePrecioCalco, formatPrice } from '../context/CartContext.jsx
 import { precioVidriera, sizeLabel } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { trackSelectItem } from '../lib/analytics.js';
+import { urlFicha } from '../lib/nombreDiseno.js';
 
 /**
  * Card de un calco en la grilla. Compacta a propósito.
@@ -24,7 +25,11 @@ import { trackSelectItem } from '../lib/analytics.js';
  * `botonSumar` (Home, "Los más elegidos"): botón ancho "+ Sumar al pack" en
  * lugar del "+" compacto de la grilla.
  *
- * @param {{ id:string, image:string, name:string, category:string, categoryLabel:string }} sticker
+ * NOMBRE (spec 048): se muestra `titulo` (el nombre solo) y no `name`, que lleva
+ * la referencia "· Anime #20" para el taller: en 100 px de tarjeta esa cola se
+ * comería el nombre. La referencia queda en la ficha y en el carrito.
+ *
+ * @param {{ id:string, image:string, name:string, titulo?:string, alt?:string, slug?:string, category:string, categoryLabel:string }} sticker
  */
 export default function StickerCard({ sticker, listName = 'catalog', mostrarTamano = false, botonSumar = false }) {
   const { addSticker, items } = useCart();
@@ -38,7 +43,8 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
   const enPromo = vidriera.enPromo;
   const unit = enPromo ? vidriera.price : precioPack;
   const listPrice = vidriera.listPrice;
-  const href = `/producto/${sticker.category}/${sticker.id.split('-').pop()}`;
+  const href = urlFicha(sticker.category, sticker);
+  const titulo = sticker.titulo ?? sticker.name;
 
   // Cuántas ya lleva de ESTE diseño en ESTE tamaño. Sin el contador, tocar "+"
   // tres veces no tiene ninguna devolución visible en la grilla.
@@ -55,12 +61,12 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
       <Link
         to={href}
         onClick={onSelect}
-        aria-label={`Ver ${sticker.name}`}
+        aria-label={`Ver ${titulo}`}
         className="relative aspect-square overflow-hidden bg-white/[0.03] grid place-items-center p-2"
       >
         <img
           src={sticker.image}
-          alt={sticker.name}
+          alt={sticker.alt ?? titulo}
           loading="lazy"
           decoding="async"
           /* Los recortes del catálogo son cuadrados de 320 px: con el tamaño
@@ -94,8 +100,10 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
       </Link>
 
       {/* El nombre va en su propia línea: compartiendo fila con el botón le
-          quedaban ~50 px y se truncaba en "Anime…", comiéndose el número, que
-          es lo único que distingue un diseño de otro. */}
+          quedaban ~50 px y se truncaba. Y en DOS renglones (spec 048): en tres
+          columnas, "Goku Niño Silueta Dragon Ball" en uno se leía "GOKU NI…",
+          igual para quince diseños distintos. El alto queda reservado para que
+          los precios sigan alineados cuando el nombre entra en uno. */}
       <div className="px-2 pb-2 pt-1.5">
         {/* `mostrarTamano` solo donde NO hay SizePicker arriba (el Home): ahí el
             precio depende de lo que la persona eligió antes y sin el dato sería
@@ -104,9 +112,9 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
             truncaba a "Argentin…" y se perdía el número, que es lo único que
             distingue un diseño de otro. */}
         <div className="flex items-baseline gap-1">
-          <h3 className="text-[11px] sm:text-xs text-white/60 leading-tight truncate flex-1 min-w-0">
+          <h3 className="text-[11px] sm:text-xs text-white/60 leading-tight line-clamp-2 break-words min-h-[2.5em] flex-1 min-w-0">
             <Link to={href} onClick={onSelect} className="hover:text-brand-fuchsia transition-colors">
-              {sticker.name}
+              {titulo}
             </Link>
           </h3>
           {mostrarTamano && (
@@ -133,8 +141,8 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
             onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
             aria-label={
               enCarrito > 0
-                ? `Agregar otro ${sticker.name} de ${sizeLabel(size)} (llevás ${enCarrito})`
-                : `Agregar ${sticker.name} de ${sizeLabel(size)} al carrito`
+                ? `Agregar otro ${titulo} de ${sizeLabel(size)} (llevás ${enCarrito})`
+                : `Agregar ${titulo} de ${sizeLabel(size)} al carrito`
             }
             className="shrink-0 -my-1.5 -mr-1 w-11 h-11 grid place-items-center text-white/80 hover:text-white active:scale-95 transition"
           >
@@ -153,8 +161,8 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
             onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
             aria-label={
               enCarrito > 0
-                ? `Sumar otro ${sticker.name} de ${sizeLabel(size)} al pack (llevás ${enCarrito})`
-                : `Sumar ${sticker.name} de ${sizeLabel(size)} al pack`
+                ? `Sumar otro ${titulo} de ${sizeLabel(size)} al pack (llevás ${enCarrito})`
+                : `Sumar ${titulo} de ${sizeLabel(size)} al pack`
             }
             className="mt-2 w-full min-h-[44px] rounded-lg bg-brand-fuchsia/15 border border-brand-fuchsia/40 text-sm font-semibold text-white hover:bg-brand-fuchsia/25 active:scale-[.98] transition"
           >

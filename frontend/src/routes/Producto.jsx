@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, Navigate, Link, useNavigate } from 'react-router-dom';
+import { useParams, useLocation, Navigate, Link, useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import DiscountNote from '../components/DiscountNote.jsx';
 import { CyberAvisoProducto } from '../components/cyber/CyberAvisos.jsx';
@@ -22,27 +22,56 @@ import {
   PROMO_ARGENTINA
 } from '../config/pricing.js';
 import { shipping } from '../config/site.js';
-import { useSeo, productJsonLd } from '../lib/seo.js';
+import { useSeo } from '../lib/seo.js';
 import { trackViewItem } from '../lib/analytics.js';
 import { registrarVista } from '../lib/recientes.js';
+import { archivoFicha, aSticker, parseFicha, tituloDiseno, urlFicha } from '../lib/nombreDiseno.js';
+import { jsonLdFicha, metaFicha, referencia, siguientes, textoDescripcion } from '../lib/fichaEstatica.js';
+
+/**
+ * El diseño que el build dejó escrito en el HTML de esta ficha (spec 048, D-12).
+ * Con él la página pinta sin esperar el manifest de la categoría: la mayoría
+ * entra por un anuncio directo acá, en un celular con datos.
+ */
+function leerSemilla(slug, num) {
+  try {
+    const datos = JSON.parse(document.getElementById('ficha-datos')?.textContent || 'null');
+    return datos?.cat === slug && datos.item.id === `${slug}-${num}` ? datos.item : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Subpágina de detalle de un calco (estilo Mercado Libre): imagen en grande,
  * selector de tamaño/cantidad, condiciones de compra y diseños relacionados.
  *
- * URL: /producto/:slug/:num  (ej. /producto/argentina/1)
+ * URL: /producto/:slug/:ficha, con el nombre y el número al final (ej.
+ * /producto/anime/goku-nino-silueta-dragon-ball-20). Manda el NÚMERO: el nombre
+ * puede corregirse, y una URL vieja lleva igual al mismo diseño.
  *
- * El manifest /data/<slug>.json hoy trae { id, file } por ítem. La página ya
- * lee campos opcionales `images` (array) y `description` por si en el futuro se
- * suman más fotos (aplicaciones en distintos materiales) y texto por diseño.
+ * El manifest /data/<slug>.json trae { id, file, sku, nombre, slug, tags, alt }
+ * por ítem; sin nombre se muestra "Anime #20". La página ya lee campos
+ * opcionales `images` (array) y `description` por si en el futuro se suman más
+ * fotos (aplicaciones en distintos materiales) y texto por diseño.
  */
 export default function Producto() {
-  const { slug, num } = useParams();
+  const { slug, ficha } = useParams();
+  const { num } = parseFicha(ficha);
+  const { search } = useLocation();
   const category = getCategory(slug);
   const navigate = useNavigate();
   const { addSticker, calcos: calcosEnCarrito } = useCart();
 
-  const [items, setItems] = useState(null); // null = cargando
+  // La categoría va junto con sus diseños: al saltar a una ficha de OTRA
+  // categoría, el primer render todavía tiene los de la anterior y encontraría
+  // "el 20" equivocado. `completo: false` = solo la semilla, sin los vecinos.
+  const [carga, setCarga] = useState(() => {
+    const semilla = leerSemilla(slug, num);
+    return { cat: slug, items: semilla && [semilla], completo: false };
+  });
+  const items = carga.cat === slug ? carga.items : null; // null = cargando
+  const completo = carga.cat === slug && carga.completo;
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
@@ -50,11 +79,17 @@ export default function Producto() {
   // Cargar el manifest de la categoría
   useEffect(() => {
     if (!category) return;
-    setItems(null);
+    let vigente = true;
+    const cargar = (lista) => vigente && setCarga({ cat: slug, items: lista, completo: true });
     fetch(`/data/${slug}.json`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setItems)
-      .catch(() => setItems([]));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(cargar)
+      // Si ya se está viendo el diseño, un corte de red no puede sacarlo de la
+      // pantalla: queda la ficha sin "Más de…".
+      .catch(() => vigente && setCarga((c) => (c.cat === slug && c.items ? c : { cat: slug, items: [], completo: true })));
+    return () => {
+      vigente = false;
+    };
   }, [slug, category]);
 
   // Historial local para "Seguí donde estabas" (ver lib/recientes.js).
@@ -72,49 +107,35 @@ export default function Producto() {
 
   const index = useMemo(() => {
     if (!items) return -1;
-    return items.findIndex(
-      (it) => it.id === `${slug}-${num}` || String(it.id.split('-').pop()) === String(num)
-    );
+    return items.findIndex((it) => it.id === `${slug}-${num}`);
   }, [items, slug, num]);
 
   const raw = index >= 0 ? items[index] : null;
 
   const sticker = useMemo(() => {
     if (!category || !raw) return null;
-    const n = raw.id.split('-').pop();
-    const images = Array.isArray(raw.images) && raw.images.length ? raw.images : [raw.file];
     return {
-      id: raw.id,
-      sku: raw.sku, // SKU del catálogo de Meta (embebido en /data/<cat>.json)
-      number: n,
-      image: raw.file,
-      images,
-      name: `${category.name} #${n}`,
-      description: raw.description || null,
-      category: slug,
-      categoryLabel: category.name
+      ...aSticker(slug, category.name, raw),
+      images: Array.isArray(raw.images) && raw.images.length ? raw.images : [raw.file]
     };
   }, [category, raw, slug]);
 
   // Diseños siguientes (con wrap) para "Más de esta categoría"
   const related = useMemo(() => {
-    if (!items || index < 0 || !category) return [];
-    return [...items.slice(index + 1), ...items.slice(0, index)]
-      .slice(0, 12)
-      .map((it) => {
-        const n = it.id.split('-').pop();
-        return { id: it.id, num: n, image: it.file, name: `${category.name} #${n}` };
-      });
-  }, [items, index, category]);
+    if (!completo || index < 0 || !category) return [];
+    return siguientes(items, index).map((it) => ({
+      id: it.id,
+      to: urlFicha(slug, it),
+      image: it.file,
+      titulo: tituloDiseno(it, category.name)
+    }));
+  }, [items, completo, index, category, slug]);
 
   const prevNext = useMemo(() => {
-    if (!items || index < 0) return { prev: null, next: null };
-    const at = (i) => {
-      const it = items[(i + items.length) % items.length];
-      return it ? it.id.split('-').pop() : null;
-    };
+    if (!completo || index < 0) return { prev: null, next: null };
+    const at = (i) => urlFicha(slug, items[(i + items.length) % items.length]);
     return { prev: at(index - 1), next: at(index + 1) };
-  }, [items, index]);
+  }, [items, completo, index, slug]);
 
   // Precio (spec 047): el de la ESCALERA para el pedido entero —lo que ya hay
   // en el carrito más estas— que es lo que va a cobrar el carrito. 4 y 6 cm
@@ -139,34 +160,23 @@ export default function Producto() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sticker?.id]);
 
+  // Los mismos textos que el HTML del build (spec 048, RF-S5): si acá se armaran
+  // aparte, Google leería una cosa en el HTML y otra con la página cargada.
   useSeo({
-    title: sticker ? sticker.name : 'Producto',
-    description: sticker
-      ? `${sticker.name}: calco de vinilo premium resistente al agua y al sol, en 4 o 6 cm. Sumala a tu pack desde ${MINIMO_CALCOS} calcos combinando categorías. Pagás con Mercado Pago, envíos a todo el país.`
-      : undefined,
-    image: sticker?.image,
+    ...(sticker ? metaFicha(slug, raw, category.name) : { title: 'Producto' }),
     type: 'product',
-    jsonLd: sticker
-      ? productJsonLd({
-          id: sticker.id,
-          name: sticker.name,
-          description: `${sticker.name} — calco de vinilo premium de EPICALCOS.`,
-          image: sticker.image,
-          category: sticker.category,
-          num: sticker.number,
-          categoryLabel: sticker.categoryLabel,
-          // El precio de referencia (Pack Inicial), no el que depende del
-          // carrito de quien la mira: el JSON-LD lo lee un buscador.
-          price: priceForSize(DEFAULT_SIZE),
-          minQuantity: MINIMO_CALCOS,
-          stock: 999
-        })
-      : undefined
+    jsonLd: sticker ? jsonLdFicha(slug, raw, category.name) : undefined
   });
 
   if (!category) return <Navigate to="/categorias" replace />;
-  // Cargado pero el número no existe en la categoría → volver a la grilla
-  if (items !== null && !raw) return <Navigate to={`/categoria/${slug}`} replace />;
+  // Cargado pero el número no existe en la categoría → volver a la grilla. Con la
+  // semilla sola no se sabe: faltan los demás diseños.
+  if (completo && !raw) return <Navigate to={`/categoria/${slug}`} replace />;
+
+  // Link con el número pelado o con un nombre que se corrigió. Entrando de
+  // afuera lo resuelve la function `ficha` con un 301; esto cubre la navegación
+  // de adentro. Conserva los parámetros de campaña.
+  if (raw && ficha !== archivoFicha(raw)) return <Navigate to={urlFicha(slug, raw) + search} replace />;
 
   // Estado de carga
   if (!sticker) {
@@ -200,7 +210,7 @@ export default function Producto() {
             { name: 'Inicio', to: '/' },
             { name: 'Categorías', to: '/categorias' },
             { name: category.name, to: `/categoria/${slug}` },
-            { name: sticker.name }
+            { name: sticker.titulo }
           ]}
         />
 
@@ -211,10 +221,10 @@ export default function Producto() {
           </Link>
           <div className="flex items-center gap-2 text-sm">
             {prevNext.prev && (
-              <Link to={`/producto/${slug}/${prevNext.prev}`} className="btn-ghost min-h-[44px] inline-flex items-center">← Anterior</Link>
+              <Link to={prevNext.prev} className="btn-ghost min-h-[44px] inline-flex items-center">← Anterior</Link>
             )}
             {prevNext.next && (
-              <Link to={`/producto/${slug}/${prevNext.next}`} className="btn-ghost min-h-[44px] inline-flex items-center">Siguiente →</Link>
+              <Link to={prevNext.next} className="btn-ghost min-h-[44px] inline-flex items-center">Siguiente →</Link>
             )}
           </div>
         </div>
@@ -226,7 +236,10 @@ export default function Producto() {
             <div className="rounded-3xl bg-white p-6 sm:p-10 grid place-items-center aspect-square shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
               <img
                 src={sticker.images[activeImg] || sticker.image}
-                alt={sticker.name}
+                alt={sticker.alt}
+                width={600}
+                height={600}
+                fetchpriority="high"
                 className="w-full h-full object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)]"
               />
             </div>
@@ -257,8 +270,13 @@ export default function Producto() {
             <div className="card-glass p-5 sm:p-7">
               <span className="badge badge-soft mb-3">{category.emoji} {category.name}</span>
               <h1 className="font-display font-extrabold text-3xl md:text-4xl leading-tight">
-                {sticker.name}
+                {sticker.titulo}
               </h1>
+              {/* Con la referencia se pide el diseño por WhatsApp y lo busca el
+                  taller. Sin nombre, el título ya es "Anime #20". */}
+              {raw.nombre && (
+                <p className="text-white/50 text-sm mt-1">{referencia(raw, category.name)}</p>
+              )}
 
               {/* Precio (según tamaño elegido) */}
               <div className="mt-4 flex items-end gap-2 flex-wrap">
@@ -389,8 +407,7 @@ export default function Producto() {
         <section className="mt-10 card-glass p-6 sm:p-8">
           <h2 className="font-display font-extrabold text-2xl mb-3">Descripción</h2>
           <p className="text-white/70 leading-relaxed max-w-2xl">
-            {sticker.description ||
-              `${sticker.name} en vinilo premium de alta calidad. Corte preciso, colores vivos y terminación resistente al agua y al sol, ideal para notebook, botella, mate, casco y mucho más. Elegí el tamaño que mejor te quede: 4 o 6 cm.`}
+            {textoDescripcion(raw, category.name)}
           </p>
 
           <dl className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-2xl">
@@ -419,13 +436,13 @@ export default function Producto() {
               {related.map((r) => (
                 <Link
                   key={r.id}
-                  to={`/producto/${slug}/${r.num}`}
+                  to={r.to}
                   className="shrink-0 w-32 snap-start group"
                 >
                   <div className="rounded-2xl bg-white p-2.5 aspect-square grid place-items-center border border-white/10 group-hover:border-brand-fuchsia/50 transition-colors">
-                    <img src={r.image} alt={r.name} loading="lazy" className="w-full h-full object-contain" />
+                    <img src={r.image} alt={r.titulo} loading="lazy" className="w-full h-full object-contain" />
                   </div>
-                  <p className="text-xs text-white/60 mt-1.5 truncate group-hover:text-white">{r.name}</p>
+                  <p className="text-xs text-white/60 mt-1.5 truncate group-hover:text-white">{r.titulo}</p>
                 </Link>
               ))}
             </div>

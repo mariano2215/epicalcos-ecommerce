@@ -30,25 +30,34 @@ export const esc = (s) =>
     .replace(/"/g, '&quot;');
 
 /** JSON dentro de un <script>: `<` escapado para que ningún string pueda cerrar la etiqueta. */
-const jsonEnScript = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
+export const jsonEnScript = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
+
+// ⚠️ Los reemplazos van con FUNCIÓN y no con string: desde la spec 048 entran
+// nombres de diseños (texto libre), y en un string de reemplazo `$&` o `$'`
+// tienen significado propio ("Girls Just Wanna Have Fund$" rompería el <head>).
+const antesDe = (html, cierre, texto) => html.replace(cierre, () => `${texto}${cierre}`);
 
 function meta(html, selector, etiqueta) {
   const re = new RegExp(`<meta\\s+${selector}[^>]*>`, 'i');
-  return re.test(html) ? html.replace(re, etiqueta) : html.replace('</head>', `    ${etiqueta}\n  </head>`);
+  return re.test(html) ? html.replace(re, () => etiqueta) : antesDe(html, '</head>', `    ${etiqueta}\n  `);
 }
 
 /**
  * @param {string} indexHtml el `dist/index.html` que genera Vite
  * @param {{ title: string, description: string, canonical: string, image?: string,
- *           jsonLd?: object, cuerpo?: string, modulepreload?: string|null }} ruta
+ *           jsonLd?: object, cuerpo?: string, modulepreload?: string|null,
+ *           robots?: string, semilla?: object }} ruta
  */
-export function prerenderRuta(indexHtml, { title, description, canonical, image, jsonLd, cuerpo = '', modulepreload = null }) {
+export function prerenderRuta(indexHtml, { title, description, canonical, image, jsonLd, cuerpo = '', modulepreload = null, robots, semilla }) {
   let html = String(indexHtml);
 
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`);
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${esc(title)}</title>`);
   html = meta(html, 'name="description"', `<meta name="description" content="${esc(description)}" />`);
-  html = html.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${esc(canonical)}" />`);
-  if (!/rel="canonical"/i.test(html)) html = html.replace('</head>', `    <link rel="canonical" href="${esc(canonical)}" />\n  </head>`);
+  // Solo si la ruta lo declara: `index.html` no trae `robots` y así tiene que
+  // seguir, porque es el fallback de todas las demás.
+  if (robots) html = meta(html, 'name="robots"', `<meta name="robots" content="${esc(robots)}" />`);
+  html = html.replace(/<link\s+rel="canonical"[^>]*>/i, () => `<link rel="canonical" href="${esc(canonical)}" />`);
+  if (!/rel="canonical"/i.test(html)) html = antesDe(html, '</head>', `    <link rel="canonical" href="${esc(canonical)}" />\n  `);
 
   html = meta(html, 'property="og:title"', `<meta property="og:title" content="${esc(title)}" />`);
   html = meta(html, 'property="og:description"', `<meta property="og:description" content="${esc(description)}" />`);
@@ -64,9 +73,10 @@ export function prerenderRuta(indexHtml, { title, description, canonical, image,
   // Idempotente: si ya había un JSON-LD de página o el mismo preload, se reemplazan.
   html = html.replace(/\s*<script type="application\/ld\+json" data-seo-jsonld="page">[\s\S]*?<\/script>/g, '');
   if (jsonLd) {
-    html = html.replace(
+    html = antesDe(
+      html,
       '</head>',
-      `    <script type="application/ld+json" data-seo-jsonld="page">${jsonEnScript(jsonLd)}</script>\n  </head>`
+      `    <script type="application/ld+json" data-seo-jsonld="page">${jsonEnScript(jsonLd)}</script>\n  `
     );
   }
   if (modulepreload) {
@@ -74,9 +84,16 @@ export function prerenderRuta(indexHtml, { title, description, canonical, image,
     // Se saca (con su sangría) y se vuelve a poner: así queda siempre después del JSON-LD.
     const previo = new RegExp(`\\s*${tag.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}`, 'g');
     html = html.replace(previo, '');
-    html = html.replace('</head>', `    ${tag}\n  </head>`);
+    html = antesDe(html, '</head>', `    ${tag}\n  `);
   }
 
-  html = html.replace(/<div id="root">[\s\S]*?<\/div>(?=\s*<\/body>|\s*<script)/i, `<div id="root">${cuerpo}</div>`);
+  html = html.replace(/<div id="root">[\s\S]*?<\/div>(?=\s*<\/body>|\s*<script)/i, () => `<div id="root">${cuerpo}</div>`);
+
+  // Los datos que la página necesita para pintar sin esperar un fetch. Afuera de
+  // `#root`, que React vacía al montar.
+  html = html.replace(/\s*<script type="application\/json" id="ficha-datos">[\s\S]*?<\/script>/g, '');
+  if (semilla) {
+    html = antesDe(html, '</body>', `  <script type="application/json" id="ficha-datos">${jsonEnScript(semilla)}</script>\n  `);
+  }
   return html;
 }

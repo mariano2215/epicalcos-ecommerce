@@ -105,3 +105,21 @@ describe('HTML propio de /personalizados (RF-S1…S7)', () => {
     expect(html).not.toContain('</script><b>');
   });
 });
+
+describe('robots y semilla (spec 048)', () => {
+  const base = { title: 't', description: 'd', canonical: 'https://epicalcos.com/x' };
+  it('robots solo si la ruta lo declara, y una sola vez', () => {
+    expect(prerenderRuta(INDEX, base)).not.toContain('name="robots"');
+    const html = prerenderRuta(prerenderRuta(INDEX, { ...base, robots: 'index,follow' }), { ...base, robots: 'noindex,follow' });
+    expect(html.match(/name="robots"/g)).toHaveLength(1);
+    expect(html).toContain('<meta name="robots" content="noindex,follow" />');
+  });
+  it('la semilla va fuera de #root, una sola vez y sin poder cerrar el <script>', () => {
+    const semilla = { cat: 'anime', item: { nombre: '</script><b>' } };
+    const html = prerenderRuta(prerenderRuta(INDEX, { ...base, semilla }), { ...base, semilla, cuerpo: '<p>x</p>' });
+    expect(html.match(/id="ficha-datos"/g)).toHaveLength(1);
+    expect(html).toContain('<div id="root"><p>x</p></div>');
+    const texto = html.match(/id="ficha-datos">([\s\S]*?)<\/script>/)[1];
+    expect(JSON.parse(texto)).toEqual(semilla);
+  });
+});

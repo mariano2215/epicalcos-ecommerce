@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import CategoryCard from '../components/CategoryCard.jsx';
+import StickerCard from '../components/StickerCard.jsx';
+import SizePicker from '../components/SizePicker.jsx';
 import DisenoPropioCard from '../components/DisenoPropioCard.jsx';
-import { CATEGORIES } from '../data/categories.js';
+import { CATEGORIES, categoryName } from '../data/categories.js';
 import { useSeo } from '../lib/seo.js';
 import { searchCatalog, esOrdenValido, ORDEN_POR_DEFECTO } from '../lib/searchCatalog.js';
+import { buscarDisenos } from '../lib/buscarDisenos.js';
+import { cargarIndice, itemDeIndice } from '../lib/indiceBuscador.js';
+import { aSticker } from '../lib/nombreDiseno.js';
 import { rotacionesSinRepetir } from '../lib/portadas.js';
 import { trackSearchNoResults, trackOrdenCatalogo } from '../lib/analytics.js';
 import { contact } from '../config/site.js';
@@ -15,6 +20,8 @@ const OPCIONES_ORDEN = [
   { valor: 'az', label: 'A-Z' },
   { valor: 'disenos', label: 'Más diseños' }
 ];
+
+const PAGINA_DISENOS = 24;
 
 export default function Categorias() {
   const [params, setParams] = useSearchParams();
@@ -82,6 +89,23 @@ export default function Categorias() {
     [q, catalog, aliases, orden]
   );
 
+  // Diseños que coinciden con la búsqueda (spec 048). El índice baja recién
+  // cuando hay algo que buscar: quien entra a mirar la grilla no lo necesita.
+  const [indice, setIndice] = useState(undefined); // undefined = bajando · null = falló
+  const [visibles, setVisibles] = useState(PAGINA_DISENOS);
+  useEffect(() => setVisibles(PAGINA_DISENOS), [q]);
+  const hayQ = Boolean(q);
+  useEffect(() => {
+    if (hayQ) cargarIndice().then(setIndice);
+  }, [hayQ]);
+  const encontrados = useMemo(() => {
+    if (!q || out.kind === 'route') return { total: 0, disenos: [] };
+    return buscarDisenos(q, indice, Infinity, out.results.map((c) => c.slug));
+  }, [q, indice, out]);
+  // Sin categorías hay que esperar al índice antes de decir "no lo tenemos".
+  const buscandoDisenos = out.kind === 'empty' && indice === undefined;
+  const sinResultados = out.kind === 'empty' && !buscandoDisenos && encontrados.total === 0;
+
   // Portadas resueltas en conjunto: la primera categoría se queda con su diseño
   // y la que choca corre la rotación hasta uno libre. Depende del orden porque
   // el desempate es "el primero que llega se lo queda".
@@ -98,8 +122,8 @@ export default function Categorias() {
   // Trackear el estado vacío (sin este evento no se puede medir la mejora).
   const catalogReady = Object.keys(catalog).length > 0;
   useEffect(() => {
-    if (out.kind === 'empty' && q && catalogReady) trackSearchNoResults(q);
-  }, [q, out.kind, catalogReady]);
+    if (sinResultados && q && catalogReady) trackSearchNoResults(q);
+  }, [q, sinResultados, catalogReady]);
 
   const setQ = (val) => {
     const next = new URLSearchParams(params);
@@ -198,9 +222,9 @@ export default function Categorias() {
         {/* Resultados */}
         {out.kind === 'route' ? (
           <p className="text-white/50 py-10 text-center">Te llevamos a la página indicada…</p>
-        ) : !catalogReady ? (
+        ) : !catalogReady || buscandoDisenos ? (
           <p className="text-white/50 py-10 text-center">Cargando catálogo…</p>
-        ) : out.kind === 'empty' ? (
+        ) : sinResultados ? (
           <div className="card-glass p-8 text-center" aria-live="polite">
             <p className="font-display font-extrabold text-xl">
               No tenemos “{q}” en el catálogo… todavía.
@@ -237,6 +261,8 @@ export default function Categorias() {
             )}
           </div>
         ) : (
+          <>
+          {out.results.length > 0 && (
           <div className="grid-rise grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {out.results.map((c) => (
               <CategoryCard
@@ -251,6 +277,32 @@ export default function Categorias() {
               />
             ))}
           </div>
+          )}
+          {encontrados.total > 0 && (
+            <section className={out.results.length > 0 ? 'mt-10' : ''} aria-label="Diseños que coinciden">
+              <h2 className="font-display font-extrabold text-2xl mb-4" aria-live="polite">
+                Diseños que coinciden ({encontrados.total})
+              </h2>
+              <SizePicker className="mb-3" />
+              <div className="grid gap-2 sm:gap-3 grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                {encontrados.disenos.slice(0, visibles).map((d) => (
+                  <StickerCard
+                    key={`${d.cat}-${d.num}`}
+                    sticker={aSticker(d.cat, categoryName(d.cat), itemDeIndice(d))}
+                    listName="busqueda"
+                  />
+                ))}
+              </div>
+              {visibles < encontrados.total && (
+                <div className="text-center mt-8">
+                  <button type="button" onClick={() => setVisibles((v) => v + PAGINA_DISENOS)} className="btn-secondary">
+                    Ver más diseños ({encontrados.total - visibles} restantes)
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+          </>
         )}
       </div>
     </div>

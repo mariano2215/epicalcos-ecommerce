@@ -16,3 +16,8 @@ deno.lock
 # Caché de webp de scripts/import-catalogo-completo.mjs. Evita volver a bajar
 # los originales dataless de iCloud en cada corrida; no es un artefacto del sitio.
 .cache
+
+# Los genera el prebuild en cada deploy (scripts/generate-sitemap.mjs): 6.600
+# URLs que cambiarían enteras en el diff con cada nombre corregido.
+frontend/public/sitemap-fichas.xml
+frontend/public/sitemap-paginas.xml

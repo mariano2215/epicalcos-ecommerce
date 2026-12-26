@@ -114,5 +114,10 @@
 /categoria/tv-varios                  /categorias                    301
 /categoria/weed-creepy                /categorias                    301
 
+# Fichas sin archivo propio → function (spec 048, espejo de netlify.toml). Sin
+# `!`: las prerenderizadas se sirven como archivo y no pasan por acá.
+/producto/*   /.netlify/functions/ficha   200
+/stickers/*   /.netlify/functions/ficha   200
+
 # SPA fallback (SIEMPRE al final)
 /*  /index.html  200

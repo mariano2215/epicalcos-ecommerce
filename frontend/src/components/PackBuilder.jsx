@@ -13,6 +13,7 @@ import {
 } from '../config/pricing.js';
 import { categoryName } from '../data/categories.js';
 import { trackPackBuilderStart, trackPackCompleted } from '../lib/analytics.js';
+import { nombreLinea, tituloDiseno } from '../lib/nombreDiseno.js';
 import CategoryMenu from './CategoryMenu.jsx';
 import SubidaArchivo from './personalizados/SubidaArchivo.jsx';
 
@@ -226,7 +227,7 @@ export default function PackBuilder({
       const next = { ...sel };
       for (let i = 0; i < remaining; i++) {
         const it = mezcla[i % mezcla.length];
-        const name = `${categoryName(activeCat)} #${it.id.split('-').pop()}`;
+        const name = nombreLinea(it, categoryName(activeCat));
         const cur = next[it.id];
         next[it.id] = cur
           ? { ...cur, qty: cur.qty + 1 }
@@ -420,7 +421,7 @@ export default function PackBuilder({
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
             {catItems.slice(0, visible).map((it) => {
               const id = it.id;
-              const name = `${categoryName(activeCat)} #${id.split('-').pop()}`;
+              const name = nombreLinea(it, categoryName(activeCat));
               const qty = selection[id]?.qty || 0;
               return (
                 <button
@@ -434,7 +435,7 @@ export default function PackBuilder({
                 >
                   <img
                     src={it.file}
-                    alt={name}
+                    alt={it.alt || tituloDiseno(it, categoryName(activeCat))}
                     loading="lazy"
                     decoding="async"
                     width={320}

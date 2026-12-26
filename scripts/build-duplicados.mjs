@@ -13,9 +13,9 @@
 // Uso:
 //   node scripts/build-duplicados.mjs
 //
-// Correlo después de regenerar el catálogo (scripts/build-catalog.mjs). Si
-// queda desactualizado no rompe nada: en el peor caso se cuela un diseño
-// repetido, que es exactamente lo que pasaba antes de que existiera.
+// Correlo cuando cambian los .webp y ANTES de scripts/build-catalog.mjs: desde la
+// spec 048 el catálogo saca de acá la URL canónica de cada copia. Si queda
+// desactualizado, Google ve dos páginas iguales sin saber cuál es la buena.
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';

@@ -5,6 +5,7 @@ import Reveal from './Reveal.jsx';
 import { categoryName } from '../data/categories.js';
 import { DEFAULT_SIZE, priceForSize, CATEGORIAS_2X1, MINIMO_CALCOS } from '../config/pricing.js';
 import { trackViewItemList } from '../lib/analytics.js';
+import { aSticker } from '../lib/nombreDiseno.js';
 
 /**
  * Un sticker al azar de cada una de estas categorías en cada carga de la página.
@@ -61,13 +62,7 @@ export default function FeaturedStickers() {
         fetch(`/data/${slug}.json`)
           .then((r) => (r.ok ? r.json() : []))
           .then((items) =>
-            elegirAlAzar(items, POR_CATEGORIA).map((it) => ({
-              id: it.id,
-              image: it.file,
-              name: `${categoryName(slug)} #${it.id.split('-').pop()}`,
-              category: slug,
-              categoryLabel: categoryName(slug),
-            }))
+            elegirAlAzar(items, POR_CATEGORIA).map((it) => aSticker(slug, categoryName(slug), it))
           )
           .catch(() => [])
       )

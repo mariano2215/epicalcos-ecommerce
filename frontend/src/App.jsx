@@ -9,6 +9,7 @@ import { CyberAvisoPreview } from './components/cyber/CyberBanner.jsx';
 import Home from './routes/Home.jsx'; // Home eager (LCP)
 import { isSectionHidden } from './config/site.js';
 import { LANDING_SLUGS } from './config/landings.js';
+import { htmlInicial } from './lib/htmlInicial.js';
 
 // Resto lazy: bajan el initial bundle
 const Categorias = lazy(() => import('./routes/Categorias.jsx'));
@@ -36,6 +37,10 @@ const Privacidad = lazy(() => import('./routes/legal/Privacidad.jsx'));
 const Terminos = lazy(() => import('./routes/legal/Terminos.jsx'));
 
 function RouteFallback() {
+  const { pathname } = useLocation();
+  const html = htmlInicial(pathname);
+  // HTML propio, generado y escapado en el build (lib/fichaEstatica.js).
+  if (html) return <div dangerouslySetInnerHTML={{ __html: html }} />;
   return (
     <div className="min-h-[60vh] grid place-items-center text-white/40 text-sm">
       Cargando…
@@ -77,7 +82,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/categorias" element={<Categorias />} />
             <Route path="/categoria/:slug" element={<Category />} />
-            <Route path="/producto/:slug/:num" element={<Producto />} />
+            <Route path="/producto/:slug/:ficha" element={<Producto />} />
             {/* Despublicada: la ruta redirige en vez de 404 para no perder los links
                 viejos ni el tráfico de anuncios. Ver HIDDEN_SECTIONS en config/site.js. */}
             <Route

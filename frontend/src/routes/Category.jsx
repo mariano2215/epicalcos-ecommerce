@@ -6,10 +6,13 @@ import SizePicker from '../components/SizePicker.jsx';
 import CategoryMenu from '../components/CategoryMenu.jsx';
 import DiscountNote from '../components/DiscountNote.jsx';
 import { CATEGORIES, getCategory } from '../data/categories.js';
-import { DEFAULT_SIZE, priceForSize, esCategoriaEn2x1, MINIMO_CALCOS, SIZES } from '../config/pricing.js';
-import { useSeo, breadcrumbJsonLd } from '../lib/seo.js';
+import { DEFAULT_SIZE, priceForSize, esCategoriaEn2x1, SIZES } from '../config/pricing.js';
+import { useSeo } from '../lib/seo.js';
+import { metaCategoria, jsonLdCategoria } from '../lib/fichaEstatica.js';
 import { trackViewItemList } from '../lib/analytics.js';
 import { registrarVista } from '../lib/recientes.js';
+import { aSticker } from '../lib/nombreDiseno.js';
+import { filtrarEnCategoria } from '../lib/buscarDisenos.js';
 
 const PAGE = 48;
 
@@ -21,19 +24,12 @@ export default function Category() {
   const [visible, setVisible] = useState(PAGE);
   const [q, setQ] = useState('');
 
-  useSeo({
-    title: category ? `${category.name} · Calcos premium` : 'Categoría',
-    description: category
-      ? `Calcos de ${category.name.toLowerCase()} en Rosario. Armá tu pack desde ${MINIMO_CALCOS} calcos combinando diseños, en 4 o 6 cm. Vinilo premium, pagás con Mercado Pago.`
-      : undefined,
-    jsonLd: category
-      ? breadcrumbJsonLd([
-          { name: 'Inicio', url: '/' },
-          { name: 'Categorías', url: '/categorias' },
-          { name: category.name, url: `/categoria/${slug}` }
-        ])
-      : undefined
-  });
+  // Los mismos textos que el HTML del build (spec 048, RF-S5).
+  useSeo(
+    category
+      ? { ...metaCategoria(slug, category.name), jsonLd: jsonLdCategoria(slug, category.name) }
+      : { title: 'Categoría' }
+  );
 
   useEffect(() => {
     if (!category) return;
@@ -48,17 +44,7 @@ export default function Category() {
 
   const stickers = useMemo(() => {
     if (!items) return [];
-    const mapped = items.map((it) => ({
-      id: it.id,
-      sku: it.sku, // SKU del catálogo de Meta
-      image: it.file,
-      name: `${category.name} #${it.id.split('-').pop()}`,
-      category: slug,
-      categoryLabel: category.name
-    }));
-    if (!q.trim()) return mapped;
-    const term = q.trim().toLowerCase();
-    return mapped.filter((s) => s.name.toLowerCase().includes(term) || s.id.includes(term));
+    return filtrarEnCategoria(q, items.map((it) => aSticker(slug, category.name, it)));
   }, [items, category, slug, q]);
 
   // Impresión de la lista: sin este evento no se puede medir el escalón
@@ -79,11 +65,7 @@ export default function Category() {
       listaTrackeada.current = slug;
       trackViewItemList(
         items.map((it) => ({
-          id: it.id,
-          sku: it.sku,
-          name: `${category.name} #${it.id.split('-').pop()}`,
-          category: slug,
-          categoryLabel: category.name,
+          ...aSticker(slug, category.name, it),
           price: priceForSize(DEFAULT_SIZE)
         })),
         category.name,
@@ -162,15 +144,17 @@ export default function Category() {
           <input
             value={q}
             onChange={(e) => { setQ(e.target.value); setVisible(PAGE); }}
-            placeholder="Buscar por número de diseño…"
-            className="flex-1 bg-transparent outline-none py-1.5 text-white placeholder:text-white/40"
-            aria-label="Buscar diseño"
+            placeholder="Buscá por personaje, frase o número…"
+            className="flex-1 min-w-0 bg-transparent outline-none py-1.5 text-white placeholder:text-white/40"
+            aria-label={`Buscar diseños de ${category.name}`}
           />
         </div>
 
         {/* Grilla de calcos */}
         {items !== null && stickers.length === 0 ? (
-          <p className="text-white/50 py-10 text-center">No hay diseños para mostrar.</p>
+          <p className="text-white/50 py-10 text-center" aria-live="polite">
+            {q.trim() ? `Ningún diseño de ${category.name} coincide con “${q.trim()}”.` : 'No hay diseños para mostrar.'}
+          </p>
         ) : (
           <>
             <SizePicker className="mb-3" categoria={slug} />

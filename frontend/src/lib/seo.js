@@ -26,15 +26,17 @@ export function abs(url) {
  * Hook: setea title, meta description, OG, canonical, robots y JSON-LD.
  * Llamar al inicio de cada page component.
  * @param {boolean} [noindex]  true en páginas de resultados internos (?q=…).
+ * @param {string}  [canonical]  URL absoluta, solo si NO es la de la página: una
+ *   ficha repetida en dos categorías apunta a la del original (spec 048).
  */
-export function useSeo({ title, description, image, type = 'website', jsonLd, noindex = false }) {
+export function useSeo({ title, description, image, type = 'website', jsonLd, noindex = false, canonical }) {
   useEffect(() => {
     const fullTitle = title ? `${title} | ${site.name}` : `${site.name} · ${site.tagline}`;
     document.title = fullTitle;
 
     // Canónico y og:url: SIEMPRE origin + pathname limpio (sin ?q=, sin UTM),
     // así cada búsqueda no genera una variante duplicada del catálogo.
-    const canonicalUrl = site.url + buildCanonicalPath(window.location.pathname);
+    const canonicalUrl = canonical || site.url + buildCanonicalPath(window.location.pathname);
 
     setMeta('description', description || site.description);
     setMeta('robots', noindex ? 'noindex,follow' : 'index,follow');
@@ -64,7 +66,7 @@ export function useSeo({ title, description, image, type = 'website', jsonLd, no
     return () => {
       if (scriptEl) scriptEl.remove();
     };
-  }, [title, description, image, type, noindex, JSON.stringify(jsonLd)]);
+  }, [title, description, image, type, noindex, canonical, JSON.stringify(jsonLd)]);
 }
 
 function setMeta(name, value, attr = 'name') {
@@ -97,12 +99,14 @@ export function productJsonLd(product) {
     name: product.name,
     description: product.description,
     image: [abs(product.image)],
-    sku: product.id,
+    // El SKU del feed de Meta si lo tiene: el mismo producto no puede llamarse
+    // distinto en Google y en el catálogo.
+    sku: product.sku || product.id,
     brand: { '@type': 'Brand', name: site.name },
     category: product.categoryLabel,
     offers: {
       '@type': 'Offer',
-      url: `${site.url}/producto/${product.category}/${product.num}`,
+      url: product.url || `${site.url}/producto/${product.category}/${product.num}`,
       priceCurrency: 'ARS',
       price: product.price,
       availability:

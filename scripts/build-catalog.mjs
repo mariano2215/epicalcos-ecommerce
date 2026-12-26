@@ -5,8 +5,14 @@
  *   - frontend/public/data/<categoria>.json  → [{ id, file }]   (fetch on-demand por categoría)
  *   - frontend/public/data/catalog.json       → [{ slug, count, cover }]  (metadata liviana)
  *   - frontend/src/data/catalogStats.js       → CATEGORY_COUNT  (se hornea en el bundle)
+ *   - frontend/public/data/buscador.json      → índice de nombres para el buscador (spec 048)
  *
- * Correr DESPUÉS de import-catalogo-completo.mjs. Es resumible: regenera con lo que haya.
+ * Los nombres (nombre, slug, tags, alt) salen de scripts/data/nombres.json, y
+ * solo los `aprobado`. Acá NO se editan: este script reescribe los manifests
+ * enteros en cada corrida (ver scripts/nombres.mjs).
+ *
+ * Correr DESPUÉS de import-catalogo-completo.mjs y de build-duplicados.mjs (de
+ * ahí sale la URL canónica de los diseños repetidos). Es resumible: regenera con lo que haya.
  *
  * Y DESPUÉS de este, build-portadas.mjs: decide qué diseños de cada categoría
  * sirven de portada (los de fondo gris uniforme) y escribe data/portadas.json.
@@ -16,6 +22,9 @@
 import { readdirSync, statSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { slugDiseno, urlFicha } from '../frontend/src/lib/nombreDiseno.js';
+import { norm } from '../frontend/src/lib/searchCatalog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', 'frontend', 'public');
@@ -42,6 +51,17 @@ const cats = readdirSync(STICKERS)
 
 const catalog = [];
 
+const NOMBRES = join(__dirname, 'data', 'nombres.json');
+const nombres = existsSync(NOMBRES) ? JSON.parse(readFileSync(NOMBRES, 'utf8')).disenos : {};
+/** Tope del índice comprimido (spec 048, RNF): se baja al tocar el buscador. */
+const TOPE_INDICE = 153600;
+const indice = {};
+
+/** Copia → original (build-duplicados.mjs): corre ANTES que este script. */
+const DUPLICADOS = join(DATA, 'duplicados.json');
+const duplicados = existsSync(DUPLICADOS) ? JSON.parse(readFileSync(DUPLICADOS, 'utf8')) : {};
+const porCategoria = [];
+
 for (const slug of cats) {
   const dir = join(STICKERS, slug);
   const files = readdirSync(dir).filter((f) => /\.webp$/i.test(f)).sort(byNum);
@@ -63,12 +83,37 @@ for (const slug of cats) {
       item.sku = prev.sku;
       item.stock = prev.stock ?? 50;
     }
+    const n = nombres[`${slug}/${stem}`];
+    if (n?.estado === 'aprobado') {
+      item.nombre = n.nombre;
+      item.slug = slugDiseno(n.nombre);
+      item.tags = n.tags;
+      item.alt = n.alt;
+      // En el índice no se repiten los tags que ya están en el nombre: pesan y
+      // no suman ningún resultado.
+      const enNombre = ` ${norm(n.nombre)} `;
+      const extra = n.tags.filter((t) => !enNombre.includes(` ${norm(t)}`));
+      (indice[slug] ||= []).push([Number(stem), n.nombre, extra.join(' '), item.sku ?? '']);
+    }
     return item;
   });
 
-  writeFileSync(outPath, JSON.stringify(items));
+  porCategoria.push({ outPath, slug, items });
   catalog.push({ slug, count: items.length, cover: items[0].file });
   console.log(`${slug}: ${items.length}`);
+}
+
+// La dirección canónica de una copia es la del original, que puede estar en otra
+// categoría: por eso va en una segunda pasada, con todos los slugs ya armados.
+const porArchivo = new Map(
+  porCategoria.flatMap(({ slug, items }) => items.map((it) => [it.file, { slug, it }]))
+);
+for (const { outPath, items } of porCategoria) {
+  for (const it of items) {
+    const original = porArchivo.get(duplicados[it.file]);
+    if (original) it.canonica = urlFicha(original.slug, original.it);
+  }
+  writeFileSync(outPath, JSON.stringify(items));
 }
 
 writeFileSync(join(DATA, 'catalog.json'), JSON.stringify(catalog, null, 0));
@@ -92,5 +137,14 @@ writeFileSync(
     `export const CATEGORY_COUNT = ${catalog.length};\n`
 );
 
+const textoIndice = JSON.stringify({ v: 1, c: indice });
+const peso = gzipSync(textoIndice, { level: 9 }).length;
+writeFileSync(join(DATA, 'buscador.json'), textoIndice);
+if (peso > TOPE_INDICE) {
+  console.error(`✗ buscador.json pesa ${peso} bytes comprimido (tope ${TOPE_INDICE}): partirlo por categoría (spec 048, design §3.3)`);
+  process.exitCode = 1;
+}
+
 console.log(`\ncatalog.json → ${catalog.length} categorías, ${total} stickers`);
+console.log(`buscador.json → ${Object.values(indice).flat().length} diseños con nombre, ${peso} bytes comprimido`);
 console.log(`catalogStats.js → CATEGORY_COUNT = ${catalog.length}`);

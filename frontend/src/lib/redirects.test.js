@@ -57,6 +57,23 @@ describe('espejo netlify.toml ↔ _redirects', () => {
   });
 });
 
+describe('fichas sin archivo propio (spec 048)', () => {
+  it('/producto/* y /stickers/* van a la function, antes del fallback, en los dos archivos', () => {
+    for (const reglas of [enToml, enTxt]) {
+      for (const from of ['/producto/*', '/stickers/*']) {
+        const i = reglas.findIndex((r) => r.from === from);
+        expect(reglas[i]).toEqual({ from, to: '/.netlify/functions/ficha', status: 200 });
+        expect(i).toBeLessThan(reglas.length - 1);
+      }
+    }
+  });
+
+  it('ninguna es forzada: una regla forzada taparía las fichas prerenderizadas', () => {
+    expect(toml).not.toMatch(/^\s*force\s*=\s*true/m);
+    expect(redirectsTxt).not.toMatch(/200!/);
+  });
+});
+
 describe('301 de las categorías dadas de baja', () => {
   const deCategoria = enToml.filter((r) => r.from.startsWith('/categoria/'));
   const vivos = new Set(CATEGORIES.map((c) => c.slug));

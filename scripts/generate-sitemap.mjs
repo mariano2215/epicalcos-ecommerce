@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 /**
  * generate-sitemap.mjs
- * Genera frontend/public/sitemap.xml desde la fuente real de datos:
- *   - rutas estáticas indexables
- *   - una URL por cada categoría de frontend/public/data/catalog.json
+ * Genera en frontend/public, desde la fuente real de datos:
+ *   - sitemap.xml          → índice de los otros dos (es el que conoce Google)
+ *   - sitemap-paginas.xml  → rutas estáticas indexables + una URL por categoría
+ *   - sitemap-fichas.xml   → una URL por diseño, con su imagen (spec 048)
  *
- * Los PRODUCTOS no se incluyen todavía: hoy son "#1, #2…" sin nombre real
- * (thin content). Se suman en Fase 2, cuando tengan metadata.
+ * De las fichas van SOLO las que tienen nombre y son canónicas: una "Anime #20"
+ * es contenido vacío, y una copia declara que la buena es la otra. Mandarle a
+ * Google una URL que la propia página dice que no indexe es contradecirse.
+ *
+ * Van en archivos separados para poder leer en Search Console cuántas fichas
+ * se indexaron sin que las tape el resto del sitio.
  *
  * Corre en el prebuild de Netlify (npm run build en base=frontend). Las rutas
  * se resuelven contra este archivo (import.meta.url), no contra el cwd.
@@ -16,11 +21,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isSectionHidden } from '../frontend/src/config/site.js';
 import { LANDING_SLUGS } from '../frontend/src/config/landings.js';
+import { getCategory } from '../frontend/src/data/categories.js';
+import { numDeId, urlFicha } from '../frontend/src/lib/nombreDiseno.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, '..', 'frontend', 'public');
 const CATALOG = join(PUBLIC, 'data', 'catalog.json');
-const OUTPUT = join(PUBLIC, 'sitemap.xml');
+const NOMBRES = join(__dirname, 'data', 'nombres.json');
 
 const BASE = 'https://epicalcos.com';
 
@@ -68,15 +75,52 @@ const seen = new Set();
 const unique = routes.filter((r) => (seen.has(r.path) ? false : seen.add(r.path)));
 
 const urlEntry = (r) =>
-  ['  <url>', `    <loc>${escapeXml(BASE + r.path)}</loc>`, `    <priority>${r.priority.toFixed(1)}</priority>`, '  </url>'].join('\n');
+  [
+    '  <url>',
+    `    <loc>${escapeXml(BASE + r.path)}</loc>`,
+    ...(r.lastmod ? [`    <lastmod>${r.lastmod}</lastmod>`] : []),
+    ...(r.priority ? [`    <priority>${r.priority.toFixed(1)}</priority>`] : []),
+    ...(r.image ? [`    <image:image><image:loc>${escapeXml(BASE + r.image)}</image:loc></image:image>`] : []),
+    '  </url>'
+  ].join('\n');
 
-const xml = [
-  '<?xml version="1.0" encoding="UTF-8"?>',
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...unique.map(urlEntry),
-  '</urlset>',
-  ''
-].join('\n');
+const escribir = (archivo, cuerpo) =>
+  writeFileSync(join(PUBLIC, archivo), ['<?xml version="1.0" encoding="UTF-8"?>', ...cuerpo, ''].join('\n'));
 
-writeFileSync(OUTPUT, xml);
-console.log(`[sitemap] ${OUTPUT} → ${unique.length} URLs (${catalog.length} categorías + ${STATIC_ROUTES.length} estáticas)`);
+const XMLNS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+
+escribir('sitemap-paginas.xml', [`<urlset ${XMLNS}>`, ...unique.map(urlEntry), '</urlset>']);
+const hijos = ['sitemap-paginas.xml'];
+
+// Si algo de las fichas falla, el build sigue y el índice apunta solo a las
+// páginas: un problema de SEO no puede frenar un deploy (RF-S12).
+let fichas = [];
+try {
+  const registro = JSON.parse(readFileSync(NOMBRES, 'utf8')).disenos;
+  for (const { slug } of catalog) {
+    if (!getCategory(slug)) continue;
+    for (const it of JSON.parse(readFileSync(join(PUBLIC, 'data', `${slug}.json`), 'utf8'))) {
+      if (!it.nombre || it.canonica) continue;
+      const r = registro[`${slug}/${numDeId(it.id)}`];
+      // La fecha en que se nombró o se corrigió: es cuando cambió la página. La
+      // del build diría todos los días que cambió todo, y Google deja de creerle.
+      fichas.push({ path: urlFicha(slug, it), image: it.file, lastmod: r?.revisado || r?.propuesto });
+    }
+  }
+  escribir('sitemap-fichas.xml', [
+    `<urlset ${XMLNS} xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`,
+    ...fichas.map(urlEntry),
+    '</urlset>'
+  ]);
+  hijos.push('sitemap-fichas.xml');
+} catch (err) {
+  fichas = [];
+  console.warn('[sitemap] ⚠️ sin sitemap de fichas:', err?.message || err);
+}
+
+escribir('sitemap.xml', [
+  `<sitemapindex ${XMLNS}>`,
+  ...hijos.map((h) => `  <sitemap><loc>${BASE}/${h}</loc></sitemap>`),
+  '</sitemapindex>'
+]);
+console.log(`[sitemap] ${unique.length} páginas (${catalog.length} categorías) + ${fichas.length} fichas`);

@@ -146,10 +146,9 @@ export function searchCatalog(query, categories, counts, aliases, orden = ORDEN_
  * buscaba. Con la miniatura, la confirmación pasa a ser visual y anterior al
  * click.
  *
- * OJO — la miniatura es la portada de la CATEGORÍA, no el diseño exacto: los
- * 3.397 archivos del catálogo no tienen nombre ni tags (se llaman "Anime #12",
- * compuesto en runtime), así que no hay forma de matchear un diseño suelto
- * contra lo que se tipea. Por eso el motor matchea categorías y no diseños.
+ * OJO — esto matchea CATEGORÍAS, y la miniatura es la portada de la categoría.
+ * Los diseños sueltos se buscan en lib/buscarDisenos.js (spec 048), que usa un
+ * índice aparte de ~100 KB: el buscador los suma cuando termina de bajar.
  *
  * `image` puede venir `undefined` si esa categoría no tiene `cover`: el
  * llamador tiene que caer al emoji, no dejar una imagen rota.

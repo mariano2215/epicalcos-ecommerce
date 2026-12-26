@@ -531,6 +531,22 @@
   to     = "/categorias"
   status = 301
 
+# ── Fichas de diseño sin archivo propio → function (spec 048) ────────────────
+# El build escribe un HTML por ficha en su URL con nombre, y un archivo que
+# existe le gana a esta regla PORQUE NO ES FORZADA (`force`): con `force` se
+# invocaría la function en cada visita y las fichas prerenderizadas no saldrían
+# nunca. Llegan solo los links viejos (/producto/anime/20), que reciben un 301.
+# /stickers/*: las imágenes de los diseños que cambiaron de categoría.
+[[redirects]]
+  from   = "/producto/*"
+  to     = "/.netlify/functions/ficha"
+  status = 200
+
+[[redirects]]
+  from   = "/stickers/*"
+  to     = "/.netlify/functions/ficha"
+  status = 200
+
 # SPA fallback (debe ir DESPUÉS de los redirects de /api/* y de los 301)
 [[redirects]]
   from   = "/*"

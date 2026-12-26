@@ -17,6 +17,7 @@
 // es el fetch de `cargarManifest`, que está aislado al final.
 
 import { CATEGORIES, categoryName } from '../data/categories.js';
+import { aSticker } from './nombreDiseno.js';
 
 /**
  * Categorías de respaldo cuando en el carrito no hay calcos de catálogo (por
@@ -80,27 +81,10 @@ export function categoriasFuente(categoriasDelCarrito, opts = {}) {
   return [...sampleSize(base, max, rnd), ...relleno];
 }
 
-/**
- * Manifest crudo (`{ id, file, sku }`) → forma que consumen las cards.
- *
- * El nombre se arma acá y no en el JSON porque los diseños del catálogo no
- * tienen nombre propio: son archivos numerados. "Anime #12" se compone en
- * runtime, igual que en Category.jsx.
- */
+/** Manifest crudo (`{ id, file, sku, nombre… }`) → forma que consumen las cards. */
 export function mapearManifest(slug, items) {
   const label = categoryName(slug);
-  return (Array.isArray(items) ? items : []).map((it) => {
-    const num = String(it.id).split('-').pop();
-    return {
-      id: it.id,
-      sku: it.sku,
-      image: it.file,
-      num,
-      name: `${label} #${num}`,
-      category: slug,
-      categoryLabel: label
-    };
-  });
+  return (Array.isArray(items) ? items : []).map((it) => aSticker(slug, label, it));
 }
 
 /**

@@ -17,6 +17,7 @@ import { formatPrice } from '../context/CartContext.jsx';
 import { priceForSize, sizeLabel, TRANSFER_PCT, TRANSFER_DESDE, MINIMO_CALCOS, PACKS_TARJETAS } from '../config/pricing.js';
 import { useSeo } from '../lib/seo.js';
 import { trackViewItemList } from '../lib/analytics.js';
+import { aSticker } from '../lib/nombreDiseno.js';
 
 /**
  * Landing por caso de uso (/calcos-termo, /calcos-notebook, /calcos-auto).
@@ -67,17 +68,9 @@ export default function LandingUso({ slug }) {
         fetch(`/data/${cat}.json`)
           .then((r) => (r.ok ? r.json() : []))
           .then((list) =>
-            (Array.isArray(list) ? list : []).slice(0, POR_CATEGORIA).map((it) => {
-              const n = String(it.id).split('-').pop();
-              return {
-                id: it.id,
-                sku: it.sku,
-                image: it.file,
-                name: `${categoryName(cat)} #${n}`,
-                category: cat,
-                categoryLabel: categoryName(cat)
-              };
-            })
+            (Array.isArray(list) ? list : [])
+              .slice(0, POR_CATEGORIA)
+              .map((it) => aSticker(cat, categoryName(cat), it))
           )
           .catch(() => [])
       )

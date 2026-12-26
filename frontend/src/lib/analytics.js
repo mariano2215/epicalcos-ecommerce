@@ -663,14 +663,17 @@ export function trackPolaroidMaterial(material, tamano) {
  * evento, todo el tráfico que entra por el autocomplete aparece en GA4 como si
  * hubiera llegado a la categoría por navegación.
  */
-export function trackSearchResultsView(term, resultsCount, origen = 'home') {
+export function trackSearchResultsView(term, resultsCount, origen = 'home', resultsDesigns = 0) {
   pushDataLayer({
     event: 'search_results_view',
     search_term: term,
+    // `results_count` sigue contando CATEGORÍAS, para poder comparar con lo de
+    // antes de la spec 048; los diseños sugeridos van aparte.
     results_count: resultsCount,
+    results_designs: resultsDesigns,
     origen
   });
-  debug('search_results_view', term, resultsCount, origen);
+  debug('search_results_view', term, resultsCount, resultsDesigns, origen);
 }
 
 /**
