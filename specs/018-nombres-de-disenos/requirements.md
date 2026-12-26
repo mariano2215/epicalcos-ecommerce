@@ -3,9 +3,16 @@
 | | |
 |---|---|
 | **Spec** | `018-nombres-de-disenos` |
-| **Estado** | `DRAFT` |
+| **Estado** | `DISCARDED` (26/12/2026) — absorbida por la [`048`](../048-nombres-buscables/requirements.md) |
 | **Fecha** | 07/09/2026 |
 | **Autor** | Mariano (request) · Claude (redacción) |
+
+> **Por qué se descartó.** La 048 cubre todo esto y suma lo que faltaba para que
+> el nombre sirva en Google: fichas que se pueden leer sin JavaScript, URLs con
+> nombre, buscador global y medición. Además, Mariano revirtió la RN-2 ("las URLs
+> no cambian") y los 6.757 diseños ya tienen nombre
+> ([`nombres.csv`](../048-nombres-buscables/nombres.csv)). Queda como historial:
+> **no se implementa**.
 
 ---
 

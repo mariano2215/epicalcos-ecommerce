@@ -30,14 +30,14 @@ dice que no se pudo probar.
 
 | Rol | Diseño | Por qué |
 |---|---|---|
-| Personaje (piloto) | `anime/20` | Tiene marca (P-2), SKU `000020` |
-| Texto (piloto) | `frases/25` | "Positive energy", ejemplo de la 018 |
-| Descriptivo (piloto) | uno de `aesthetic` | Sin texto ni personaje |
+| Personaje | `anime/20` | "Goku Niño Silueta Dragon Ball". Tiene marca, SKU `000020` |
+| Texto | `frases/25` | "Positive Energy" |
+| Descriptivo | `flores/109` | "Margarita Rosa". Sin texto ni personaje |
 | Original de una copia | `anime/54` | Su copia es `flores/168` (`duplicados.json`) |
-| Sin nombre | uno de una categoría fuera del piloto, mientras no se haya nombrado | RF-P4, RF-S8 |
+| Sin nombre | uno pasado a `rechazado` **en un build local** | RF-P4, RF-S8. En producción no queda ninguno |
 
 `{slug-20}` es el slug que tenga `anime/20` en su manifest después de la
-revisión (`goku-super-saiyajin-20`, por ejemplo).
+revisión, con el número al final (hoy, `goku-nino-silueta-dragon-ball-20`).
 
 `netlify dev` no corre en esta máquina: los criterios de servidor se verifican
 con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
@@ -50,12 +50,12 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-N1 | *(RF-N1)* Los tres diseños de referencia del piloto tienen nombre según el orden texto → personaje → personaje+texto → descripción. `frases/25` se llama por su texto, tal como está escrito | Leer sus entradas en el registro | ⬜ |
-| AC-N2 | *(RF-N2)* Ningún nombre publicado tiene menos de 2 o más de 6 palabras, ni más de 50 caracteres, ni "calco", "sticker", "calcomanía" o "diseño", ni la categoría como prefijo | `nombres.test.js` lo verifica sobre todos los manifests | ⬜ |
-| AC-N3 | *(RF-N3)* En la revisión del piloto no quedó aprobado ningún personaje nombrado por adivinanza: cada corrección de tipo "no es ese personaje" está anotada | Columna `decision` de la planilla del piloto | ⬜ |
-| AC-N4 | *(RF-N4)* Cada diseño con nombre tiene de 3 a 8 tags en minúscula, sin "calco", "sticker" ni usos (termo, notebook, celular…) | `nombres.test.js` | ⬜ |
+| AC-N1 | *(RF-N1)* Los tres diseños de referencia tienen nombre según el orden texto → personaje → personaje+texto → descripción. `frases/25` se llama por su texto, tal como está escrito | Leer sus entradas en el registro | ⬜ |
+| AC-N2 | *(RF-N2)* Ningún nombre publicado tiene más de 50 caracteres, ni "calco", "sticker", "calcomanía" o "diseño", ni termina en `#N` | `nombres.test.js` lo verifica sobre todos los manifests | ⬜ |
+| AC-N3 | *(RF-N3)* Ningún personaje quedó nombrado por adivinanza y ninguna persona real por la cara: los 431 marcados se volvieron a mirar uno por uno | Bitácora de `tasks.md` 1.5 | ⬜ |
+| AC-N4 | *(RF-N4)* Cada diseño con nombre tiene de 1 a 8 tags en minúscula, sin "calco", "sticker" ni usos (termo, notebook, celular…) | `nombres.test.js` | ⬜ |
 | AC-N5 | *(RF-N5)* Cada diseño con nombre tiene `alt` de ≤ 125 caracteres | `nombres.test.js` | ⬜ |
-| AC-N6 | *(RF-N6)* `anime/20` tiene `marca` y `nombreNeutro`; `frases/25` tiene `marca: null` | Registro | ⬜ |
+| AC-N6 | *(RF-N6)* `anime/20` tiene `marca: true`; `flores/109`, `marca: false` | Registro | ⬜ |
 | AC-N7 | *(RF-N7)* Si dos diseños de una categoría comparten nombre, sus URLs son distintas (por el número) | `nombres.test.js`: slugs únicos por categoría | ⬜ |
 | AC-N8 | *(RF-N8)* Ningún nombre, tag, `alt` ni descripción contiene "archivo perfecto" ni las palabras de la guía de copy | `nombres.test.js` + `grep -ri "archivo perfecto" frontend/public/data scripts/data` vacío | ⬜ |
 
@@ -63,15 +63,14 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-G1 | *(RF-G1)* Las propuestas salieron del script, sin escribirlas a mano: cada entrada tiene `modelo` y `propuesto` | Registro | ⬜ |
+| AC-G1 | *(RF-G1)* El registro tiene las 6.757 claves de `nombres.csv`, y cada nombre es el de la lista salvo los `corregido: true` | `informe` + comparación con el CSV | ⬜ |
 | AC-G2 | *(RF-G2)* Ningún diseño `propuesto` o `rechazado` tiene `nombre` en su manifest | `nombres.test.js` | ⬜ |
-| AC-G3 | *(RF-G3)* La planilla exportada muestra la miniatura de cada diseño; una fila corregida entra con `corregido: true` y el texto tal cual | Abrir un CSV del piloto en Sheets; leer una entrada corregida | ⬜ |
-| AC-G4 | *(RF-G4)* Con P-3 = B: una categoría con > 5 % de errores en su muestra no se aprobó sin revisarse entera | Salida de `nombres-revision.mjs informe` | ⬜ |
-| AC-G5 | *(RF-G5)* El OK de Mariano al piloto tiene fecha anterior a la primera corrida fuera del piloto | Bitácora de `tasks.md` + `propuesto` de las entradas | ⬜ |
-| AC-G6 | *(RF-G6)* Volver a correr `nombrar-disenos.mjs --categoria anime --rehacer` no cambia ninguna entrada `aprobada` | `git diff scripts/data/nombres.json` después de correrlo con `--dry` y sin `--forzar` | ⬜ |
-| AC-G7 | *(RF-G7)* Cortar el script durante el sondeo y retomarlo con `--estado <id>` trae los resultados sin pagar de nuevo | Prueba con un lote chico; el id del lote es el mismo | ⬜ |
-| AC-G8 | *(RF-G8)* Con P-4 = A: un diseño agregado a una categoría sin correr el nombrado se publica con URL numérica y `noindex` | Build local con un webp de prueba; inspeccionar su HTML en `dist` | ⬜ |
-| AC-G9 | *(RF-G9)* Corregir un nombre aprobado en el registro y correr `build-catalog` cambia el manifest sin llamar a la API | Prueba con un diseño del piloto | ⬜ |
+| AC-G3 | *(RF-G3)* Se revisaron los 431 marcados y al menos el 10 % del resto, con un mínimo de 5 por categoría | Bitácora de `tasks.md` 1.5 y 1.6 | ⬜ |
+| AC-G4 | *(RF-G4)* Ninguna categoría con más de 5 % de errores en su muestra se aprobó sin revisarse entera | Salida de `nombres.mjs informe` | ⬜ |
+| AC-G5 | *(RF-G5)* Los marcados que no se identificaron tienen un nombre descriptivo aprobado, y Mariano recibió la lista | `informe` + mensaje a Mariano | ⬜ |
+| AC-G6 | *(RF-G6)* Volver a importar el CSV no cambia ninguna entrada aprobada o corregida | `git diff scripts/data/nombres.json` vacío después de `importar` sin `--forzar` | ⬜ |
+| AC-G8 | *(RF-G8)* Un diseño nuevo agregado con `agregar` sale con nombre y URL con nombre en el mismo build; uno sin nombre, con URL numérica y `noindex` | Build local con dos webp de prueba; inspeccionar su HTML en `dist` | ⬜ |
+| AC-G9 | *(RF-G9)* Corregir un nombre aprobado en el registro y correr `build-catalog` cambia el manifest, la URL y el alt | Prueba con un diseño | ⬜ |
 
 ### 1.3 Nombres en pantalla
 
@@ -131,12 +130,13 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 
 | ID | Criterio | Cómo se verifica | Resultado |
 |---|---|---|---|
-| AC-F1 | *(RF-F1)* `frases/25` tiene en el feed el título "{nombre} · Frases"; `anime/20`, "{nombreNeutro} · Anime" (P-2 = B) | `grep` en `meta-catalog.csv` | ⬜ |
+| AC-F1 | *(RF-F1)* `frases/25` tiene en el feed el título "{nombre} · Frases"; `anime/20`, "{nombre} · Anime", con el personaje (P-2) | `grep` en `meta-catalog.csv` | ⬜ |
 | AC-F2 | *(RF-F2)* Las descripciones de dos diseños con nombre son distintas, y cada una incluye su nombre y su categoría | `grep` | ⬜ |
 | AC-F3 | *(RF-F3)* El `link` de `anime/20` es su URL con slug | `grep` | ⬜ |
-| AC-F4 | *(RF-F4)* La columna `id` del CSV es idéntica a la de antes de la Fase E, y el registro de SKUs no cambió | El `diff` de `tasks.md` 9.2 vacío + `git log -- frontend/public/data/skus.json` sin commits de esta spec | ⬜ |
+| AC-F4 | *(RF-F4)* La columna `id` del CSV es idéntica a la de antes de la Fase E, y el registro de SKUs no cambió | El `diff` de `tasks.md` 8.2 vacío + `git log -- frontend/public/data/skus.json` sin commits de esta spec | ⬜ |
 | AC-F5 | *(RF-F5)* Las filas con marca tienen `custom_label_1 = marca_tercero`, y se puede armar un conjunto de productos en Commerce Manager que las excluya | `grep` + 👤 prueba en Commerce Manager | ⬜ |
 | AC-F6 | *(RF-F6)* Ninguna fila de Weed | `grep -c "/weed/" meta-catalog.csv` = 0 | ⬜ |
+| AC-F7 | *(RF-F7)* Entre la salida de los diseños sin marca y la de los de marca pasó una semana sin rechazos nuevos por el título | `tasks.md` 8.4 | ⬜ |
 
 ---
 
@@ -146,12 +146,12 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 |---|---|---|---|
 | ANF-1 | *(RNF-1)* El Home no descarga `buscador.json` al cargar, y su LCP mobile (mediana de 3 Lighthouse) es igual o mejor que el de `tasks.md` 0.8 | Network + Lighthouse antes/después | ⬜ |
 | ANF-2 | *(RNF-2)* El LCP mobile de la ficha de `anime/20` es igual o mejor que el de `/producto/anime/20` antes; CLS ≤ 0,1 | Lighthouse antes/después | ⬜ |
-| ANF-3 | *(RNF-3)* `buscador.json` con el catálogo completo pesa ≤ 150 KB con gzip | `tasks.md` 8.4 | ⬜ |
+| ANF-3 | *(RNF-3)* `buscador.json` con el catálogo completo pesa ≤ 150 KB con gzip | `tasks.md` 2.2 | ⬜ |
 | ANF-4 | *(RNF-4)* Sugerencias con miniatura y resultados sin scroll horizontal a 375 px; targets de 44 px | DevTools, iPhone SE | ⬜ |
 | ANF-5 | *(RNF-5)* Las sugerencias se recorren con flechas y Enter, y un lector de pantalla anuncia cada diseño como opción | Teclado + VoiceOver | ⬜ |
 | ANF-6 | *(RNF-6)* Carrito viejo y links viejos funcionan | AC-P6 + AC-U2 + AC-U6 | ⬜ |
 | ANF-7 | *(RNF-7)* El registro de SKUs no cambió en ninguna fase | `git log --oneline -- frontend/public/data/skus.json` sin commits de esta spec + guardia de `nombres.test.js` | ⬜ |
-| ANF-8 | *(RNF-8)* Ninguna credencial de Claude en el repo, en Netlify ni en el bundle | `grep -rn "sk-ant\|ANTHROPIC" frontend/dist netlify.toml` vacío; Netlify → Environment variables sin variables de Anthropic; `git log -p` de la spec sin claves | ⬜ |
+| ANF-8 | *(RNF-8)* Ninguna credencial nueva en el repo, en Netlify ni en el bundle | Netlify → Environment variables sin cambios; `git log -p` de la spec sin claves | ⬜ |
 | ANF-9 | *(RNF-9)* Sin dependencias nuevas | `git diff origin/main -- package.json frontend/package.json` sin dependencias agregadas | ⬜ |
 | ANF-10 | *(RNF-10)* El deploy tarda como máximo 3 min más que el promedio de `tasks.md` 0.8 | Netlify → Deploys | ⬜ |
 | ANF-11 | *(RNF-11)* Una falla del HTML de fichas o del sitemap no corta el build | AC-S12 | ⬜ |
@@ -165,7 +165,7 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 | Diseño sin nombre aprobado | Como hoy, URL numérica, HTML propio con `noindex`, fuera del sitemap (AC-P4, AC-S8, AC-U5) | ⬜ |
 | Nombre propuesto pero no aprobado | No llega al manifest (AC-G2) | ⬜ |
 | Nombre corregido después de publicado | La URL vieja redirige a la nueva con una 301 (AC-U3); el sitemap y el feed toman el nuevo en el siguiente deploy | ⬜ |
-| El modelo no reconoce al personaje o el texto es ilegible | Descripción o sin propuesta (AC-N3) | ⬜ |
+| No se reconoce al personaje o el texto es ilegible | Descripción (AC-N3) | ⬜ |
 | Carpeta no homogénea (`frases/1`, un monigote) | Nombrado por lo que se ve, no "frase" | ⬜ |
 | Texto en inglés | Transcripto tal cual (`frases/25`) | ⬜ |
 | Dos diseños con el mismo nombre | URLs distintas (AC-N7) | ⬜ |
@@ -179,7 +179,7 @@ con `curl` **contra producción**, después del deploy 2 (`tasks.md` 7.4).
 | Personaje sin diseños | Categorías o la red de siempre (AC-B7) | ⬜ |
 | `buscador.json` no carga | Con `buscador.json` bloqueado en DevTools (Network → Block request URL), el buscador devuelve categorías y no muestra errores | ⬜ |
 | Falla el HTML de fichas en el build | Deploy sigue (AC-S12) | ⬜ |
-| Meta rechaza productos por el título | Esos diseños vuelven al título neutro o al de hoy, mismo SKU (`tasks.md` 9.4) | ⬜ |
+| Meta rechaza productos por el título | Esos diseños vuelven al título de hoy, mismo SKU (`tasks.md` 8.4) | ⬜ |
 | Sección oculta con `HIDDEN_SECTIONS` | Las fichas de calcos no cambian; `/personalizados` sigue respetando su interruptor (REG-9) | ⬜ |
 
 ---
@@ -287,10 +287,10 @@ La feature está terminada **solo** cuando todo esto es cierto:
 - [ ] Los comentarios explican el **por qué**, con la densidad del repo
 
 ### Datos
-- [ ] El catálogo completo pasó por el nombrado y la revisión de P-3 (lo que
-      quede sin nombre está listado, con el motivo)
+- [ ] El catálogo completo pasó por la revisión de RF-G3 y RF-G4 (lo que quede sin
+      nombre está listado, con el motivo)
 - [ ] El registro de SKUs no cambió (ANF-7)
-- [ ] El feed de Meta regenerado en sus dos pasos (`tasks.md` 9.2 y 9.5)
+- [ ] El feed de Meta regenerado en sus dos pasos (`tasks.md` 8.2 y 8.5)
 
 ### Seguridad
 - [ ] Ninguna credencial en el frontend, el bundle, el repo ni Netlify (ANF-8)
@@ -303,9 +303,9 @@ La feature está terminada **solo** cuando todo esto es cierto:
       anotan cuando llegan, pero **no** bloquean el cierre
 
 ### Documentación
-- [ ] `docs/analytics.md`, `docs/architecture.md`, `docs/database.md` y
-      `docs/integrations.md` actualizados (`tasks.md` Fase 11)
-- [ ] 018 en `DISCARDED` y 046 sin los RF de nombres (P-7)
+- [ ] `docs/analytics.md`, `docs/architecture.md` y `docs/database.md`
+      actualizados (`tasks.md` Fase 10)
+- [x] 018 en `DISCARDED` y 046 sin los RF de nombres (P-7)
 
 ### Proceso
 - [ ] `tasks.md` con todos los pasos marcados

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `018-nombres-de-disenos` |
-| **Estado** | `DRAFT` |
+| **Estado** | `DISCARDED` — absorbida por la [`048`](../048-nombres-buscables/requirements.md) |
 | **Requirements** | [`requirements.md`](requirements.md) |
 
 ---

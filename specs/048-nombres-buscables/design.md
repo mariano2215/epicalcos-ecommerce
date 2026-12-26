@@ -4,13 +4,12 @@
 |---|---|
 | **Spec** | `048-nombres-buscables` |
 | **Requirements** | [`requirements.md`](requirements.md) |
-| **Fecha** | 15/12/2026 |
+| **Fecha** | 15/12/2026 · actualizado el 26/12/2026 con las decisiones de Mariano |
 | **Estado** | `READY FOR REVIEW` — ⛔ no autoriza la implementación |
 
-> **Este documento define CÓMO se implementará.** Está escrito con las
-> recomendaciones de `requirements.md` §0 (P-1 = A, P-2 = B, P-3 = B, P-4 = A,
-> P-5 = Opus 5.5). Si alguna cambia, se ajusta acá antes de implementar. Las
-> secciones que dependen de cada decisión lo dicen.
+> **Este documento define CÓMO se implementará.** Está escrito con las decisiones
+> de Mariano del 26/12/2026 (`requirements.md` §0): URLs con nombre, nombre propio
+> también en Meta, revisión a cargo de Claude, y nombrado en sesión, sin API.
 
 ---
 
@@ -38,7 +37,8 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 | H-16 | Los links a fichas se arman en `StickerCard.jsx:41`, `Producto.jsx:214,217,422`, `seo.js:103` y el feed. `popupEstado.js` guarda rutas de ficha en `localStorage` (`/producto/boca/3`) | — |
 | H-17 | El buscador del Home ya es un combobox accesible (`role="combobox"`, `listbox`, `option`) | `components/BuscadorCalcos.jsx:142-161` |
 | H-18 | El término de búsqueda viaja al `dataLayer` sin recorte (`trackSearch`, `trackSearchNoResults`) | `lib/analytics.js:484-494` |
-| H-19 | Specs previas: **018** (`DRAFT`, 7/9/2026) diseñó el registro `nombres.json`, el script con la API y el piloto, y decidió no cambiar URLs. **046** (`READY FOR REVIEW`) pidió nombres para 300 diseños, "sin marcas ajenas". Ninguna está implementada (no existe `nombres.json`) | `specs/018-*`, `specs/046-*` |
+| H-19 | Specs previas: **018** (7/9/2026) diseñó el registro `nombres.json` y decidió no cambiar URLs. **046** pidió nombres para 300 diseños, "sin marcas ajenas". Ninguna se implementó (no existe `nombres.json`). Desde el 26/12/2026 la 018 está en `DISCARDED` y la 046 ya no incluye nombres | `specs/018-*`, `specs/046-*` |
+| H-20 | **Los nombres ya existen** (26/12/2026): `nombres.csv`, en esta carpeta, con las 6.757 claves. Medido: máximo 50 caracteres, ningún slug vacío, 137 nombres de una palabra y 598 de más de seis, 4.839 nombres distintos, 94 copias y 431 `revisar`. La columna `nombre` termina en ` #N`, el número en la categoría: hay que sacarlo al importar | `specs/048-nombres-buscables/nombres.csv` |
 
 **Comentarios que esta spec contradice, y por qué ya no aplican:**
 - `generate-sitemap.mjs:7` ("los productos no se incluyen todavía… thin
@@ -47,7 +47,7 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 - `searchCatalog.js:160` ("no hay forma de matchear un diseño suelto"): ahora
   la hay. El comentario se reescribe, no se borra: sigue siendo cierto para los
   diseños sin nombre.
-- La decisión RN-2 de la 018 ("las URLs no cambian") la revisa P-1. Ver
+- La decisión RN-2 de la 018 ("las URLs no cambian") la revirtió P-1. Ver
   `requirements.md` §0.
 
 ---
@@ -55,16 +55,15 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 ## 1. Arquitectura propuesta
 
 ```
- frontend/public/stickers/<cat>/<n>.webp
-              │
-              ▼
- scripts/nombrar-disenos.mjs ──(Claude API · Message Batches · fetch)──┐
-              │                                                         │
-              ▼                                                         │
- scripts/data/nombres.json   ◄── propuestas (estado: propuesto) ◄───────┘
-   (registro, fuente de verdad, NO publicado)
-              │  scripts/nombres-revision.mjs exportar → CSV → Google Sheets
-              │  (revisión humana)                   importar ← CSV ←┘
+ specs/048-nombres-buscables/nombres.csv      frontend/public/stickers/<cat>/<n>.webp (nuevos)
+   (los 6.757, una sola vez)                    │  Claude mira cada imagen en la sesión
+              │                                 │
+              ▼                                 ▼
+ scripts/nombres.mjs  importar            scripts/nombres.mjs  agregar
+              │  deriva tags, alt y marca       │
+              ▼                                 ▼
+ scripts/data/nombres.json   (estado: propuesto; registro, NO publicado)
+              │  scripts/nombres.mjs muestra → láminas imagen + nombre → revisa Claude
               ▼
  scripts/data/nombres.json   (estado: aprobado)
               │
@@ -79,7 +78,7 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
                            → dist/categoria/<cat>.html             (72 categorías)
                            → dist/personalizados.html              (como hoy)
  ──────────────────────────────────── runtime ────────────────────────────────────
-  /producto/anime/goku-super-saiyajin-20  → archivo estático (CDN)       200
+  /producto/anime/goku-nino-silueta-…-20  → archivo estático (CDN)       200
   /producto/anime/20  (sin archivo)        → regla /producto/* → function ficha → 301
   SPA: tarjetas/ficha leen nombre del manifest; el buscador baja buscador.json al usarse
 ```
@@ -89,18 +88,19 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 | # | Decisión | Alternativa descartada | Por qué |
 |---|---|---|---|
 | D-1 | **Registro aparte** `scripts/data/nombres.json`, con clave `"<cat>/<num>"` (la misma de `skus.json`) | Escribir los nombres directo en `public/data/<cat>.json` | `build-catalog` pisa el manifest entero en cada corrida (H-6). Es el mismo accidente que casi le pasa a los SKUs |
-| D-2 | El registro vive **fuera de `public/`** | Al lado de `skus.json` | Tiene propuestas sin aprobar, confianza y una lista "diseño → marca de quién", y nada de eso tiene por qué ser público. Al manifest llega solo lo aprobado y visible: nombre, slug, tags y alt |
+| D-2 | El registro vive **fuera de `public/`** | Al lado de `skus.json` | Tiene propuestas sin aprobar y qué diseños muestran una marca ajena, y nada de eso tiene por qué ser público. Al manifest llega solo lo aprobado y visible: nombre, slug, tags y alt |
 | D-3 | **Slug derivado del nombre + número al final**, calculado en `build-catalog` y guardado en el manifest | Slug sin número; slug guardado en el registro | Con el número, la URL es única aunque se repita el nombre, y un nombre corregido no rompe el link viejo: se resuelve por el número y se redirige (RF-U3). Calcularlo en el build deja una sola fuente: la function y el front leen `item.slug` y no necesitan un espejo del slugify (H-15) |
 | D-4 | **HTML estático por ficha y por categoría en el postbuild**, con `prerenderRuta()` (H-3) | (a) No prerenderizar: Google ejecuta JS; (b) Netlify Function que arma el HTML en cada pedido; (c) Edge Function | (a) Google renderiza JS, pero el HTML inicial declara canonical = Home, y Google puede quedarse con esa señal ("Duplicada: Google eligió otra canónica"). Además, WhatsApp, Instagram y el rastreador de Meta no corren JS. (b) Arranque en frío de 200-500 ms en la página donde aterrizan los anuncios. (c) Es un runtime nuevo (Deno) que no se puede probar acá: `netlify dev` no corre (H-14). Queda como alternativa si el deploy se vuelve lento (§5.4) |
 | D-5 | **Una sola regla** `/producto/*  /.netlify/functions/ficha  200`, que Netlify solo aplica cuando **no** hay archivo (regla no forzada) | 6.757 reglas `301`, escritas en los dos archivos | 13.500 líneas espejadas a mano, una regla nueva por cada diseño y por cada corrección de nombre. Con una regla, el archivo estático manda, y la function solo atiende lo que no existe: URLs viejas, nombres viejos y números borrados |
 | D-6 | **Índice del buscador aparte** (`buscador.json`), descargado la primera vez que alguien usa el buscador | Hornearlo en el bundle | Son ~140 KB comprimidos sobre un Home que es eager por LCP (regla 12). Así el Home no paga nada |
-| D-7 | **Revisión en Google Sheets** por CSV, con `=IMAGE()` | Una página de revisión propia; revisar en una sesión de Claude | La planilla ya es la herramienta de Mariano (pestaña PEDIDOS). Sirve en el celular y la puede usar otra persona del equipo. No hay que construir ni mantener nada |
-| D-8 | La API se llama con **`fetch` nativo** (Node 20) y la **Message Batches API** | SDK oficial `@anthropic-ai/sdk` como devDependency del script | Regla 10: el stack del servidor es deliberadamente chico, y la 018 ya había elegido `fetch`. El SDK daría reintentos y tipos, pero acá son ~200 líneas sin streaming ni herramientas. Si Mariano prefiere el SDK, es una devDependency que no entra al bundle (anotarlo en §11 al cambiarlo) |
+| D-7 | **Revisión en la sesión**, sobre láminas con la imagen y el nombre al lado (P-3) | Planilla en Google Sheets con `=IMAGE()`; página de revisión propia | Revisa Claude: la planilla era para que revisara una persona. Mariano corrige diciéndolo, y Claude lo aplica con `corregir` |
+| D-8 | **Nombrado en la sesión, sin API** (P-4, P-5) | Message Batches API (~US$ 25 el catálogo) | El catálogo ya está nombrado (H-20) y los diseños nuevos los sube Mariano en una sesión con Claude. Sin credenciales, sin costo por lote y sin código que mantener |
 | D-9 | Las fichas **sin** nombre se generan igual, pero con `noindex,follow` | No generarlas; indexarlas todas | No generarlas deja esas URLs con el canonical del Home (H-1). Indexar 6.757 páginas casi idénticas le resta calidad al sitio |
 | D-10 | Las copias (H-12) llevan **canonical al original** | `noindex` en la copia | El canonical concentra señales en una URL y deja que la copia siga sirviendo a quien llega por la otra categoría |
 | D-11 | Sitemap partido: `sitemap.xml` pasa a índice, con `sitemap-paginas.xml` y `sitemap-fichas.xml` | Un solo archivo | Search Console informa enviadas e indexadas **por archivo**: es la métrica principal de §11 |
 | D-12 | El HTML de la ficha trae los datos del diseño (`<script type="application/json" id="ficha-datos">`) y `Producto` arranca con eso | Que `Producto` siga esperando el manifest | Sin la semilla, la imagen del HTML estático desaparece detrás del esqueleto de carga y vuelve a aparecer: un salto visible justo en la página de aterrizaje de los anuncios (RF-S13) |
-| D-13 | En el feed, título **neutro** para los diseños con marca ajena (P-2 = B) y `custom_label_1` con `marca_tercero`/`propio` | Un solo título | Ver P-2. La etiqueta permite excluir esos productos de una campaña sin tocar el feed |
+| D-13 | En el feed, **el mismo nombre que en la tienda** (P-2) y `custom_label_1` con `marca_tercero`/`propio` | Nombre neutro en Meta | Decisión de Mariano. La etiqueta permite excluir los de marca de una campaña sin tocar el feed, y el orden de publicación de §9 acota el riesgo |
+| D-14 | **Tags y alt derivados** del nombre y la categoría, con una tabla de sinónimos y correcciones a mano | Escribirlos mirando cada imagen | El nombre ya dice qué se ve. Volver a mirar 6.757 imágenes para un alt un poco más rico no cambia el buscador, y se puede mejorar por diseño más adelante |
 
 ---
 
@@ -110,8 +110,8 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 
 | Archivo | Responsabilidad |
 |---|---|
-| `scripts/nombrar-disenos.mjs` | Arma los lotes, los manda a la Message Batches API, valida y escribe propuestas en el registro. Flags: `--categoria`, `--limite`, `--rehacer`, `--modelo`, `--dry`, `--estado` (para retomar un lote) |
-| `scripts/nombres-revision.mjs` | `exportar [--categoria x] [--solo-revision]` → CSV para Sheets; `importar archivo.csv` → aplica las decisiones al registro; `informe` → conteos por estado y por categoría |
+| `scripts/nombres.mjs` | Todo lo del registro (§7): `importar`, `agregar`, `muestra`, `aprobar`, `corregir` e `informe`. Con `--dry` no escribe |
+| `scripts/data/sinonimos.json` | Tabla para los tags: `"gato": ["gatito","michi"]`, `"termo"` no va (es un uso). Se amplía sin tocar código |
 | `scripts/data/nombres.json` | Registro (§3.1). Se commitea |
 | `frontend/src/lib/nombreDiseno.js` | Puro, sin DOM, corre en Node y en el navegador: `slugDiseno(nombre)`, `numDeId(id)`, `tituloDiseno(item, categoria)`, `nombreLinea(item, categoria)`, `urlFicha(cat, item)`, `parseFicha(param)` |
 | `frontend/src/lib/nombreDiseno.test.js` | Slug (acentos, ñ, emojis, largo, vacío), fallback sin nombre, parseo de `slug-20` / `20` / `goku-20/` |
@@ -130,7 +130,7 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 | Archivo | Cambio | Riesgo |
 |---|---|---|
 | `scripts/build-catalog.mjs` | Mezcla los aprobados del registro (`nombre`, `slug`, `tags`, `alt`) en cada manifest, junto al bloque que preserva `sku`. Escribe `buscador.json` | 🟡 genera los datos que lee todo el sitio |
-| `scripts/build-meta-feed.mjs` | `title`, `description` y `link` por diseño. `custom_label_0` = tipo y `custom_label_1` = marca. **El cálculo de SKU no se toca** | 🔴 feed vivo en Meta; mitigado por el test de SKUs (§9) |
+| `scripts/build-meta-feed.mjs` | `title`, `description` y `link` por diseño. `custom_label_1` = marca. **El cálculo de SKU no se toca** | 🔴 feed vivo en Meta; mitigado por el test de SKUs (§9) |
 | `scripts/generate-sitemap.mjs` | Índice + dos sitemaps. Las fichas con nombre aprobado y canónicas van con `<image:image>` y `<lastmod>` | 🟢 |
 | `scripts/prerender.mjs` | Pasa a una lista de rutas (patrón de la 034, H-4) con fichas y categorías. Escribe la semilla de D-12. try/catch **por bloque** | 🟡 |
 | `frontend/src/lib/seo.js` | `productJsonLd` acepta `url` y `sku` explícitos. Lo importa **solo** `Producto.jsx` (`grep -rn productJsonLd frontend/src`) | 🟢 |
@@ -144,7 +144,7 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 | `frontend/src/lib/searchCatalog.js` | Solo se reescribe el comentario de `suggest()` (H-7). El motor de categorías no cambia | 🟢 |
 | `frontend/src/lib/analytics.js` | `trackSearchResultsView(term, resultsCount, origen, resultsDesigns = 0)` | 🟡 módulo compartido (abajo) |
 | `netlify.toml` **y** `frontend/public/_redirects` | La regla `/producto/*  /.netlify/functions/ficha  200`, después de los `/api/*` y antes del fallback del SPA, en **los dos** | 🟡 H-14 |
-| `docs/analytics.md`, `docs/architecture.md`, `docs/database.md`, `docs/integrations.md` | Parámetros nuevos, prerender de fichas, registro de nombres y API de Claude (solo local) | 🟢 |
+| `docs/analytics.md`, `docs/architecture.md`, `docs/database.md` | Parámetros nuevos, prerender de fichas y registro de nombres | 🟢 |
 
 ### ⚠️ Módulos compartidos
 
@@ -152,8 +152,8 @@ Leído sobre `origin/main` en `05799dc8` (15/12/2026).
 |---|---|---|
 | `frontend/src/config/pricing.js` | **No.** `fichaEstatica.js` lo **lee** (`ESCALERA[0].unitario`, `MINIMO_CALCOS`, `SIZES`), como ya hace `personalizadosEstatico.js` | — |
 | `frontend/src/config/site.js` | **No.** Se lee `site.url` y `site.name` | — |
-| `frontend/src/context/CartContext.jsx` | **No.** La línea sigue armándose con `sticker.name`. Lo que cambia es el `name` que le pasan los llamadores: `nombreLinea()` = "Goku Super Saiyajin · Anime #20". Así el pedido conserva la referencia (H-10, P-6) sin tocar el módulo | — |
-| `netlify/functions/lib/pricing.js` | **No.** El título de la línea no participa del precio (H-11). "Goku Super Saiyajin · Anime #20 · 6 cm" son 37 caracteres, contra un tope de 150 | — |
+| `frontend/src/context/CartContext.jsx` | **No.** La línea sigue armándose con `sticker.name`. Lo que cambia es el `name` que le pasan los llamadores: `nombreLinea()` = "Goku Niño Silueta Dragon Ball · Anime #20". Así el pedido conserva la referencia (H-10, P-6) sin tocar el módulo | — |
+| `netlify/functions/lib/pricing.js` | **No.** El título de la línea no participa del precio (H-11). Con el nombre más largo (50) y la categoría más larga queda por debajo de 100 caracteres, contra un tope de 150 | — |
 | `frontend/src/lib/analytics.js` | **Sí**: un parámetro opcional con default en `trackSearchResultsView`. Los llamadores actuales no cambian | `BuscadorCalcos.jsx` (único llamador de esa función) |
 
 Comandos usados:
@@ -174,22 +174,19 @@ grep -rn "/producto/" frontend/src netlify/functions
   "_meta": {
     "version": 1,
     "descripcion": "Nombres de diseño. Clave = \"<cat>/<num>\" (la de skus.json). Fuente de verdad: los manifests se regeneran desde acá. Solo lo aprobado se publica.",
-    "generadoPor": "scripts/nombrar-disenos.mjs + scripts/nombres-revision.mjs",
-    "actualizado": "2026-12-20"
+    "generadoPor": "scripts/nombres.mjs",
+    "actualizado": "2026-12-28"
   },
   "disenos": {
     "anime/20": {
       "estado": "aprobado",
-      "nombre": "Goku Super Saiyajin",
-      "tags": ["goku", "dragon ball", "saiyajin", "pelo dorado"],
-      "alt": "Calco de Goku Super Saiyajin con el pelo dorado y el puño en alto",
-      "marca": "Dragon Ball",
-      "nombreNeutro": "Guerrero de pelo dorado",
-      "tipo": "personaje",
-      "confianza": 0.93,
-      "modelo": "claude-opus-5-5",
-      "propuesto": "2026-12-18",
-      "revisado": "2026-12-20",
+      "nombre": "Goku Niño Silueta Dragon Ball",
+      "tags": ["anime", "goku", "dragon ball", "dbz"],
+      "alt": "Calco de Goku Niño Silueta Dragon Ball, categoría Anime",
+      "marca": true,
+      "revisar": false,
+      "propuesto": "2026-12-26",
+      "revisado": "2026-12-28",
       "corregido": false
     }
   }
@@ -197,25 +194,29 @@ grep -rn "/producto/" frontend/src netlify/functions
 ```
 
 - `estado`: `propuesto` · `aprobado` · `rechazado`. Una clave que no está es un
-  diseño sin propuesta.
-- `tipo`: `texto` · `personaje` · `personaje+texto` · `descriptivo`
-  (RF-N1). `marca` es `null` si el diseño no muestra nada de terceros.
-- `problemas` (opcional): lo que la validación automática encontró (§7.4).
+  diseño sin nombre.
+- `nombre` va **sin** el `#N` (P-6): el número ya es la clave y se agrega al
+  mostrar.
+- `marca`: `true` si muestra un personaje, logo, club, artista o marca de un
+  tercero. Se deriva de la categoría (§7.2) y se corrige por diseño.
+- `revisar`: `true` en los 431 que no se pudieron identificar. Informativo una
+  vez aprobados: sirve para listárselos a Mariano.
+- `problemas` (opcional): lo que la validación automática encontró (§7.3).
   Fuerza la revisión.
 - `copiaDe` (opcional): clave del original, en las copias de `duplicados.json`
-  (§7.1). La entrada se copia del original y se actualiza si el original cambia.
+  (§7.2). La entrada se copia del original y se actualiza si el original cambia.
 - Se escribe con archivo temporal + `rename`. Un corte a mitad de una corrida no
   deja un JSON roto.
-- Peso estimado con el catálogo completo: ~2,5 MB. Está fuera de `public/`, así
+- Peso estimado con el catálogo completo: ~2 MB. Está fuera de `public/`, así
   que no se publica ni pesa en el sitio.
 
 ### 3.2 Manifest, después — `public/data/<cat>.json`
 
 ```json
 {"id":"anime-20","file":"/stickers/anime/20.webp","sku":"000020","stock":50,
- "nombre":"Goku Super Saiyajin","slug":"goku-super-saiyajin",
- "tags":["goku","dragon ball","saiyajin","pelo dorado"],
- "alt":"Calco de Goku Super Saiyajin con el pelo dorado y el puño en alto"}
+ "nombre":"Goku Niño Silueta Dragon Ball","slug":"goku-nino-silueta-dragon-ball",
+ "tags":["anime","goku","dragon ball","dbz"],
+ "alt":"Calco de Goku Niño Silueta Dragon Ball, categoría Anime"}
 ```
 
 Los cuatro campos son **opcionales**: un diseño sin nombre aprobado queda como
@@ -226,11 +227,11 @@ descarga solo al entrar a esa categoría.
 ### 3.3 Índice del buscador — `public/data/buscador.json`
 
 ```json
-{"v":1,"c":{"anime":[[20,"Goku Super Saiyajin","goku dragon ball saiyajin pelo dorado","000020"], …], …}}
+{"v":1,"c":{"anime":[[20,"Goku Niño Silueta Dragon Ball","anime dbz","000020"], …], …}}
 ```
 
 Agrupado por categoría para no repetir el slug. Por fila: número, nombre, tags
-unidos y SKU (para el "agregar" rápido de los resultados con su `catalogSku`, de
+que no estén ya en el nombre y SKU (para el "agregar" rápido de los resultados con su `catalogSku`, de
 modo que Meta matchee el `AddToCart`). La miniatura y la URL se derivan:
 `/stickers/{cat}/{n}.webp` y `urlFicha()`. **Solo** diseños aprobados.
 Estimado con el catálogo completo: ~600 KB sin comprimir, ~140 KB con gzip
@@ -366,7 +367,7 @@ Por lo mismo que en la 023 (D-8): con una carpeta, Netlify puede normalizar
 | Archivos | 6.757 fichas + 72 categorías | log del prerender |
 | Peso | ~9 KB por ficha (index.html medido: 6,5 KB + ~2,5 KB de cuerpo) → ~62 MB | `du -sh dist/producto` |
 | Tiempo de generación | < 5 s (string replace puro) | log |
-| Subida en cada deploy | **Todas** las fichas cambian en cada build, porque el hash de los assets está en cada archivo. Netlify sube solo lo que cambió, pero acá cambian todas | duración del deploy en Netlify, antes y después (tasks 3.9) |
+| Subida en cada deploy | **Todas** las fichas cambian en cada build, porque el hash de los assets está en cada archivo. Netlify sube solo lo que cambió, pero acá cambian todas | duración del deploy en Netlify, antes y después (tasks 7.5) |
 
 ### 5.4 Alternativa si el deploy se vuelve lento (RNF-10)
 
@@ -417,7 +418,7 @@ GET /producto/:cat/:param            (cualquier otro método → 405)
 - **Bucle imposible:** el paso 4 solo redirige a `urlFicha()` de un diseño que
   existe. Si esa URL tampoco tiene archivo, el paso 5 la sirve con 200 en vez de
   volver a redirigir.
-- Log: `[ficha] 301 /producto/anime/20 → …/goku-super-saiyajin-20` y
+- Log: `[ficha] 301 /producto/anime/20 → …/goku-nino-silueta-dragon-ball-20` y
   `[ficha] shell …` (este avisa que falta el archivo). Sin query string en el log.
 
 Regla, en **los dos** archivos, antes del `/*`:
@@ -433,145 +434,82 @@ viejo guardado en el navegador termina en la misma URL.
 
 ---
 
-## 7. Pipeline de nombrado
+## 7. Registro de nombres — `scripts/nombres.mjs`
 
-### 7.1 `scripts/nombrar-disenos.mjs`
+Un solo script sin red ni credenciales. Escribe `scripts/data/nombres.json`.
 
-1. Lee los manifests y elige las claves sin entrada en el registro (o
-   `rechazado`/`propuesto` con `--rehacer`). **Nunca** toca un `aprobado` salvo
-   con `--rehacer --forzar` y una lista explícita de claves (RF-G6).
-   Las copias de `duplicados.json` (H-12) **no** se mandan a la API: cuando el
-   original queda `aprobado`, `nombres-revision.mjs importar` le copia la
-   entrada a la copia (con `copiaDe: "anime/54"`). Mismo dibujo, mismo nombre,
-   y 94 diseños menos para pagar y revisar.
-2. Un request por diseño, con `custom_id` = id del manifest (`anime-20`, que
-   cumple `^[a-zA-Z0-9_-]{1,64}$`). La imagen se lee **del disco**
-   (`public/stickers/…webp`, base64, `image/webp`): no baja nada de internet.
-3. **Lotes de ≤ 2.000 requests.** Un webp de 600 px pesa ~20 KB, o sea ~27 KB en
-   base64: 2.000 son ~55 MB, lejos del tope de 256 MB por lote. El catálogo
-   entero son 4 lotes.
-4. `POST /v1/messages/batches`, sondeo de `processing_status` cada 60 s hasta
-   `ended`, y descarga de `results_url` (JSONL). Los resultados llegan en
-   cualquier orden: se indexan por `custom_id`. El id del lote se guarda en
-   `scripts/data/nombres-lotes.json` para retomar con `--estado <id>` si se
-   corta (RF-G7).
-5. Cada resultado `succeeded` se valida (§7.4) y entra como `propuesto`.
-   `errored`, `expired` o `stop_reason: "refusal"` dejan el diseño sin propuesta
-   y se listan al final.
+### 7.1 Comandos
 
-### 7.2 El request
+| Comando | Qué hace |
+|---|---|
+| `importar <csv>` | Carga la lista de H-20 como `propuesto`. **Nunca** toca una entrada `aprobado` o `corregido`, salvo `--forzar anime/20,anime/22` (RF-G6) |
+| `agregar <json>` | Lo mismo para diseños nuevos, desde `{"anime/119": "Nombre"}`. Si la clave ya tiene nombre aprobado, avisa y no la pisa |
+| `muestra` | Arma la lista de RF-G3: los `revisar`, los que tienen `problemas` y el 10 % al azar del resto (mínimo 5 por categoría), con semilla fija. Con `--categoria x` lista la categoría entera |
+| `corregir <clave> "<nombre>"` | Cambia el nombre, vuelve a derivar slug, tags y alt, y marca `corregido: true` |
+| `aprobar` | Pasa a `aprobado`. Exige el resultado de la muestra por categoría: con más de 5 % de errores se niega y pide la categoría entera (RF-G4) |
+| `informe` | Conteo por estado y categoría, % de error de la muestra y los `revisar` que quedan |
 
-```js
-{
-  model: MODELO,                       // P-5: 'claude-opus-5-5' por defecto
-  max_tokens: 2000,
-  output_config: {
-    effort: 'low',                     // Opus 5.5 no permite apagar el thinking; low lo acota
-    format: { type: 'json_schema', schema: SCHEMA }
-  },
-  system: [{ type: 'text', text: REGLAS, cache_control: { type: 'ephemeral' } }],
-  messages: [{ role: 'user', content: [
-    { type: 'image', source: { type: 'base64', media_type: 'image/webp', data } },
-    { type: 'text', text: `Carpeta: ${categoria}. Puede no ser homogénea: nombrá lo que ves.` }
-  ]}]
-}
-```
+`importar` y `agregar` sacan el ` #N` final del nombre y verifican que ese número
+sea el de la clave. Si no coincide, frenan: una fila corrida le pondría a cada
+diseño el nombre del de al lado.
 
-`SCHEMA` (con `additionalProperties: false` y todos los campos en `required`):
-`nombre` (string), `tags` (array de 3 a 8 strings), `alt` (string), `tipo`
-(enum), `marca` (string o null), `nombreNeutro` (string o null), `textoVisible`
-(string o null) y `confianza` (número de 0 a 1).
+### 7.2 Lo que se deriva
 
-`REGLAS` es el system prompt. Se escribe en `scripts/nombrar-disenos.mjs` como
-texto, en español, con: las reglas RF-N1 a RF-N6 y RF-N8, los siete ejemplos
-reales de calibración de la 018 (§1: `frases/25` Positive energy, `frases/60`
-Choose happy, `frases/1` monigote con dos "peace", `anime/4` Majin Buu,
-`anime/50` Mudkip drink more water, `pixar/1` Sulley y Boo en crayón, `aura/1`),
-y la instrucción explícita de bajar la `confianza` y describir en vez de nombrar
-cuando el personaje no es seguro. Es idéntico en todos los requests, así que se
-cachea.
+- **`tags`**: la categoría y sus alias (`aliases.json`), y los sinónimos de cada
+  palabra del nombre (`sinonimos.json`). Sin stopwords ni usos (§8.2), hasta 8.
+- **`alt`**: `Calco de {nombre}, categoría {categoría}`. Si el nombre ya contiene
+  la categoría, va sin el final.
+- **`marca`**: por categoría (`disney`, `nike`, `boca-juniors`, `taylor-swift`…
+  → `true`; `flores`, `frases`, `mandalas`… → `false`), más una lista de términos
+  para las categorías mixtas (`memes`, `frases`, `aesthetic`, `vsco`, `verano`…:
+  "Dragon Ball", "Starbucks", "Snoopy"…). Ante la duda, `true`: lo peor que pasa
+  es que ese título llegue a Meta una semana después.
+- **Copias** (H-12): heredan la entrada del original, con `copiaDe`.
 
-**Sin `fallbacks`:** la Batches API no acepta el parámetro. Un rechazo deja el
-diseño sin propuesta (7.1.5), que es el estado de hoy.
-
-### 7.3 Credenciales y costo
-
-- **Credencial solo local:** `ant auth login` en la máquina de Mariano (el script
-  pide el token con `ant auth print-credentials --access-token` y lo manda como
-  `Authorization: Bearer`), o `ANTHROPIC_API_KEY` exportada (`x-api-key`). Sin
-  ninguna de las dos, el script corta antes de leer una imagen y dice cómo
-  configurarla. **No** es una `VITE_*`, no va a Netlify ni se commitea.
-- **Costo estimado:** ~480 tokens de imagen (600×600 / 750) + ~80 de texto por
-  diseño, y ~250 de salida con el thinking en `low`. El system prompt va
-  cacheado. Para el catálogo entero son ~3,8 M de entrada y ~1,7 M de salida:
-
-| Modelo | Precio por millón (entrada / salida) | Sin lote | **En lote (−50 %)** |
-|---|---|---|---|
-| Claude Opus 5.5 `claude-opus-5-5` | $4 / $20 | ~US$ 49 | **~US$ 25** |
-| Claude Sonnet 5.5 `claude-sonnet-5-5` | $2 / $10 | ~US$ 25 | ~US$ 12 |
-| Claude Haiku 5.5 `claude-haiku-5-5` | $0,10 / $0,50 | ~US$ 1,2 | ~US$ 0,6 |
-
-La 018 midió ~497 tokens por imagen sobre 400 diseños reales, lo que confirma la
-estimación. El piloto mide el costo real con `usage` (tasks 1.6) **antes** de
-correr el resto.
-
-### 7.4 Validación automática (antes de entrar al registro)
+### 7.3 Validación automática
 
 | Regla | Si falla |
 |---|---|
-| Nombre de 2 a 6 palabras y ≤ 50 caracteres | `problemas: ['largo']` |
-| Sin "calco", "sticker", "calcomanía" ni "diseño" en el nombre | Se limpia y se anota |
+| Nombre no vacío y ≤ 50 caracteres | `problemas: ['largo']` |
+| Sin "calco", "sticker", "calcomanía", "diseño" ni ` #N` | `problemas: ['palabra']` |
 | Sin las palabras prohibidas del copy (RF-N8) en ningún campo | `problemas: ['copy']` |
-| Que no empiece con la categoría | Se limpia |
-| 3 a 8 tags, sin stopwords ni usos (§8.2) | Se filtran; si quedan menos de 3, `problemas: ['tags']` |
-| `alt` ≤ 125 caracteres | Se recorta en la última palabra |
 | `slugDiseno(nombre)` no vacío | `problemas: ['slug']` |
-| JSON inválido o fuera del schema | No entra. El diseño queda sin propuesta |
+| `alt` ≤ 125 caracteres y entre 1 y 8 tags | `problemas: ['derivado']` |
+| La clave existe como imagen y no falta ninguna | El comando frena y lista las que sobran o faltan |
 
-### 7.5 Revisión — `scripts/nombres-revision.mjs`
+### 7.4 Revisión (P-3)
 
-**Exportar** genera un CSV por categoría con estas columnas: `clave`, `imagen`
-(`=IMAGE("https://epicalcos.com/.netlify/images?url=/stickers/anime/20.webp&fm=jpg&w=200")`,
-en JPG porque no está claro que Sheets muestre WebP), `nombre`, `tags`, `alt`,
-`marca`, `nombre_neutro`, `confianza`, `problemas`, `decision`,
-`nombre_corregido`, `tags_corregidos`, `alt_corregido`.
+La hace Claude en la sesión: arma láminas con la imagen y el nombre propuesto (en
+la carpeta temporal, no en el repo) y compara una por una.
 
-Con `--solo-revision` (P-3 = B) exporta: **todo** el piloto; todos los que tienen
-`marca`, `tipo` personaje, `confianza < 0,8` o `problemas`; y una muestra del
-10 % del resto, con semilla fija (el mismo CSV si se vuelve a correr).
+- **Los 431 `revisar`**: si la imagen da una pista que se pasó por alto (texto,
+  número, escudo), se corrige. Si no, queda el nombre descriptivo. **Nunca se
+  identifica a una persona real solo por la cara** (RF-N3).
+- **La muestra**: cuenta como error un personaje, equipo o texto equivocado. No
+  cuenta un nombre correcto que se podría redactar mejor.
 
-**Importar** lee el CSV que se descarga de Sheets. El parser de CSV es propio
-(~40 líneas: comillas y saltos de línea dentro de comillas), sin dependencia.
-- `decision` vacía u `ok` → `aprobado`; `corregir` → toma los campos
-  `*_corregido` y queda `aprobado` con `corregido: true`; `rechazar` →
-  `rechazado` (queda sin nombre).
-- **Compuerta de la muestra (RF-G4):** si en la muestra de una categoría hay más
-  de 5 % de `corregir`/`rechazar`, los no revisados de esa categoría **no** se
-  aprueban, y el script dice "Anime: 9 % de errores en la muestra → exportá la
-  categoría entera". Si la muestra pasa, los no exportados con confianza ≥ 0,8 y
-  sin marca se aprueban solos.
+**Límite conocido:** revisa el mismo que nombró, así que un error de criterio se
+puede repetir. Por eso la muestra se mira de nuevo desde la imagen, y cualquier
+nombre se corrige después sin romper links (RF-U3).
 
-**Informe** muestra, por categoría: sin propuesta, propuestos, aprobados y
-rechazados, y el % de corrección de la muestra.
+### 7.5 Diseños nuevos (P-4)
 
-### 7.6 Diseños nuevos (P-4 = A)
-
-El orden del pipeline del catálogo pasa a ser:
+Mariano pasa las imágenes en una sesión. El orden del pipeline queda:
 
 ```bash
 node scripts/import-catalogo-completo.mjs
 node scripts/build-catalog.mjs
 node scripts/build-duplicados.mjs
 node scripts/build-portadas.mjs
-node scripts/nombrar-disenos.mjs          # solo los que no tienen entrada
-node scripts/nombres-revision.mjs exportar --solo-revision   # → Sheets → importar
+# Claude mira cada imagen nueva y escribe el JSON de nombres
+node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
 node scripts/build-catalog.mjs            # aplica lo aprobado
 node scripts/build-meta-feed.mjs
 ```
 
-Un diseño sin nombre aprobado se publica igual (URL numérica, `noindex`). Nada
-del pipeline se frena por falta de nombres. `nombres.test.js` **informa** (no
-falla) cuántos diseños quedan sin nombre.
+Todo entra en el mismo commit: el diseño nuevo sale con nombre desde el primer
+deploy. `nombres.test.js` **informa** (no falla) si queda alguno sin nombre; ese
+se publica igual, con URL numérica y `noindex`.
 
 ---
 
@@ -622,17 +560,16 @@ visible (edge case de §10).
 | Columna | Con nombre aprobado | Sin nombre |
 |---|---|---|
 | `id` | **igual que hoy** (`skuFor()` no se toca) | igual |
-| `title` | P-2 = B: sin `marca` → `{nombre} · {categoría}`; con `marca` → `{nombreNeutro} · {categoría}` | `{categoría} · Calco #{n}` (hoy) |
+| `title` | `{nombre} · {categoría}`, con personajes y marcas (P-2) | `{categoría} · Calco #{n}` (hoy) |
 | `description` | `Calco de {título} ({categoría}). Vinilo premium resistente al agua y al sol, en 4 y 6 cm. Packs desde {MINIMO_CALCOS} calcos, combinables entre categorías. Hecho en Rosario, envíos a todo el país.` | la de hoy |
 | `link` | `{SITE}{urlFicha()}` | `{SITE}/producto/{cat}/{n}` |
-| `custom_label_0` | `tipo` | vacío |
 | `custom_label_1` | `marca_tercero` / `propio` | vacío |
 
-Publicación escalonada (P-2): la primera regeneración usa el nombre solo en los
-diseños **sin** `marca`. Los que tienen marca conservan el título de hoy hasta
-que pase una semana sin rechazos nuevos en el diagnóstico (tasks 5.4). Después
-de cada regeneración, en Commerce Manager: "Volver a cargar" el feed (memoria del
-feed: sin eso Meta tarda un día).
+Publicación en dos pasos (RF-F7): la primera regeneración usa el nombre solo en
+los diseños con `marca: false`. Los de marca conservan el título de hoy hasta que
+pase una semana sin rechazos nuevos en el diagnóstico (tasks 8.4), y después salen
+**con su nombre propio**. Después de cada regeneración, en Commerce Manager:
+"Volver a cargar" el feed (memoria del feed: sin eso Meta tarda un día).
 
 ---
 
@@ -644,32 +581,28 @@ feed: sin eso Meta tarda un día).
 | Notion / Resend (mail del pedido) | Muestran el `title` nuevo, con la referencia "Anime #20" (P-6) | No |
 | Meta (Pixel / CAPI) | `content_name` con nombre; `content_ids` = SKU de siempre | No |
 | Meta (catálogo) | Feed con títulos nuevos (§9) | No: el feed no participa del checkout |
-| **API de Claude** | **Nueva, solo en la máquina de quien corre el nombrado.** Ni el sitio, ni el build, ni una function la llaman | No |
 | Google Search Console | Enviar `sitemap.xml` (índice) e inspeccionar URLs: acción de Mariano | No |
 
 ### Variables de entorno nuevas
 
-| Variable | Dónde | ¿Secreto? |
-|---|---|---|
-| `ANTHROPIC_API_KEY` (opcional si se usa `ant auth login`) | **Solo** el entorno local de quien corre `nombrar-disenos.mjs` | **Sí**. Nunca en Netlify, nunca `VITE_*`, nunca en el repo |
+**Ninguna.**
 
 ---
 
 ## 11. Seguridad
 
-- [x] Ningún secreto en el frontend: la credencial de Claude nunca sale de la
-      máquina local (§7.3).
+- [x] Ningún secreto nuevo: el nombrado no usa ninguna API (D-8).
 - [x] La function valida `cat` con regex y contra `catalog.json`, solo hace
       `fetch` a su propio origin y a tres rutas fijas, y responde 405 a lo que
       no sea `GET`/`HEAD`.
 - [x] Las 301 llevan el `rawQuery` tal cual, sin interpretarlo. El destino
       siempre es una ruta propia que empieza con `/`, así que no hay open
       redirect.
-- [x] El HTML del prerender escapa todo texto con `esc()` (nombres y alt vienen
-      de un modelo y de una planilla). El JSON de la semilla y del JSON-LD
+- [x] El HTML del prerender escapa todo texto con `esc()` (nombres y alt son
+      texto libre). El JSON de la semilla y del JSON-LD
       escapa `<` como `<` (`jsonEnScript`, ya existe en `prerender.js`).
-- [x] Sin PII: el registro no tiene datos de clientes, y las imágenes que se
-      mandan a la API ya son públicas en `epicalcos.com/stickers/`.
+- [x] Sin PII: el registro no tiene datos de clientes. Las personas reales que la
+      imagen no identifica quedan descriptas, no nombradas (RF-N3).
 - [x] CSP: sin orígenes nuevos (`buscador.json` es del mismo origen).
 - [x] Logs de la function sin query string, porque `fbclid` y `gclid`
       identifican campañas.
@@ -678,7 +611,7 @@ feed: sin eso Meta tarda un día).
 |---|---|
 | Un nombre con HTML o `"` rompe el `<head>` | `esc()` y un test con `<script>` en el nombre |
 | Nombre ofensivo o equivocado publicado | Nada se publica sin `aprobado` (RF-G2), con compuerta de muestra |
-| Denuncia de marca por el título | P-2 = B: neutro en Meta, escalonado; `custom_label_1` permite excluirlos |
+| Denuncia de marca por el título | Riesgo aceptado (P-2). Salen en dos pasos, `custom_label_1` permite excluirlos y volver al título de hoy es regenerar el feed |
 | Redirect loop | §6, "bucle imposible", con su test |
 
 ---
@@ -692,10 +625,9 @@ feed: sin eso Meta tarda un día).
 | Falla el sitemap de fichas | Se escribe solo `sitemap-paginas.xml` y el índice apunta a ese. El build sigue | Nada |
 | La function no lee `catalog.json` | 200 con `index.html` | La ficha como hoy (el SPA resuelve) |
 | `buscador.json` no carga | Sin diseños en el buscador | Categorías como hoy |
-| La API de Claude da 429/5xx en un lote | El lote queda en la API; `--estado <id>` lo retoma | — |
-| Un resultado no valida | No entra al registro; queda listado | — |
-| Credencial ausente | El script corta antes de leer imágenes, con instrucciones | — |
-| Meta rechaza productos por el título | Volver esos diseños a título neutro o al de hoy y regenerar | — |
+| Un nombre no valida | Queda `propuesto` con su `problema`: no se publica hasta corregirlo | Ese diseño, como hoy |
+| El CSV tiene una clave de más, de menos o corrida | `importar` frena sin escribir y lista cuáles | — |
+| Meta rechaza productos por el título | Volver esos diseños al título de hoy y regenerar | — |
 
 ---
 
@@ -715,7 +647,7 @@ feed: sin eso Meta tarda un día).
   - Prerender: revertir el commit. Si falla en un build, el propio build ya cae
     al comportamiento de hoy.
 - **Feature flag:** no hace falta uno de runtime. Cada fase es un commit
-  revertible, y los datos (nombres) se publican por categoría.
+  revertible, y un nombre se puede apagar solo pasándolo a `rechazado`.
 
 ---
 
@@ -725,14 +657,14 @@ feed: sin eso Meta tarda un día).
 
 | Archivo | Qué verifica |
 |---|---|
-| `nombreDiseno.test.js` | Slug: `"Choose happy"` → `choose-happy`; `"Ñandú en el Aconcagua"` → `nandu-en-el-aconcagua`; solo emojis → vacío; > 50 caracteres recorta en guion. `parseFicha`: `goku-20`, `20`, `goku-20/`, `goku` (sin número). Fallback sin nombre. `nombreLinea` = "Goku Super Saiyajin · Anime #20" |
+| `nombreDiseno.test.js` | Slug: `"Choose happy"` → `choose-happy`; `"Ñandú en el Aconcagua"` → `nandu-en-el-aconcagua`; solo emojis → vacío; > 50 caracteres recorta en guion. `parseFicha`: `goku-20`, `20`, `goku-20/`, `goku` (sin número). Fallback sin nombre. `nombreLinea` = "Goku Niño Silueta Dragon Ball · Anime #20" |
 | `fichaEstatica.test.js` | Título ≤ 60 o la regla de recorte; descripción ≤ 155; categoría no repetida; copia → canonical del original; sin nombre → `noindex` y textos de hoy; precio del JSON-LD == `ESCALERA[0].unitario`; `sku` = SKU de Meta; escape de `<script>` en el nombre; el precio visible del cuerpo == el del JSON-LD |
 | `buscarDisenos.test.js` | "sticker de mate con frase" → solo diseños con `mate` **y** `frase`; "gatos" encuentra `gato`; "GOKU"/"gokú"; "calco para termo" → sin búsqueda de diseños; orden nombre > tags; estable |
 | `fichaRedirect.test.js` | `/producto/anime/20` → 301 slug; con `?utm_source=x&fbclid=y` conserva la query; nombre viejo → 301 actual; número inexistente → 301 categoría; categoría inexistente → 301 `/categorias`; canónica sin archivo → shell (sin bucle); `POST` → 405; headers de seguridad == `netlify.toml` |
 | `nombres.test.js` | Cada clave del registro existe en un manifest. Cada manifest con `nombre` tiene `slug`, y el `slug` == `slugDiseno(nombre)`. Ningún nombre publicado viola RF-N2/RF-N8. Ningún `rechazado`/`propuesto` llegó a un manifest. **`skus.json` no cambió respecto de `origin/main`** (mismo conteo y mismas claves con el mismo valor: guardia de RNF-7). Informa cuántos quedan sin nombre |
 | `prerender.test.js` (ampliar) | `robots` se reemplaza; la semilla se inserta una sola vez; idempotente |
 | `redirects.test.js` (ampliar) | La regla `/producto/*` existe en los dos archivos y está antes del `/*` |
-| Feed (en `nombres.test.js` o propio) | Correr el armado del feed en memoria: mismo conjunto de `id` que el CSV de hoy; `title` con nombre o neutro según `marca`; `link` == `urlFicha` |
+| Feed (en `nombres.test.js` o propio) | Correr el armado del feed en memoria: mismo conjunto de `id` que el CSV de hoy; `title` con nombre o el de hoy según `marca` y el paso; `link` == `urlFicha` |
 
 ### ⚠️ Tests de paridad
 No aplica: no se toca el camino de precios. Se corre igual la suite completa
@@ -752,17 +684,16 @@ No aplica: no se toca el camino de precios. Se corre igual la suite completa
 ## 15. Orden de publicación
 
 Cada paso es un push a `main` y un deploy. El SEO de la Fase C no se mezcla con
-los datos del piloto en un mismo commit: así, si algo sale mal, se revierte lo
+los datos en un mismo commit: así, si algo sale mal, se revierte lo
 que corresponde.
 
 | # | Qué sale | Efecto visible |
 |---|---|---|
 | 0 | Línea de base de §11 (Search Console + GA4), **antes** de todo | Ninguno |
-| 1 | Scripts + registro con el piloto aprobado (`scripts/`) y `lib/nombreDiseno.js`, que usan los scripts y todavía no importa ninguna pantalla | Ninguno: el registro no se publica y el bundle no cambia |
-| 2 | Fases B + C + D juntas: helpers, pantallas, buscador, prerender, function, regla, sitemap, JSON-LD, y los manifests con los nombres del piloto | Las ~280 fichas del piloto con nombre y URL nueva; todas las fichas y categorías con HTML propio |
-| 3 | Resto del catálogo, por tandas de categorías (solo datos: registro + manifests + `buscador.json`) | Más fichas con nombre en cada tanda |
-| 4 | Fase E: feed con los diseños sin marca → una semana mirando el diagnóstico → feed con los neutros | Títulos nuevos en Meta |
-| 5 | Search Console: enviar el sitemap y pedir indexación de las 10 fichas del piloto con más visitas (Mariano) | — |
+| 1 | `scripts/nombres.mjs`, el registro con todo el catálogo revisado y aprobado, y `lib/nombreDiseno.js`, que todavía no importa ninguna pantalla | Ninguno: el registro no se publica y el bundle no cambia |
+| 2 | Fases B + C + D juntas: helpers, pantallas, buscador, prerender, function, regla, sitemap, JSON-LD y los manifests con nombre | Todas las fichas con nombre y URL nueva, y todas las fichas y categorías con HTML propio |
+| 3 | Fase E: feed con los diseños sin marca → una semana mirando el diagnóstico → feed con el resto, también con nombre propio | Títulos nuevos en Meta |
+| 4 | Search Console: enviar el sitemap y pedir indexación de las 10 fichas con más visitas (Mariano) | — |
 
 **¿Por qué B, C y D juntas?** Si las fichas se vuelven indexables (C) antes de
 cambiar las URLs (D), Google indexa las numéricas y después tiene que procesar
@@ -784,17 +715,13 @@ cambiar las URLs (D), Google indexa las numéricas y después tiene que procesar
 
 ## 17. Dependencias nuevas
 
-**Ninguna.** `fetch` es nativo en Node 20, el CSV se parsea con código propio y
-el slug con `String.prototype.normalize`. La única candidata, el SDK de
-Anthropic como devDependency del script, está descartada en D-8.
+**Ninguna.** El CSV se parsea con código propio y el slug sale de
+`String.prototype.normalize`.
 
 ---
 
 ## 18. Preguntas abiertas del diseño
 
-- [ ] `UNKNOWN / REQUIRES CONFIRMATION` — Que `output_config.format` funcione
-      dentro de `params` de la Batches API con el modelo elegido. Se prueba con
-      un lote de 3 diseños antes del piloto (tasks 1.5).
 - [ ] `UNKNOWN / REQUIRES CONFIRMATION` — La duración real del deploy con 6.829
       archivos HTML que cambian en cada build (RNF-10, §5.4). Se mide en el
       primer deploy de la Fase C.
@@ -808,6 +735,3 @@ Anthropic como devDependency del script, está descartada en D-8.
       `/producto/*  /.netlify/functions/ficha?ruta=:splat  200` (en los dos
       archivos) y la function lee `ruta`. Se verifica con el primer `curl` de
       AC-U2.
-- [ ] `UNKNOWN / REQUIRES CONFIRMATION` — Que `=IMAGE()` de Sheets cargue bien
-      cientos de miniaturas por pestaña. Si se traba, se exporta una pestaña por
-      cada 200 diseños.
