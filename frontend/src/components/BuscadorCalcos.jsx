@@ -58,6 +58,7 @@ export default function BuscadorCalcos({
   const [cargado, setCargado] = useState(false);
   const [recientes, setRecientes] = useState([]);
   const [indice, setIndice] = useState(undefined); // undefined = bajando · null = falló
+  const [listo, setListo] = useState(false); // llegaron los tres archivos, o fallaron
   const [activa, setActiva] = useState(-1); // opción marcada con las flechas
   const idLista = useId();
   const ultimaMedida = useRef('');
@@ -68,9 +69,12 @@ export default function BuscadorCalcos({
   const cargarDatos = () => {
     if (cargado) return;
     setCargado(true);
-    cargarCatalogo().then(setCatalogo);
-    cargarAliases().then(setAliases);
-    cargarIndice().then(setIndice);
+    // Ninguna rechaza, y cada una se muestra apenas llega: `listo` es solo para medir.
+    Promise.all([
+      cargarCatalogo().then(setCatalogo),
+      cargarAliases().then(setAliases),
+      cargarIndice().then(setIndice)
+    ]).then(() => setListo(true));
   };
 
   useEffect(() => {
@@ -121,13 +125,14 @@ export default function BuscadorCalcos({
   // nunca se envía. Se mide una vez por término, no en cada tecla.
   useEffect(() => {
     const termino = q.trim();
-    // Se espera al índice: medir antes daría 0 diseños en la primera búsqueda de
-    // cada visita, que es justo la que más pesa.
-    if (termino.length < 2 || indice === undefined || !(sugerencias.length + disenos.length)) return;
+    // Se espera a los tres archivos: medir antes daba 0 diseños, o 0 categorías si
+    // los alias llegaban últimos, en la primera búsqueda de cada visita. Se vio en
+    // producción el 26/12/2026: en local llegan todos juntos y no aparece.
+    if (termino.length < 2 || !listo || !(sugerencias.length + disenos.length)) return;
     if (ultimaMedida.current === termino) return;
     ultimaMedida.current = termino;
     trackSearchResultsView(termino, sugerencias.length, origen, disenos.length);
-  }, [q, sugerencias, disenos, indice, origen]);
+  }, [q, sugerencias, disenos, listo, origen]);
 
   const irA = (to, termino) => {
     if (termino) registrarBusqueda(termino);
