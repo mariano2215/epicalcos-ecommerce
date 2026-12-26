@@ -14,10 +14,9 @@
  * dataless (volver a bajarlos es lo caro del pipeline). Así que la elegibilidad
  * se detecta POR PÍXELES sobre el .webp ya publicado y se deja escrita acá.
  *
- * Salida: frontend/public/data/portadas.json → { "<slug>": [n, n, …] }
- * Las categorías sin ningún diseño elegible NO aparecen en el objeto: el
- * frontend no tiene que distinguir "no hay dato" de "no hay ninguno", en los dos
- * casos elige entre todos (ver lib/portadas.js).
+ * Salida: frontend/public/data/portadas.json → { "<slug>": ["goku-22", …] }, el
+ * nombre del archivo sin extensión. Las categorías sin ningún diseño elegible
+ * llevan una selección de todos.
  *
  * ⚠️ Se commitea. El build de Netlify no corre estos scripts, igual que con
  * catalog.json y duplicados.json.
@@ -37,6 +36,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { PORTADA_BG } from '../frontend/src/lib/portadas.js';
+import { numDeArchivo } from '../frontend/src/lib/nombreDiseno.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', 'frontend', 'public');
@@ -45,6 +45,13 @@ const SALIDA = join(ROOT, 'data', 'portadas.json');
 
 const argJobs = process.argv.indexOf('--jobs');
 const JOBS = argJobs > -1 ? Number(process.argv[argJobs + 1]) : 10;
+
+/**
+ * Cuántas portadas se publican por categoría, repartidas a lo largo de la lista.
+ * El archivo lo baja el Home: con los nombres completos, las ~4.000 elegibles
+ * pesarían más que el resto de los datos de la página.
+ */
+const MAX_PORTADAS = 12;
 
 /** Lado al que se reduce la imagen para medir. Alcanza de sobra para el borde. */
 const LADO = 64;
@@ -79,8 +86,8 @@ const tareas = [];
 for (const slug of readdirSync(STICKERS)
   .filter((d) => statSync(join(STICKERS, d)).isDirectory())
   .sort()) {
-  for (const f of readdirSync(join(STICKERS, slug)).filter((f) => /\.webp$/i.test(f))) {
-    tareas.push({ slug, n: parseInt(f, 10), path: join(STICKERS, slug, f) });
+  for (const f of readdirSync(join(STICKERS, slug)).filter(numDeArchivo)) {
+    tareas.push({ slug, n: Number(numDeArchivo(f)), archivo: f.replace(/\.webp$/i, ''), path: join(STICKERS, slug, f) });
   }
 }
 
@@ -149,8 +156,8 @@ await Promise.all(
     while (i < tareas.length) {
       const t = tareas[i++];
       const clase = await medir(t);
-      if (clase === 'gris') (gris[t.slug] ||= []).push(t.n);
-      else if (clase === 'liso') (liso[t.slug] ||= []).push(t.n);
+      if (clase === 'gris') (gris[t.slug] ||= []).push(t);
+      else if (clase === 'liso') (liso[t.slug] ||= []).push(t);
       if (++hechas % 500 === 0) process.stderr.write(`  ${hechas}/${tareas.length}\n`);
     }
   })
@@ -164,23 +171,31 @@ for (const slug of new Set([...Object.keys(gris), ...Object.keys(liso)])) {
 }
 
 const salida = {};
-for (const slug of Object.keys(elegibles).sort()) salida[slug] = elegibles[slug].sort((a, b) => a - b);
+const totalElegibles = Object.values(elegibles).reduce((a, l) => a + l.length, 0);
+const deTodas = {};
+for (const t of tareas) (deTodas[t.slug] ||= []).push(t);
+for (const slug of Object.keys(deTodas).sort()) {
+  // Sin ninguna elegible van todas: desde que el archivo lleva el nombre del
+  // diseño, el frontend ya no puede armar la dirección con un número al azar.
+  const lista = (elegibles[slug] || deTodas[slug]).sort((a, b) => a.n - b.n);
+  const paso = Math.max(1, lista.length / MAX_PORTADAS);
+  salida[slug] = Array.from({ length: Math.min(lista.length, MAX_PORTADAS) }, (_, k) => lista[Math.floor(k * paso)].archivo);
+}
 
 writeFileSync(SALIDA, JSON.stringify(salida));
 
-const conPortada = Object.keys(salida).length;
+const conPortada = Object.keys(elegibles).length;
 const totalCats = new Set(tareas.map((t) => t.slug)).size;
-const totalElegibles = Object.values(salida).reduce((a, l) => a + l.length, 0);
 
 console.log(`\nportadas.json → ${totalElegibles} de ${tareas.length} diseños elegibles`);
 console.log(`${conPortada} de ${totalCats} categorías con fondo liso propio`);
 
-const deReserva = Object.keys(salida).filter((s) => !gris[s]?.length);
+const deReserva = Object.keys(elegibles).filter((s) => !gris[s]?.length);
 if (deReserva.length) {
   console.log(`\nSin el gris exacto, van con fondo liso claro: ${deReserva.join(', ')}`);
 }
 
-const sinNinguna = [...new Set(tareas.map((t) => t.slug))].filter((s) => !salida[s]);
+const sinNinguna = [...new Set(tareas.map((t) => t.slug))].filter((s) => !elegibles[s]);
 if (sinNinguna.length) {
   console.log(`\nSin ningún diseño con fondo gris (la card se los pone): ${sinNinguna.join(', ')}`);
 }

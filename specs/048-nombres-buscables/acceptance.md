@@ -292,7 +292,7 @@ La feature está terminada **solo** cuando todo esto es cierto:
 - [x] El catálogo completo pasó por la revisión de RF-G3 y RF-G4 (lo que quede sin
       nombre está listado, con el motivo)
 - [x] El registro de SKUs no cambió (ANF-7)
-- [ ] El feed de Meta regenerado en sus dos pasos (`tasks.md` 8.2 y 8.5)
+- [x] El feed de Meta regenerado en sus dos pasos (`tasks.md` 8.2 y 8.5)
 
 ### Seguridad
 - [x] Ninguna credencial en el frontend, el bundle, el repo ni Netlify (ANF-8)
@@ -336,3 +336,17 @@ La feature está terminada **solo** cuando todo esto es cierto:
 | ANF-10 | Cada deploy que cambia el código del sitio tarda ~6 min (356 y 373 s) contra 34 s: cambian los nombres de los archivos de código y con eso las 6.757 fichas, que Netlify vuelve a procesar. Si cambian solo datos, la function o documentos: 39 s. La tienda sigue en línea con la versión anterior mientras tanto | ⏳ La toma Mariano: aceptarlo o hacer la enmienda de `design.md` §5.4 |
 
 ### Notas
+
+---
+
+## Enmienda E-1 — validación (26/12/2026)
+
+| # | Criterio | Resultado |
+|---|---|---|
+| AC-E1 | Los 11 QR no están en el catálogo, el buscador, el sitemap ni el feed; su URL va a la categoría | ✅ 6.746 diseños; `/producto/anime/42` → 301 `/categoria/anime` |
+| AC-E2 | Los 6.746 archivos llevan su nombre de hoy y coinciden con el manifest y el buscador | ✅ `nombres.test.js` |
+| AC-E3 | La dirección vieja de una imagen muestra la imagen | ✅ 301, y un carrito guardado con `/stickers/disney/7.webp` la muestra |
+| AC-E4 | Feed: 0 diseños con el título "Calco #N"; mismos ids menos los 11 | ✅ 6.669 filas |
+| AC-E5 | Ninguna imagen desborda su cuadrado | ✅ Chrome a 390 y 1280 px y Safari a 390: 0 en categorías, Disney, Harry Potter, Friends, búsqueda, ficha, armador y Home. Antes, 17 de 48 en Disney |
+| AC-E6 | El agrandado no corta dibujos | ✅ 95 casos raros y al azar comparados antes/después |
+| AC-E7 | `npm test` en verde | ✅ 1.033 |

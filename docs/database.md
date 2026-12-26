@@ -185,30 +185,33 @@ El catálogo **no está en una base de datos**: son archivos versionados en
 
 ### `catalog.json` — índice de categorías
 ```json
-[ { "slug": "argentina", "count": 129, "cover": "/stickers/argentina/1.webp" } ]
+[ { "slug": "argentina", "count": 129, "cover": "/stickers/argentina/<nombre>-1.webp" } ]
 ```
 **72 categorías**, ordenadas alfabéticamente por slug.
 
 ### `<categoria>.json` — diseños de una categoría
 Un archivo por categoría (72 en total):
 ```json
-[ { "id": "anime-20", "file": "/stickers/anime/20.webp",
-    "sku": "000020", "stock": 50,
+[ { "id": "anime-20", "file": "/stickers/anime/goku-nino-silueta-dragon-ball-20.webp",
+    "sku": "000020", "stock": 50, "fondo": 1,
     "nombre": "Goku Niño Silueta Dragon Ball",
     "slug": "goku-nino-silueta-dragon-ball",
     "tags": ["dragon ball", "dbz", "anime", "manga"],
     "alt": "Calco de Goku Niño Silueta Dragon Ball, categoría Anime" } ]
 ```
-**6.757 diseños** en total.
+**6.746 diseños** en total (11 códigos QR se borraron el 26/12/2026).
 
 - `id` = `{slug}-{n}`. **Es la clave del sistema de precios**: el servidor deriva
   de acá la categoría (quitando el último `-{número}`) para la promo por
   categoría.
+- `file`: el archivo se llama como la ficha, con el número al final. Una dirección
+  vieja (`/stickers/anime/20.webp`) redirige sola (function `ficha`).
+- `fondo: 1` = la imagen no es transparente: en la tarjeta va de borde a borde.
 - `sku` = SKU estable del catálogo de Meta, **append-only** (no se renumera).
 - `nombre`, `slug`, `tags` y `alt` (spec 048) son opcionales. Sin ellos el diseño
   se ve "Anime #20", su URL es `/producto/anime/20` y no se indexa. **No se editan
   acá**: salen de `scripts/data/nombres.json`.
-- `canonica` (solo en los 94 repetidos): la URL del original.
+- `canonica` (solo en los 93 repetidos): la URL del original.
 - El `#20` es el número del diseño **dentro de la categoría**, y es con lo que el
   taller busca el archivo. No cambia. Puede haber huecos: los 39 Mickey y Minnie
   pasaron de Rosario Central (74–113) a Disney (234–272) el 26/12/2026.
@@ -236,7 +239,8 @@ en `scripts/data/sinonimos.json`.
 ```bash
 node scripts/nombres.mjs corregir anime/20 "Nombre nuevo"
 node scripts/nombres.mjs aprobar
-node scripts/build-catalog.mjs && node scripts/build-meta-feed.mjs
+node scripts/renombrar-stickers.mjs && node scripts/build-duplicados.mjs
+node scripts/build-catalog.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs
 ```
 La URL vieja redirige sola a la nueva: se resuelve por el número.
 
@@ -247,8 +251,10 @@ import-catalogo-completo.mjs → ⛔ solo para un reemplazo total (ver abajo).
                               RECONSTRUYE todo el catálogo desde iCloud:
                               convierte a .webp, deduplica por contenido y
                               reescribe src/data/categories.js
-build-duplicados.mjs  → duplicados.json
+encuadrar-stickers.py → agranda los dibujos chicos sobre fondo gris (Python + Pillow)
 nombres.mjs agregar   → suma los nombres de los diseños nuevos; después `aprobar`
+renombrar-stickers.mjs → el archivo pasa a llamarse como el diseño
+build-duplicados.mjs  → duplicados.json
 build-catalog.mjs     → catalog.json, los <categoria>.json y buscador.json
 build-portadas.mjs    → portadas.json (qué diseños sirven de tapa)
 build-meta-feed.mjs   → asigna SKUs estables + stock, genera el CSV de Meta
@@ -265,12 +271,16 @@ dedupe por número de archivo): siguen ahí pero para el lote actual seguí
 URLs van por número: correrlo deja cada nombre sobre otro dibujo. Si algún día se
 reemplaza el catálogo entero, hay que volver a nombrarlo.
 
+**Borrar un diseño**: el `.webp` y su renglón de `nombres.json`, y regenerar desde
+`build-duplicados`. **No se renumeran los demás** ni se toca `skus.json`.
+
 **Sumar un diseño nuevo con nombre**: dejar el `.webp` en
 `public/stickers/<categoria>/<n>.webp` con el número que sigue, y escribir los
 nombres en un JSON (`{"anime/119": "Nombre"}`):
 ```bash
-node scripts/build-duplicados.mjs
+python3 scripts/encuadrar-stickers.py
 node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
+node scripts/renombrar-stickers.mjs && node scripts/build-duplicados.mjs
 node scripts/build-catalog.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs
 npm test
 ```

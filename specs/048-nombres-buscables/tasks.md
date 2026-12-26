@@ -4,7 +4,7 @@
 |---|---|
 | **Spec** | `048-nombres-buscables` |
 | **Design** | [`design.md`](design.md) |
-| **Estado** | `IN PROGRESS` — publicada el 26/12/2026. Faltan los pasos 👤, la segunda vuelta del feed (8.5) y los controles por fecha |
+| **Estado** | `IN PROGRESS` — publicada el 26/12/2026. Faltan los pasos 👤, los controles por fecha |
 
 ---
 
@@ -327,7 +327,7 @@ Nada de esta fase se ve en el sitio.
   - *Verificación*: rechazados por política ≤ los 4 de hoy (Nike) y ninguno con
     motivo vinculado al título. Si aparecen, se vuelven esos diseños al título
     de hoy, se avisa y no se sigue con 8.5
-- [ ] **8.5** Segunda regeneración: los diseños con `marca`, con su nombre propio (P-2)
+- [x] **8.5** *(adelantado por la enmienda E-1)* Segunda regeneración: los diseños con `marca`, con su nombre propio (P-2)
   - *Verificación*: mismo `diff` de ids vacío; `anime/20` sale como
     "Goku Niño Silueta Dragon Ball · Anime"
 
@@ -390,8 +390,10 @@ están en `design.md` §16.
 | La búsqueda por término medida en `search_results_view` se dispara también con términos a medio escribir ("gok") | `BuscadorCalcos.jsx` | Esperar una pausa al escribir, en la spec de analytics que corresponda |
 | El término buscado viaja a GA4 tal como se escribió | `lib/analytics.js` | Ya estaba en `design.md` §16 |
 | `/api/` a secas responde 200 con el HTML del SPA, igual que antes de esta spec. Las rutas `/api/*` reales no | `netlify.toml` | Sin efecto para nadie: dejarlo |
-| Diseños que son un código QR de destino desconocido: `formula-1/74`, `los-simpsons/209`, `marvel/134`, `messi/158`, `memes/88`, `shrek/29`, `scaloneta/182`, `scaloneta/232`, `stranger-things/60`, `stranger-things/64` | catálogo | Escanearlos y decidir si se siguen vendiendo |
-| `nba/117` ("Meme Hombre con Turbante") puede traer un rechazo en Meta | catálogo | Decidir antes de 8.5 |
+| ~~Diseños que son un código QR~~ | catálogo | Resuelto en E-1: borrados (11: a la lista original le faltaba `anime/42`) |
+| Muchos recortes vienen girados 90° (`disney/1`, `disney/5`, `disney/9`, `disney/17`…) | catálogo | Enderezarlos: hay que mirar los 2.161 recortes |
+| Algún recorte trae la cuadrícula de "transparente" pegada en la imagen | catálogo | Buscarlos junto con los girados |
+| `nba/117` ("Meme Hombre con Turbante") puede traer un rechazo en Meta | catálogo | Mirarlo en el diagnóstico de Commerce Manager |
 | Google marca problemas no críticos en los datos de producto (campos opcionales que no se declaran) | `lib/seo.js` | Ver si conviene declarar envío y devoluciones |
 
 ---
@@ -418,3 +420,4 @@ evidencia de producción:
 | 26/12/2026 | Línea de base (7.3) | No se tomó antes del push: Search Console y GA4 guardan el historial, así que se lee después con las fechas 28/11 al 25/12/2026 |
 | 26/12/2026 | Feed (8.1, 8.2) | 2.034 diseños propios con su nombre; 4.641 de marca con el título de siempre y `marca_tercero`. Ids idénticos, `skus.json` sin cambios, 0 filas de Weed. Para 8.5: `NOMBRES_DE_MARCA = true` en `build-meta-feed.mjs` |
 | 26/12/2026 | Controles (9.3) | Semana 2: 9/1/2027 · 4: 23/1/2027 · 8: 20/2/2027 · 12: 20/3/2027 |
+| 26/12/2026 | Enmienda E-1 | 11 QR borrados, 3.192 diseños agrandados, 6.746 archivos renombrados, tarjetas sin recortes y todos los nombres en el feed. Los nombres de marca salieron el mismo día que los propios, por pedido de Mariano: si hay rechazos, `NOMBRES_DE_MARCA = false` |

@@ -62,7 +62,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
         to={href}
         onClick={onSelect}
         aria-label={`Ver ${titulo}`}
-        className="relative aspect-square overflow-hidden bg-white/[0.03] grid place-items-center p-2"
+        className="relative block aspect-square overflow-hidden bg-white/[0.03]"
       >
         <img
           src={sticker.image}
@@ -75,19 +75,22 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
              que las clases mandan sobre estos números. */
           width={320}
           height={320}
-          /* `w-full h-full`, NO `max-w-full max-h-full`. Con los max-*, un calco
-             más alto que ancho se renderizaba a 165×205 px dentro de una caja de
-             165×165 y `overflow-hidden` le cortaba la cabeza y los pies: el
-             `max-height: 100%` no resolvía contra el alto que deriva del
-             `aspect-square`. Con la imagen ocupando la caja exacta, `object-contain`
-             hace el letterbox adentro y NADA puede desbordar, sea cual sea la
-             proporción del archivo. El `p-2` del contenedor le deja 8 px de aire
-             por lado.
+          /* `absolute inset-0`, y no `h-full` adentro de un grid. Un calco más alto
+             que ancho desbordaba y `overflow-hidden` le cortaba los pies: en
+             Chrome, 17 de los primeros 48 de Disney (el #7 medía 93×121 en un
+             cuadrado de 109). La fila del grid es automática, así que se estira
+             hasta el alto natural de la foto, y el `100%` se calcula contra esa
+             fila ya estirada. Fallaba igual con `max-h-full` y con `h-full`, y
+             solo con la imagen bajada: por eso el arreglo anterior pareció
+             alcanzar. Contra una caja posicionada no hay fila que se estire. El
+             `p-2` va en la imagen: `object-contain` dibuja adentro del padding.
+             Es solo para los recortes. La que trae su fondo va de borde a borde: con
+             margen se veía un cuadrado gris flotando adentro de la tarjeta.
              La imagen NO tiene zoom propio (hasta la spec 024 hacía un
              `scale-105` al pasarle el cursor): ahora crece la card entera, y un
              segundo zoom adentro, que arrancaba solo cuando el cursor tocaba la
              foto y no el nombre, se veía como un tirón. */
-          className="w-full h-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+          className={`absolute inset-0 w-full h-full object-contain ${sticker.fondo ? '' : 'p-2 drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]'}`}
         />
         {enCarrito > 0 && (
           <span
@@ -103,7 +106,8 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
           quedaban ~50 px y se truncaba. Y en DOS renglones (spec 048): en tres
           columnas, "Goku Niño Silueta Dragon Ball" en uno se leía "GOKU NI…",
           igual para quince diseños distintos. El alto queda reservado para que
-          los precios sigan alineados cuando el nombre entra en uno. */}
+          los precios sigan alineados cuando el nombre entra en uno, y va en px
+          enteros: con 2.5em (27,5 px) asomaban los acentos del tercer renglón. */}
       <div className="px-2 pb-2 pt-1.5">
         {/* `mostrarTamano` solo donde NO hay SizePicker arriba (el Home): ahí el
             precio depende de lo que la persona eligió antes y sin el dato sería
@@ -112,7 +116,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
             truncaba a "Argentin…" y se perdía el número, que es lo único que
             distingue un diseño de otro. */}
         <div className="flex items-baseline gap-1">
-          <h3 className="text-[11px] sm:text-xs text-white/60 leading-tight line-clamp-2 break-words min-h-[2.5em] flex-1 min-w-0">
+          <h3 className="text-[11px] sm:text-xs text-white/60 leading-[14px] sm:leading-[15px] line-clamp-2 break-words min-h-[28px] sm:min-h-[30px] flex-1 min-w-0">
             <Link to={href} onClick={onSelect} className="hover:text-brand-fuchsia transition-colors">
               {titulo}
             </Link>

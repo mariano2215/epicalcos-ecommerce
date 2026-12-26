@@ -68,7 +68,7 @@ function SugerenciaCard({ sticker, onAdd }) {
 
   return (
     <article className="card-glass card-glass-hover overflow-hidden flex flex-col">
-      <div className="aspect-square bg-white/[0.03] grid place-items-center p-3">
+      <div className="relative aspect-square bg-white/[0.03]">
         <img
           src={sticker.image}
           alt={sticker.name}
@@ -76,7 +76,7 @@ function SugerenciaCard({ sticker, onAdd }) {
           decoding="async"
           width={320}
           height={320}
-          className="w-full h-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+          className={`absolute inset-0 w-full h-full object-contain ${sticker.fondo ? '' : 'p-3 drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]'}`}
         />
       </div>
       <div className="p-3 flex-1 flex flex-col">

@@ -2,7 +2,7 @@
 // Descarga única del índice de diseños (spec 048). Pesa ~100 KB comprimido, así
 // que baja recién cuando la persona toca el buscador: nunca en la carga del Home.
 
-import { slugDiseno } from './nombreDiseno.js';
+import { slugDiseno, urlImagen } from './nombreDiseno.js';
 
 let promesa = null;
 
@@ -20,10 +20,7 @@ export function cargarIndice() {
 }
 
 /** Fila del índice → sticker, con la misma forma que sale de un manifest. */
-export const itemDeIndice = ({ cat, num, nombre, sku }) => ({
-  id: `${cat}-${num}`,
-  file: `/stickers/${cat}/${num}.webp`,
-  sku: sku || undefined,
-  nombre,
-  slug: slugDiseno(nombre)
-});
+export function itemDeIndice({ cat, num, nombre, sku, fondo }) {
+  const item = { id: `${cat}-${num}`, sku: sku || undefined, fondo, nombre, slug: slugDiseno(nombre) };
+  return { ...item, file: urlImagen(cat, item) };
+}

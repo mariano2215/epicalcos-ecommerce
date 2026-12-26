@@ -21,10 +21,10 @@ import { trackCategoryClick } from '../lib/analytics.js';
 export default function CategoryCard({ slug, name, emoji, cover, count, rotation = 0, portadas, posicion }) {
   // Arranca ya en la rotación pedida: si arrancara en 0 y después saltara a la
   // rotación real, cada card pediría DOS imágenes en vez de una.
-  const [src, setSrc] = useState(() => portadaDe(slug, count, rotation, cover, portadas));
+  const [src, setSrc] = useState(() => portadaDe(slug, rotation, cover, portadas));
   const [swapping, setSwapping] = useState(false);
 
-  const next = portadaDe(slug, count, rotation, cover, portadas);
+  const next = portadaDe(slug, rotation, cover, portadas);
 
   useEffect(() => {
     if (!next || next === src) return;
@@ -63,12 +63,12 @@ export default function CategoryCard({ slug, name, emoji, cover, count, rotation
           recortes transparentes que quedan se apoyan sobre el mismo gris y
           terminan igual. */}
       <div
-        className="relative aspect-square overflow-hidden grid place-items-center p-4"
+        className="relative aspect-square overflow-hidden grid place-items-center"
         style={{ background: PORTADA_BG }}
       >
         {src || cover ? (
           <div
-            className="w-full h-full grid place-items-center transition-opacity duration-200"
+            className="absolute inset-0 transition-opacity duration-200"
             style={{ opacity: swapping ? 0 : 1 }}
           >
             <img
@@ -84,7 +84,7 @@ export default function CategoryCard({ slug, name, emoji, cover, count, rotation
               /* Sin drop-shadow: sobre el gris, la sombra de una imagen OPACA
                  dibuja el contorno del cuadrado del archivo y delata el recorte
                  justo en lo que esta card quiere disimular. */
-              className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-110"
+              className="absolute inset-0 w-full h-full p-4 object-contain transition-transform duration-500 group-hover:scale-110"
             />
           </div>
         ) : (

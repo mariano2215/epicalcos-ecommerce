@@ -76,15 +76,15 @@ const SIN_FEED = new Set(['weed']);
 /**
  * ¿Salen con su nombre los diseños de marcas y personajes de terceros?
  *
- * La publicación va en DOS pasos (spec 048, RF-F7): primero solo los propios, y
- * una semana después, si el diagnóstico de Commerce Manager no suma rechazos por
- * el título, los de marca. Todos juntos, un rechazo masivo no dejaría saber qué
- * lo causó y podría arrastrar el catálogo entero.
+ * La spec 048 (RF-F7) lo planteaba en dos pasos con una semana de por medio, para
+ * poder ver si Meta rechazaba por el título. Mariano pidió todos los nombres
+ * juntos el 26/12/2026 (enmienda E-1).
  *
- * `false` desde el 26/12/2026. Para el segundo paso: `true`, correr este script,
- * publicar y "Volver a cargar" el feed en Commerce Manager.
+ * Si el diagnóstico de Commerce Manager suma rechazos por el título: `false`,
+ * correr este script, publicar y "Volver a cargar" el feed. Los de marca vuelven a
+ * salir como "Sticker Anime #20".
  */
-const NOMBRES_DE_MARCA = false;
+const NOMBRES_DE_MARCA = true;
 /** `marca` por diseño: vive en el registro, no en los manifests que baja la tienda. */
 const NOMBRES = JSON.parse(readFileSync(join(__dirname, 'data', 'nombres.json'), 'utf8')).disenos;
 

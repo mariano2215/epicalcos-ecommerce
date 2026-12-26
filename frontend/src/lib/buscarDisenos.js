@@ -52,8 +52,8 @@ function preparar(indice) {
   if (preparados.has(indice)) return preparados.get(indice);
   const filas = [];
   for (const [cat, disenos] of Object.entries(indice.c || {})) {
-    for (const [num, nombre, tags, sku] of disenos) {
-      filas.push({ cat, num, nombre, sku, n: ` ${limpiar(nombre)} `, t: ` ${limpiar(tags || '')} ` });
+    for (const [num, nombre, tags, sku, fondo] of disenos) {
+      filas.push({ cat, num, nombre, sku, fondo, n: ` ${limpiar(nombre)} `, t: ` ${limpiar(tags || '')} ` });
     }
   }
   preparados.set(indice, filas);
@@ -66,7 +66,7 @@ function preparar(indice) {
  * @param {number} [limite]
  * @param {string[]} [categorias] slugs que matchean la consulta por alias: a
  *        igual puntaje van primero
- * @returns {{ total: number, disenos: Array<{cat,num,nombre,sku}> }}
+ * @returns {{ total: number, disenos: Array<{cat,num,nombre,sku,fondo}> }}
  */
 export function buscarDisenos(q, indice, limite = Infinity, categorias = []) {
   const toks = tokenizar(q);
@@ -92,7 +92,7 @@ export function buscarDisenos(q, indice, limite = Infinity, categorias = []) {
   hits.sort((a, b) => b.puntos - a.puntos || a.p - b.p);
   return {
     total: hits.length,
-    disenos: hits.slice(0, limite).map(({ d }) => ({ cat: d.cat, num: d.num, nombre: d.nombre, sku: d.sku }))
+    disenos: hits.slice(0, limite).map(({ d }) => ({ cat: d.cat, num: d.num, nombre: d.nombre, sku: d.sku, fondo: d.fondo }))
   };
 }
 

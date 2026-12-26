@@ -22,6 +22,8 @@ import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+import { numDeArchivo } from '../frontend/src/lib/nombreDiseno.js';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STICKERS = join(__dirname, '..', 'frontend', 'public', 'stickers');
 const SALIDA = join(__dirname, '..', 'frontend', 'public', 'data', 'duplicados.json');
@@ -35,10 +37,10 @@ function listarArchivos() {
     const dir = join(STICKERS, slug);
     if (!statSync(dir).isDirectory()) continue;
     const archivos = readdirSync(dir)
-      .filter((f) => f.endsWith('.webp'))
+      .filter(numDeArchivo)
       // Orden numérico: 2.webp antes que 10.webp. Importa porque el primero de
       // cada grupo es el canónico y queremos que el mapa sea estable.
-      .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+      .sort((a, b) => numDeArchivo(a) - numDeArchivo(b));
     for (const f of archivos) {
       out.push({ hash: md5(readFileSync(join(dir, f))), url: `/stickers/${slug}/${f}` });
     }

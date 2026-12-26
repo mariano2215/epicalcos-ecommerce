@@ -428,7 +428,7 @@ export default function PackBuilder({
                   key={id}
                   onClick={() => addOne({ id, sku: it.sku, image: it.file, name, category: activeCat })}
                   disabled={totalSelected >= cap && !qty}
-                  className={`relative rounded-xl border bg-white/[0.03] p-2 aspect-square grid place-items-center transition-colors ${
+                  className={`relative rounded-xl border bg-white/[0.03] aspect-square transition-colors ${
                     qty ? 'border-brand-fuchsia' : 'border-white/10 hover:border-white/25'
                   } disabled:opacity-40`}
                   title={name}
@@ -440,7 +440,7 @@ export default function PackBuilder({
                     decoding="async"
                     width={320}
                     height={320}
-                    className="w-full h-full object-contain"
+                    className={`absolute inset-0 w-full h-full rounded-[11px] object-contain ${it.fondo ? '' : 'p-2'}`}
                   />
                   {qty > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 grid place-items-center min-w-[20px] h-5 px-1 text-[11px] font-bold rounded-full bg-brand-fuchsia">

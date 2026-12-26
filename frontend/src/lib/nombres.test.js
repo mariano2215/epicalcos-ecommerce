@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,7 +21,8 @@ import {
   validar
 } from '../../../scripts/nombres.mjs';
 import { USOS } from './buscarDisenos.js';
-import { archivoFicha, slugDiseno } from './nombreDiseno.js';
+import { itemDeIndice } from './indiceBuscador.js';
+import { archivoFicha, slugDiseno, urlImagen } from './nombreDiseno.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const DATA = join(ROOT, 'frontend', 'public', 'data');
@@ -37,6 +38,12 @@ const conNombre = [...publicados].filter(([, it]) => it.nombre);
 const fallan = (f) => conNombre.filter(([k, it]) => !f(it, k)).map(([k]) => k);
 
 describe('registro ↔ manifests', () => {
+  it('la tarjeta sabe qué imágenes traen fondo, en la grilla y en el buscador', () => {
+    const { c } = leer(join(DATA, 'buscador.json'));
+    const enIndice = Object.entries(c).flatMap(([cat, l]) => l.filter((f) => f[4]).map(([n]) => `${cat}/${n}`));
+    expect(enIndice.sort()).toEqual([...publicados].filter(([, it]) => it.fondo).map(([k]) => k).sort());
+    expect(enIndice.length).toBeGreaterThan(4000);
+  });
   it('cada entrada del registro es un diseño publicado', () => {
     expect(Object.keys(registro).filter((k) => !publicados.has(k))).toEqual([]);
   });
@@ -55,6 +62,20 @@ describe('registro ↔ manifests', () => {
     const { c } = leer(join(DATA, 'buscador.json'));
     const enIndice = Object.entries(c).flatMap(([cat, l]) => l.map(([n, nombre]) => `${cat}/${n} ${nombre}`));
     expect(enIndice.sort()).toEqual(conNombre.map(([k, it]) => `${k} ${it.nombre}`).sort());
+  });
+  it('el archivo de cada diseño lleva su nombre de hoy y existe', () => {
+    // Corregir un nombre sin correr renombrar-stickers.mjs deja el archivo con el
+    // nombre viejo, y el buscador arma la dirección con el nuevo.
+    const mal = [...publicados].filter(([k, it]) =>
+      it.file !== urlImagen(k.split('/')[0], it) || !existsSync(join(ROOT, 'frontend', 'public', it.file)));
+    expect(mal.map(([k]) => k)).toEqual([]);
+  });
+  it('el buscador arma la misma dirección de imagen que el manifest', () => {
+    const { c } = leer(join(DATA, 'buscador.json'));
+    const mal = Object.entries(c).flatMap(([cat, l]) =>
+      l.filter(([num, nombre]) => itemDeIndice({ cat, num, nombre }).file !== publicados.get(`${cat}/${num}`).file)
+        .map(([num]) => `${cat}/${num}`));
+    expect(mal).toEqual([]);
   });
 });
 

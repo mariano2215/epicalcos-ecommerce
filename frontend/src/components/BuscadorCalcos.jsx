@@ -26,7 +26,7 @@ const MAX_DISENOS = 6;
  * `catalog.json` tres veces por visita. Los manifests se comparten en
  * `lib/catalogoBusqueda.js`; esto es sólo la interfaz.
  *
- * POR QUÉ ES PROTAGONISTA: 72 categorías y 6.757 diseños. Navegar por grilla
+ * POR QUÉ ES PROTAGONISTA: 72 categorías y 6.746 diseños. Navegar por grilla
  * hasta encontrar "Taylor Swift" es imposible; escribirlo tarda dos segundos.
  * Desde la spec 048 encuentra también el diseño: "goku" lleva a las fichas de
  * Goku y no solo a la grilla de Anime.

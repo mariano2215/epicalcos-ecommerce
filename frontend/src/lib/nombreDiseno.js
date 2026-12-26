@@ -51,6 +51,15 @@ export const nombreLinea = (item, categoria) => {
 export const archivoFicha = (item) =>
   item.slug ? `${item.slug}-${numDeId(item.id)}` : numDeId(item.id);
 
+/** Imagen del diseño: mismo nombre que su ficha (`goku-22.webp`). */
+export const urlImagen = (cat, item) => `/stickers/${cat}/${archivoFicha(item)}.webp`;
+
+/** "goku-22.webp" o "22.webp" → "22"; `null` si no termina en número. */
+export const numDeArchivo = (archivo) => {
+  const m = String(archivo).match(/^(?:.*-)?(\d+)\.webp$/i);
+  return m ? String(Number(m[1])) : null;
+};
+
 export const urlFicha = (cat, item) => `/producto/${cat}/${archivoFicha(item)}`;
 
 /** "goku-20", "20" o "goku-20/" → { num: '20', slug: 'goku' }. Sin número → num: null. */
@@ -69,6 +78,7 @@ export function aSticker(cat, categoria, item) {
     sku: item.sku, // SKU del catálogo de Meta
     num: numDeId(item.id),
     image: item.file,
+    fondo: !!item.fondo, // trae su propio fondo: en la tarjeta va de borde a borde
     name: nombreLinea(item, categoria),
     titulo: tituloDiseno(item, categoria),
     alt: item.alt || tituloDiseno(item, categoria),

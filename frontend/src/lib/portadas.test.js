@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { portadaDe, rotacionesSinRepetir } from './portadas.js';
+import { numDeArchivo } from './nombreDiseno.js';
 import { searchCatalog } from './searchCatalog.js';
 import { CATEGORIES } from '../data/categories.js';
 
@@ -23,13 +24,7 @@ function portadasDeLaGrilla(semilla, orden = 'az') {
   const cats = listado(orden);
   const rot = rotacionesSinRepetir(cats, counts, semilla, duplicados);
   return cats.map((c) =>
-    portadaDe(
-      c.slug,
-      counts[c.slug].count,
-      rot[c.slug],
-      counts[c.slug].cover,
-      counts[c.slug].portadas
-    )
+    portadaDe(c.slug, rot[c.slug], counts[c.slug].cover, counts[c.slug].portadas)
   );
 }
 
@@ -37,48 +32,39 @@ function portadasDeLaGrilla(semilla, orden = 'az') {
 const canonica = (url) => duplicados[url] || url;
 
 describe('portadaDe', () => {
+  const LISTA = ['goku-3', 'naruto-7', 'luffy-12', '40'];
+
   it('misma categoría y misma rotación → siempre la misma imagen', () => {
-    expect(portadaDe('anime', 100, 7)).toBe(portadaDe('anime', 100, 7));
+    expect(portadaDe('anime', 7, undefined, LISTA)).toBe(portadaDe('anime', 7, undefined, LISTA));
   });
 
   it('la rotación mueve el diseño dentro de la carpeta de la categoría', () => {
-    const a = portadaDe('anime', 100, 0);
-    const b = portadaDe('anime', 100, 1);
+    const a = portadaDe('anime', 0, undefined, LISTA);
+    const b = portadaDe('anime', 1, undefined, LISTA);
     expect(a).not.toBe(b);
     expect(b.startsWith('/stickers/anime/')).toBe(true);
   });
 
-  it('el índice nunca se sale del rango de la categoría', () => {
-    for (let r = 0; r < 50; r++) {
-      const n = Number(portadaDe('cats', 12, r).split('/').pop().replace('.webp', ''));
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(12);
-    }
-  });
-
-  it('sin catálogo se queda con la portada de catalog.json', () => {
-    expect(portadaDe('x', 0, 3, '/stickers/x/1.webp')).toBe('/stickers/x/1.webp');
-    expect(portadaDe('x', 1, 3, '/stickers/x/1.webp')).toBe('/stickers/x/1.webp');
-  });
-
-  it('con lista de portadas nunca elige un diseño de afuera de la lista', () => {
+  it('nunca elige un diseño de afuera de la lista', () => {
     // El punto de la spec 011: los que no están en la lista tienen fondo
     // transparente y sobre la card se ven flotando.
-    const lista = [3, 7, 12, 40];
-    const permitidas = lista.map((n) => `/stickers/anime/${n}.webp`);
+    const permitidas = LISTA.map((n) => `/stickers/anime/${n}.webp`);
     for (let r = 0; r < 60; r++) {
-      expect(permitidas).toContain(portadaDe('anime', 100, r, undefined, lista));
+      expect(permitidas).toContain(portadaDe('anime', r, undefined, LISTA));
     }
   });
 
   it('con una sola portada elegible es siempre esa, rote lo que rote', () => {
     for (const r of [0, 1, 5, 99]) {
-      expect(portadaDe('anime', 100, r, undefined, [8])).toBe('/stickers/anime/8.webp');
+      expect(portadaDe('anime', r, undefined, ['goku-8'])).toBe('/stickers/anime/goku-8.webp');
     }
   });
 
-  it('la lista vacía no cuenta: elige como si no hubiera lista', () => {
-    expect(portadaDe('anime', 100, 4, undefined, [])).toBe(portadaDe('anime', 100, 4));
+  it('sin lista se queda con la portada de catalog.json: no puede adivinar un archivo', () => {
+    // El archivo lleva el nombre del diseño: sortear un número daba un 404.
+    for (const lista of [undefined, []]) {
+      expect(portadaDe('x', 3, '/stickers/x/goku-1.webp', lista)).toBe('/stickers/x/goku-1.webp');
+    }
   });
 });
 
@@ -120,9 +106,8 @@ describe('rotacionesSinRepetir', () => {
       for (const c of cats) {
         const lista = counts[c.slug].portadas;
         if (!lista?.length) continue;
-        const url = portadaDe(c.slug, counts[c.slug].count, rot[c.slug], counts[c.slug].cover, lista);
-        const n = Number(url.split('/').pop().replace('.webp', ''));
-        expect(lista).toContain(n);
+        const url = portadaDe(c.slug, rot[c.slug], counts[c.slug].cover, lista);
+        expect(lista).toContain(url.split('/').pop().replace('.webp', ''));
       }
     }
   });
@@ -142,20 +127,22 @@ describe('portadas.json', () => {
     for (const slug of Object.keys(portadas)) expect(slugs.has(slug)).toBe(true);
   });
 
-  it('todo índice es un diseño que existe en su categoría', () => {
-    // Contra el manifest y no contra `count`: desde el 26/12/2026 Rosario Central
-    // tiene huecos en la numeración (los Mickey pasaron a Disney y los demás
-    // conservan su número), así que el #158 existe aunque haya 119 diseños.
+  it('toda portada es un archivo publicado de su categoría', () => {
     for (const c of catalog) {
       const items = JSON.parse(readFileSync(join(DATA, `${c.slug}.json`), 'utf8'));
-      const numeros = new Set(items.map((it) => Number(it.id.split('-').pop())));
-      for (const n of portadas[c.slug] || []) expect(numeros.has(n), `${c.slug}/${n}`).toBe(true);
+      const archivos = new Set(items.map((it) => it.file));
+      for (const a of portadas[c.slug]) expect(archivos.has(`/stickers/${c.slug}/${a}.webp`), `${c.slug}/${a}`).toBe(true);
     }
   });
 
-  it('los índices vienen ordenados y sin repetir (el diff de git tiene que ser estable)', () => {
+  it('toda categoría tiene su lista: sin ella la portada no rota', () => {
+    for (const c of catalog) expect(portadas[c.slug]?.length, c.slug).toBeGreaterThan(0);
+  });
+
+  it('vienen en orden numérico y sin repetir (el diff de git tiene que ser estable)', () => {
     for (const lista of Object.values(portadas)) {
-      expect(lista).toEqual([...new Set(lista)].sort((a, b) => a - b));
+      const nums = lista.map((a) => Number(numDeArchivo(`${a}.webp`)));
+      expect(nums).toEqual([...new Set(nums)].sort((a, b) => a - b));
     }
   });
 });

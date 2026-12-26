@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  slugDiseno, numDeId, tituloDiseno, nombreLinea, urlFicha, parseFicha, aSticker
+  slugDiseno, numDeId, numDeArchivo, tituloDiseno, nombreLinea, urlFicha, urlImagen, parseFicha, aSticker
 } from './nombreDiseno.js';
 
 const goku = {
@@ -26,6 +26,22 @@ describe('slugDiseno', () => {
     const s = slugDiseno('Un nombre larguísimo que claramente no entra en cincuenta caracteres');
     expect(s.length).toBeLessThanOrEqual(50);
     expect('un-nombre-larguisimo-que-claramente-no-entra-en-cincuenta-caracteres'.startsWith(`${s}-`)).toBe(true);
+  });
+});
+
+describe('el archivo de la imagen', () => {
+  it('lleva el mismo nombre que la ficha, con el número al final', () => {
+    expect(urlImagen('anime', goku)).toBe('/stickers/anime/goku-nino-silueta-dragon-ball-20.webp');
+    expect(urlImagen('rosario-central', sinNombre)).toBe('/stickers/rosario-central/77.webp');
+  });
+
+  it('del archivo se recupera el número, con y sin nombre', () => {
+    expect(numDeArchivo('goku-20.webp')).toBe('20');
+    expect(numDeArchivo('20.webp')).toBe('20');
+    // parseInt daría 9: el nombre puede empezar con un número.
+    expect(numDeArchivo('9-3-4-harry-potter-18.webp')).toBe('18');
+    expect(numDeArchivo('.DS_Store')).toBe(null);
+    expect(numDeArchivo('sin-numero.webp')).toBe(null);
   });
 });
 

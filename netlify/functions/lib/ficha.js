@@ -14,7 +14,7 @@
  * arma en UN lugar. Con dos copias, el día que difieran cada link interno cae
  * acá, o peor, se redirige en círculo.
  */
-import { archivoFicha, numDeId, parseFicha, urlFicha } from '../../../frontend/src/lib/nombreDiseno.js';
+import { archivoFicha, numDeArchivo, numDeId, parseFicha, urlFicha } from '../../../frontend/src/lib/nombreDiseno.js';
 
 const SLUG = /^[a-z0-9-]{1,40}$/;
 
@@ -23,20 +23,35 @@ const SHELL = { tipo: 'shell' };
 const NO_ESTA = { tipo: 'no-esta' };
 
 /**
+ * Una imagen que ya no está con ese nombre: hasta el 26/12/2026 los archivos eran
+ * `anime/22.webp`, y así los piden los carritos guardados, los mails de pedidos
+ * viejos y el catálogo de Meta sin recargar. También las de un nombre corregido.
+ * La que no existe es un 404 de verdad, y no el HTML del Home con status 200 que
+ * devolvía el fallback del SPA.
+ */
+async function resolverImagen(path, cat, num, leer) {
+  if (!num) return NO_ESTA;
+  const categorias = await leer('catalog');
+  const buscar = async (c, n) =>
+    categorias.some((x) => x.slug === c) ? (await leer(c)).find((it) => numDeId(it.id) === n) : null;
+  let item = await buscar(cat, num);
+  if (!item) {
+    const mudado = (await leer('mudados')).disenos?.[`${cat}/${num}`];
+    if (mudado) item = await buscar(...mudado.split('/'));
+  }
+  // `file === path`: el manifest la nombra pero el archivo falta. Redirigir sería
+  // un bucle.
+  return item && item.file !== path ? a(item.file) : NO_ESTA;
+}
+
+/**
  * @param {string} path  ruta pedida, sin query
  * @param {(archivo: string) => Promise<any>} leer  lee un JSON de /data
  * @returns {Promise<{tipo:'redirige',destino:string}|{tipo:'shell'}|{tipo:'no-esta'}>}
  */
 export async function resolverFicha(path, leer) {
-  const imagen = String(path).match(/^\/stickers\/([a-z0-9-]{1,40})\/(\d+)\.webp$/);
-  if (imagen) {
-    // La imagen de un diseño mudado: la piden los carritos guardados y los mails
-    // de pedidos viejos. Una que no existe es un 404 de verdad, y no el HTML del
-    // Home con status 200 que devolvía el fallback del SPA.
-    const { disenos } = await leer('mudados');
-    const nueva = disenos?.[`${imagen[1]}/${imagen[2]}`];
-    return nueva ? a(`/stickers/${nueva}.webp`) : NO_ESTA;
-  }
+  const imagen = String(path).match(/^\/stickers\/([a-z0-9-]{1,40})\/([^/]+\.webp)$/);
+  if (imagen) return resolverImagen(path, imagen[1], numDeArchivo(imagen[2]), leer);
   if (path.startsWith('/stickers/')) return NO_ESTA;
 
   const [, , cat = '', param = '', ...resto] = path.split('/');

@@ -6,7 +6,7 @@
  * conservando los parámetros de campaña (spec 048, RF-U2/U3). La lógica vive en
  * lib/ficha.js.
  *
- * Por qué una function y no 6.757 líneas en `_redirects`: cada nombre corregido
+ * Por qué una function y no 6.746 líneas en `_redirects`: cada nombre corregido
  * cambiaría la tabla, y Netlify recorre las reglas de a una.
  *
  * ⚠️ NUNCA DEJA A UN CLIENTE AFUERA: ante cualquier falla devuelve index.html y

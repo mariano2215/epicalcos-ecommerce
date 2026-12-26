@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync, renameSync, existsSync, readdirSync } from
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { categoryName } from '../frontend/src/data/categories.js';
-import { slugDiseno } from '../frontend/src/lib/nombreDiseno.js';
+import { numDeArchivo, slugDiseno } from '../frontend/src/lib/nombreDiseno.js';
 import { STOPWORDS, USOS } from '../frontend/src/lib/buscarDisenos.js';
 import { norm } from '../frontend/src/lib/searchCatalog.js';
 
@@ -142,8 +142,9 @@ function clavesPublicadas() {
     .filter((d) => d.isDirectory())
     .flatMap((d) =>
       readdirSync(join(base, d.name))
-        .filter((f) => /^\d+\.webp$/.test(f))
-        .map((f) => `${d.name}/${parseInt(f, 10)}`)
+        .map(numDeArchivo)
+        .filter(Boolean)
+        .map((n) => `${d.name}/${n}`)
     );
 }
 
@@ -190,7 +191,7 @@ function entrada(nombre, clave, sin, extra = {}) {
 /** Las copias toman el nombre del original; tags y alt son los de su categoría. */
 function sincronizarCopias(reg, sin) {
   const dup = leerJson(join(PUBLIC, 'data', 'duplicados.json'));
-  const clave = (u) => u.replace(/^\/stickers\//, '').replace(/\.webp$/, '');
+  const clave = (u) => `${u.split('/')[2]}/${numDeArchivo(u.split('/')[3])}`;
   for (const [copia, original] of Object.entries(dup)) {
     const o = reg.disenos[clave(original)];
     const c = reg.disenos[clave(copia)];
@@ -261,7 +262,7 @@ function corregir(clave, nombre) {
   }
   sincronizarCopias(reg, sin);
   guardar(reg);
-  console.log(`[nombres] ${Object.keys(lote).length} corregidos. Falta correr build-catalog y build-meta-feed.`);
+  console.log(`[nombres] ${Object.keys(lote).length} corregidos. Falta correr renombrar-stickers, build-duplicados, build-catalog, build-portadas y build-meta-feed.`);
 }
 
 /** RF-G3. Semilla fija: la misma lista en cada corrida, o no se podría auditar. */

@@ -735,3 +735,38 @@ cambiar las URLs (D), Google indexa las numéricas y después tiene que procesar
       `/producto/*  /.netlify/functions/ficha?ruta=:splat  200` (en los dos
       archivos) y la function lee `ruta`. Se verifica con el primer `curl` de
       AC-U2.
+
+---
+
+## 19. Enmienda E-1 (26/12/2026)
+
+**QR (RF-E1).** 11 archivos y sus entradas en `nombres.json`. Sus SKUs quedan en
+`skus.json` (es append-only) y sus URLs van a la categoría por la regla de §6.
+Se recuperan del historial de git.
+
+**Archivos con nombre (RF-E2).** `scripts/renombrar-stickers.mjs` deja cada imagen
+como `{slug}-{n}.webp`, lo mismo que su ficha. `urlImagen()` y `numDeArchivo()`
+(`lib/nombreDiseno.js`) son el único lugar que arma y que lee ese nombre.
+- `ficha` resuelve una imagen que no existe por su número, contra el manifest →
+  301 al archivo de hoy. No redirige a sí misma: si falta el archivo, 404.
+- `portadaDe()` sorteaba un número entre 1 y la cantidad. Ya no puede adivinar el
+  archivo: elige siempre de `portadas.json`, que ahora trae nombres de archivo, 12
+  por categoría y para **todas** las categorías (23 KB; con las ~4.000 elegibles
+  pesaría más que el resto de los datos del Home).
+
+**Cortados (RF-E4).** La imagen iba con `h-full` adentro de un grid con
+`aspect-square`. En Chrome la fila se estira hasta el alto natural de la foto y el
+100 % se calcula contra esa fila: 17 de los primeros 48 de Disney desbordaban. Con
+`absolute inset-0` no hay fila que se estire. Mismo cambio en `StickerCard`,
+`SuggestedStickers`, `PackBuilder`, `CategoryCard`, `Producto` y su HTML
+prearmado. En Safari no pasaba.
+
+**Chicos (RF-E5).** `scripts/encuadrar-stickers.py` (Python + Pillow, corre a
+mano) busca el dibujo, recorta un cuadrado con 4 % de aire y lo lleva a 600 px.
+Solo toca los de fondo claro que ocupan menos del 86 %: 3.192 de 6.746. Correrlo
+de nuevo no cambia nada. Además, el manifest marca con `fondo: 1` las imágenes sin
+transparencia, y esas van de borde a borde en la tarjeta. Los recortes conservan
+8 px de aire.
+
+**Límite:** los originales también son de 600 px, así que un dibujo que ocupaba un
+tercio del cuadro queda algo más blando. En la tarjeta no se nota.

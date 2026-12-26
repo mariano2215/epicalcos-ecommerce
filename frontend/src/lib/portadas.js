@@ -30,28 +30,20 @@ const hashDe = (slug) => [...slug].reduce((a, ch) => a + ch.charCodeAt(0), 0);
  * Diseño que le toca a una categoría dentro de su propia carpeta.
  * `rotation` corre el índice: misma categoría + misma rotación → misma imagen.
  *
- * Con `portadas` la elección queda restringida a esa lista: son los diseños con
- * fondo gris uniforme (los que vienen de un .jpg). Sin ella se elige entre
- * todos, que es lo que hacen las 7 categorías que no tienen ninguno.
+ * Se elige SIEMPRE de `portadas`: los diseños con fondo gris uniforme, o una
+ * selección de todos en las categorías que no tienen ninguno. Hasta el 26/12/2026,
+ * sin lista se sorteaba un número entre 1 y la cantidad: ya no sirve, porque el
+ * archivo lleva el nombre del diseño y la numeración tiene huecos.
  *
  * @param {string} slug
- * @param {number} count        cuántos diseños tiene la categoría
  * @param {number} rotation
  * @param {string} [cover]      portada de /data/catalog.json, fallback
- * @param {number[]} [portadas] índices elegibles, de /data/portadas.json
+ * @param {string[]} [portadas] archivos elegibles sin extensión ("goku-22"), de
+ *                              /data/portadas.json
  */
-export function portadaDe(slug, count, rotation = 0, cover, portadas) {
-  if (!slug) return cover;
-  const url = (n) => `/stickers/${slug}/${n}.webp`;
-
-  if (portadas?.length) {
-    // Una sola elegible: esa es la portada, rote lo que rote.
-    if (portadas.length === 1) return url(portadas[0]);
-    return url(portadas[(hashDe(slug) + rotation) % portadas.length]);
-  }
-
-  if (!count || count <= 1) return cover;
-  return url(((hashDe(slug) + rotation) % count) + 1);
+export function portadaDe(slug, rotation = 0, cover, portadas) {
+  if (!slug || !portadas?.length) return cover;
+  return `/stickers/${slug}/${portadas[(hashDe(slug) + rotation) % portadas.length]}.webp`;
 }
 
 /**
@@ -67,11 +59,11 @@ const huella = (url, duplicados) => (url ? duplicados[url] || url : url);
  *
  * Empieza por `semilla` (la misma para todas: cambia en cada visita) y a la que
  * choca le corre la rotación hasta encontrar un diseño libre. Con una categoría
- * de N diseños prueba como mucho N veces: si todos están tomados se queda con
+ * de N portadas prueba como mucho N veces: si todos están tomados se queda con
  * el último — mostrar algo repetido es mejor que no mostrar nada.
  *
  * @param {Array}  categorias  [{ slug }] en el orden en que se van a renderizar
- * @param {Object} counts      { [slug]: { count, cover, portadas } }
+ * @param {Object} counts      { [slug]: { cover, portadas } }
  * @param {number} semilla
  * @param {Object} duplicados  { [urlDuplicada]: urlCanónica }
  * @returns {Object} { [slug]: rotation }
@@ -81,20 +73,18 @@ export function rotacionesSinRepetir(categorias, counts, semilla = 0, duplicados
   const out = {};
 
   for (const cat of categorias) {
-    const total = counts[cat.slug]?.count || 0;
     const cover = counts[cat.slug]?.cover;
     const portadas = counts[cat.slug]?.portadas;
-    // Cuántas opciones tiene realmente para probar. Con lista de portadas son
-    // las de la lista: correr la rotación más allá de eso sería dar vueltas
-    // sobre las mismas imágenes.
-    const opciones = portadas?.length || total;
+    // Correr la rotación más allá de la lista sería dar vueltas sobre las mismas
+    // imágenes.
+    const opciones = portadas?.length || 0;
     let rot = semilla;
 
-    // Las categorías de 1 diseño (o sin catálogo) no tienen de dónde elegir.
+    // Las categorías de 1 portada (o sin catálogo) no tienen de dónde elegir.
     if (opciones > 1) {
       for (let intento = 0; intento < opciones; intento++) {
         const id = huella(
-          portadaDe(cat.slug, total, semilla + intento, cover, portadas),
+          portadaDe(cat.slug, semilla + intento, cover, portadas),
           duplicados
         );
         if (!usadas.has(id)) {
@@ -105,7 +95,7 @@ export function rotacionesSinRepetir(categorias, counts, semilla = 0, duplicados
         rot = semilla + intento;
       }
     } else {
-      usadas.add(huella(portadaDe(cat.slug, total, semilla, cover, portadas), duplicados));
+      usadas.add(huella(portadaDe(cat.slug, semilla, cover, portadas), duplicados));
     }
 
     out[cat.slug] = rot;

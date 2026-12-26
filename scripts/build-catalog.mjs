@@ -23,7 +23,7 @@ import { readdirSync, statSync, mkdirSync, writeFileSync, readFileSync, existsSy
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { slugDiseno, urlFicha } from '../frontend/src/lib/nombreDiseno.js';
+import { numDeArchivo, slugDiseno, urlFicha } from '../frontend/src/lib/nombreDiseno.js';
 import { norm } from '../frontend/src/lib/searchCatalog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -37,13 +37,21 @@ if (!existsSync(STICKERS)) {
 }
 mkdirSync(DATA, { recursive: true });
 
-// Orden numérico natural (2.webp antes que 10.webp)
-const numStem = (f) => parseInt(f.replace(/\.webp$/i, ''), 10);
-const byNum = (a, b) => {
-  const na = numStem(a), nb = numStem(b);
-  if (Number.isNaN(na) || Number.isNaN(nb)) return a.localeCompare(b);
-  return na - nb;
-};
+// Por el número del final (2 antes que 10), y no por el nombre del archivo.
+const byNum = (a, b) => numDeArchivo(a) - numDeArchivo(b);
+
+/**
+ * ¿La imagen trae su propio fondo (foto o dibujo sobre gris) o es un recorte
+ * transparente? Se lee de la cabecera del WebP. La tarjeta lo necesita: con fondo
+ * va de borde a borde, y un recorte lleva aire alrededor.
+ */
+function tieneFondo(ruta) {
+  const b = readFileSync(ruta);
+  const tipo = b.toString('latin1', 12, 16);
+  if (tipo === 'VP8X') return !(b[20] & 0x10);
+  if (tipo === 'VP8L') return !(b[24] & 0x10);
+  return true; // 'VP8 ': con pérdida y sin canal alfa
+}
 
 const cats = readdirSync(STICKERS)
   .filter((d) => statSync(join(STICKERS, d)).isDirectory())
@@ -64,7 +72,7 @@ const porCategoria = [];
 
 for (const slug of cats) {
   const dir = join(STICKERS, slug);
-  const files = readdirSync(dir).filter((f) => /\.webp$/i.test(f)).sort(byNum);
+  const files = readdirSync(dir).filter(numDeArchivo).sort(byNum);
   if (files.length === 0) continue;
 
   // Preservar sku/stock ya asignados (los pone scripts/build-meta-feed.mjs).
@@ -75,7 +83,7 @@ for (const slug of cats) {
     : {};
 
   const items = files.map((f) => {
-    const stem = f.replace(/\.webp$/i, '');
+    const stem = numDeArchivo(f);
     const id = `${slug}-${stem}`;
     const item = { id, file: `/stickers/${slug}/${f}` };
     const prev = prevById[id];
@@ -83,6 +91,7 @@ for (const slug of cats) {
       item.sku = prev.sku;
       item.stock = prev.stock ?? 50;
     }
+    if (tieneFondo(join(dir, f))) item.fondo = 1;
     const n = nombres[`${slug}/${stem}`];
     if (n?.estado === 'aprobado') {
       item.nombre = n.nombre;
@@ -93,7 +102,7 @@ for (const slug of cats) {
       // no suman ningún resultado.
       const enNombre = ` ${norm(n.nombre)} `;
       const extra = n.tags.filter((t) => !enNombre.includes(` ${norm(t)}`));
-      (indice[slug] ||= []).push([Number(stem), n.nombre, extra.join(' '), item.sku ?? '']);
+      (indice[slug] ||= []).push([Number(stem), n.nombre, extra.join(' '), item.sku ?? '', ...(item.fondo ? [1] : [])]);
     }
     return item;
   });

@@ -127,6 +127,7 @@ export default function Producto() {
       id: it.id,
       to: urlFicha(slug, it),
       image: it.file,
+      fondo: !!it.fondo,
       titulo: tituloDiseno(it, category.name)
     }));
   }, [items, completo, index, category, slug]);
@@ -233,14 +234,14 @@ export default function Producto() {
         <div className="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start">
           {/* Galería */}
           <div>
-            <div className="rounded-3xl bg-white p-6 sm:p-10 grid place-items-center aspect-square shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
+            <div className="relative overflow-hidden rounded-3xl bg-white aspect-square shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
               <img
                 src={sticker.images[activeImg] || sticker.image}
                 alt={sticker.alt}
                 width={600}
                 height={600}
                 fetchpriority="high"
-                className="w-full h-full object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)]"
+                className={`absolute inset-0 w-full h-full object-contain ${sticker.fondo ? '' : 'p-6 sm:p-10 drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)]'}`}
               />
             </div>
 
@@ -439,8 +440,8 @@ export default function Producto() {
                   to={r.to}
                   className="shrink-0 w-32 snap-start group"
                 >
-                  <div className="rounded-2xl bg-white p-2.5 aspect-square grid place-items-center border border-white/10 group-hover:border-brand-fuchsia/50 transition-colors">
-                    <img src={r.image} alt={r.titulo} loading="lazy" className="w-full h-full object-contain" />
+                  <div className="relative overflow-hidden rounded-2xl bg-white aspect-square border border-white/10 group-hover:border-brand-fuchsia/50 transition-colors">
+                    <img src={r.image} alt={r.titulo} loading="lazy" className={`absolute inset-0 w-full h-full object-contain ${r.fondo ? '' : 'p-2.5'}`} />
                   </div>
                   <p className="text-xs text-white/60 mt-1.5 truncate group-hover:text-white">{r.titulo}</p>
                 </Link>

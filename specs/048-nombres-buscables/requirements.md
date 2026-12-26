@@ -412,3 +412,20 @@ Las decisiones de §0 están cerradas. Queda una operativa, que no frena el inic
       desde las sesiones de Claude para tomar la línea de base, o la toma
       Mariano? (El navegador de las sesiones no tiene la sesión de Google de
       Mariano: ver la memoria del plan de conversión.)
+
+---
+
+## 13. Enmienda E-1 — imágenes prolijas y nombres en los archivos (26/12/2026)
+
+Pedido de Mariano después de publicar, con dos capturas de Disney.
+
+| # | Requisito |
+|---|---|
+| **RF-E1** | Los diseños que son un código QR se borran del catálogo. Los demás **no cambian de número** |
+| **RF-E2** | El nombre del diseño está también en el archivo de su imagen, con el número al final. Una dirección de imagen vieja sigue mostrando la imagen: hay carritos guardados, mails enviados y un catálogo de Meta que la usan |
+| **RF-E3** | Todos los diseños salen con su nombre en el catálogo de Meta, incluidos los de marcas y personajes. **Reemplaza la semana de espera de RF-F7** |
+| **RF-E4** | Ningún diseño se ve cortado dentro de su cuadrado, en ninguna pantalla que muestre diseños |
+| **RF-E5** | Un diseño chico en el medio de un fondo gris se agranda hasta ocupar la tarjeta, sin que se corte nada del dibujo |
+
+**Fuera de alcance:** la carpeta de originales de iCloud, los diseños que vienen
+girados 90° y los códigos de barras de Spotify o Pixar, que son parte del dibujo.

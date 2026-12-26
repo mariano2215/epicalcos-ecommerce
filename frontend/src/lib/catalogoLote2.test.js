@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { searchCatalog } from './searchCatalog.js';
 import { CATEGORIES } from '../data/categories.js';
+import { numDeArchivo } from './nombreDiseno.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, '..', '..', 'public');
@@ -53,14 +54,15 @@ describe('segundo lote — las categorías nuevas están publicadas', () => {
     for (const slug of NUEVAS) expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it('la numeración de cada categoría nueva arranca en 1 y no tiene huecos', () => {
+  it('un hueco en la numeración es un diseño que se retiró, y no uno que falta', () => {
+    // Un diseño borrado no se renumera (su número es el SKU y la dirección de los
+    // demás), pero conserva su entrada en el registro de SKUs. Un número que falta
+    // y nunca tuvo SKU es un archivo que se perdió en la importación.
+    const skus = new Set(Object.keys(JSON.parse(readFileSync(join(DATA, 'skus.json'), 'utf8')).byKey).map((k) => k.replace('/', '-')));
     for (const slug of NUEVAS) {
-      const nums = readdirSync(join(PUBLIC, 'stickers', slug))
-        .filter((f) => /\.webp$/i.test(f))
-        .map((f) => parseInt(f, 10))
-        .sort((a, b) => a - b);
-      expect(nums[0], slug).toBe(1);
-      expect(nums[nums.length - 1], `${slug} tiene huecos`).toBe(nums.length);
+      const nums = new Set(readdirSync(join(PUBLIC, 'stickers', slug)).map(numDeArchivo).filter(Boolean).map(Number));
+      const huecos = Array.from({ length: Math.max(...nums) }, (_, i) => i + 1).filter((n) => !nums.has(n));
+      expect(huecos.filter((n) => !skus.has(`${slug}-${n}`)), slug).toEqual([]);
     }
   });
 });

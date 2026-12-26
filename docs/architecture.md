@@ -62,7 +62,7 @@ Hay **tres** `package.json`:
 │   ├── tailwind.config.js
 │   ├── public/
 │   │   ├── data/              catálogo en JSON estático (61 archivos + índices)
-│   │   ├── stickers/          3.397 imágenes .webp
+│   │   ├── stickers/          6.746 imágenes .webp (`<nombre>-<n>.webp`)
 │   │   ├── stickers-cutout/   recortes de portada por categoría
 │   │   ├── sitemap.xml        generado en prebuild
 │   │   └── robots.txt
@@ -162,7 +162,7 @@ functions.directory = "../netlify/functions"
 El `prebuild` corre `scripts/generate-sitemap.mjs`.
 
 El `postbuild` corre `scripts/prerender.mjs` (specs 023 y 048): escribe un HTML
-por página para `/personalizados`, las 72 categorías y los 6.757 diseños.
+por página para `/personalizados`, las 72 categorías y los 6.746 diseños.
 
 **`/personalizados`**: `dist/personalizados.html` con título, descripción, canonical, Open Graph,
 JSON-LD y el contenido de la página en HTML estático, para que un buscador la lea

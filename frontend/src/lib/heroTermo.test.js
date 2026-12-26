@@ -79,7 +79,7 @@ describe('assets', () => {
 
 describe('diseños de Argentina (ampliación D)', () => {
   const catalogo = JSON.parse(readFileSync(join(PUBLIC, 'data', 'argentina.json'), 'utf8'));
-  const enCatalogo = new Set(catalogo.map((p) => p.file));
+  const enCatalogo = new Set(catalogo.map((p) => p.id));
 
   it('hay muchos, y cada uno tiene su archivo del hero, con fondo transparente', () => {
     expect(DISENOS_HERO.length).toBeGreaterThanOrEqual(20);
@@ -96,7 +96,7 @@ describe('diseños de Argentina (ampliación D)', () => {
 
   it('cada diseño sigue en el catálogo: uno que se saca no puede quedar en el juego', () => {
     for (const d of DISENOS_HERO) {
-      expect(enCatalogo.has(`/stickers/argentina/${d.n}.webp`), `argentina-${d.n} ya no está en el catálogo`).toBe(true);
+      expect(enCatalogo.has(`argentina-${d.n}`), `argentina-${d.n} ya no está en el catálogo`).toBe(true);
     }
   });
 

@@ -14,10 +14,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const DATOS = {
   catalog: [{ slug: 'anime' }, { slug: 'disney' }, { slug: 'rosario-central' }],
   anime: [
-    { id: 'anime-20', nombre: 'Goku', slug: 'goku' },
-    { id: 'anime-21' }
+    { id: 'anime-20', nombre: 'Goku', slug: 'goku', file: '/stickers/anime/goku-20.webp' },
+    { id: 'anime-21', file: '/stickers/anime/21.webp' }
   ],
-  disney: [{ id: 'disney-234', nombre: 'Mickey', slug: 'mickey' }],
+  disney: [{ id: 'disney-234', nombre: 'Mickey', slug: 'mickey', file: '/stickers/disney/mickey-234.webp' }],
   'rosario-central': [{ id: 'rosario-central-1', nombre: 'Escudo', slug: 'escudo' }],
   mudados: { disenos: { 'rosario-central/74': 'disney/234' } }
 };
@@ -61,7 +61,20 @@ describe('resolverFicha', () => {
   });
   it('un diseño mudado va a su ficha nueva, y su imagen también', async () => {
     expect(await ir('/producto/rosario-central/74')).toEqual(a('/producto/disney/mickey-234'));
-    expect(await ir('/stickers/rosario-central/74.webp')).toEqual(a('/stickers/disney/234.webp'));
+    expect(await ir('/stickers/rosario-central/74.webp')).toEqual(a('/stickers/disney/mickey-234.webp'));
+  });
+  it('la imagen con el número pelado o un nombre viejo va al archivo de hoy', async () => {
+    // La piden los carritos guardados en localStorage y el catálogo de Meta
+    // mientras no se recargue.
+    for (const p of ['/stickers/anime/20.webp', '/stickers/anime/nombre-viejo-20.webp']) {
+      expect(await ir(p), p).toEqual(a('/stickers/anime/goku-20.webp'));
+    }
+  });
+  it('una imagen que no existe es un 404, y nunca un bucle', async () => {
+    // Está en el manifest con ese mismo nombre pero falta el archivo.
+    expect(await ir('/stickers/anime/goku-20.webp')).toEqual({ tipo: 'no-esta' });
+    expect(await ir('/stickers/anime/sin-numero.webp')).toEqual({ tipo: 'no-esta' });
+    expect(await ir('/stickers/no-existe/1.webp')).toEqual({ tipo: 'no-esta' });
     expect(await ir('/stickers/anime/999.webp')).toEqual({ tipo: 'no-esta' });
     expect(await ir('/stickers/cualquier/cosa.txt')).toEqual({ tipo: 'no-esta' });
   });
