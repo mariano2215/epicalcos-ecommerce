@@ -350,3 +350,4 @@ La feature está terminada **solo** cuando todo esto es cierto:
 | AC-E5 | Ninguna imagen desborda su cuadrado | ✅ Chrome a 390 y 1280 px y Safari a 390: 0 en categorías, Disney, Harry Potter, Friends, búsqueda, ficha, armador y Home. Antes, 17 de 48 en Disney |
 | AC-E6 | El agrandado no corta dibujos | ✅ 95 casos raros y al azar comparados antes/después |
 | AC-E7 | `npm test` en verde | ✅ 1.033 |
+| AC-E8 | En producción | ✅ `1f423cf8`: imagen vieja → 301, QR → categoría, 6.669 filas en el feed y ninguna con "Calco #", 0 imágenes cortadas en Disney y Anime |
