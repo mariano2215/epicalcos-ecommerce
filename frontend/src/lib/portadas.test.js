@@ -142,12 +142,14 @@ describe('portadas.json', () => {
     for (const slug of Object.keys(portadas)) expect(slugs.has(slug)).toBe(true);
   });
 
-  it('todo índice cae dentro de la cantidad de diseños de su categoría', () => {
+  it('todo índice es un diseño que existe en su categoría', () => {
+    // Contra el manifest y no contra `count`: desde el 26/12/2026 Rosario Central
+    // tiene huecos en la numeración (los Mickey pasaron a Disney y los demás
+    // conservan su número), así que el #158 existe aunque haya 119 diseños.
     for (const c of catalog) {
-      for (const n of portadas[c.slug] || []) {
-        expect(n).toBeGreaterThanOrEqual(1);
-        expect(n).toBeLessThanOrEqual(c.count);
-      }
+      const items = JSON.parse(readFileSync(join(DATA, `${c.slug}.json`), 'utf8'));
+      const numeros = new Set(items.map((it) => Number(it.id.split('-').pop())));
+      for (const n of portadas[c.slug] || []) expect(numeros.has(n), `${c.slug}/${n}`).toBe(true);
     }
   });
 
