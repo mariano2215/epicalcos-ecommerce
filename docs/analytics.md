@@ -50,7 +50,7 @@ contenedor presente, mandar por los dos caminos contaría cada compra dos veces.
 | Evento | Dónde se dispara | Estado |
 |---|---|---|
 | `view_item_list` | grilla de categoría, Home (`FeaturedStickers`) y landings | ✅ P0/P2 |
-| `select_item` | `components/StickerCard.jsx` al clickear a la ficha | ✅ P0 |
+| `select_item` | `components/StickerCard.jsx` al clickear a la ficha · `components/BuscadorCalcos.jsx` al elegir un diseño sugerido (`item_list_name = busqueda`, spec 048) | ✅ P0 |
 | `view_item` | `routes/Producto.jsx`, `components/FixedProductPage.jsx` | ✅ |
 | `add_to_cart` | `context/CartContext.jsx` (todos los `add*`) | ✅ |
 | `remove_from_cart` | `context/CartContext.jsx` | ✅ |
@@ -235,6 +235,15 @@ del Home pueden bajar sin que el popup ande peor.
 `contacto_form_error` · `shipping_calculated` (zona + costo) ·
 `pack_builder_start` · `pack_completed` (unidades + diseños distintos) ·
 `personalized_*` (abajo) · `polaroid_material`
+
+#### Buscador (spec 048, desde el 26/12/2026)
+
+- `search_results_view` suma `results_designs` (diseños sugeridos, hasta 6).
+  `results_count` sigue contando **categorías**, para comparar con lo anterior.
+- `search_no_results` se dispara solo con 0 categorías **y** 0 diseños: baja desde
+  esa fecha aunque la gente busque lo mismo.
+- `item_name` de un diseño pasó de "Anime #20" a "{nombre} · Anime #20". Para
+  comparar contra semanas anteriores, cruzar por `item_id`, que no cambió.
 
 #### Personalizados (spec 023, desde el 14/9/2026)
 

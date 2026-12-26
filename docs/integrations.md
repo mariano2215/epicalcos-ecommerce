@@ -259,6 +259,13 @@ META_CAPI_TEST_CODE   opcional — quitar en producción
 `scripts/build-meta-feed.mjs` genera `frontend/public/data/meta-catalog.csv`
 (2,3 MB) con SKUs **estables y append-only** (`000001`+) y `stock: 50` fijo.
 
+El título es el nombre del diseño (spec 048). Los de marcas y personajes de
+terceros salen todavía como "Anime · Calco #20": pasan a su nombre con
+`NOMBRES_DE_MARCA = true` en el script, una semana después del primer paso y si el
+diagnóstico no suma rechazos. `custom_label_1` (`marca_tercero` / `propio`)
+permite separarlos en un conjunto de productos. Después de cada cambio: **"Volver
+a cargar"** el feed en Commerce Manager, o Meta tarda un día.
+
 Los `content_ids` del píxel usan el `catalogSku` para que Meta matchee las
 interacciones con el catálogo (`config/metaCatalog.js`). Sin eso, la proporción
 de coincidencias queda en 0 % y Advantage+ no puede segmentar.

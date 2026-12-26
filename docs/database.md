@@ -187,20 +187,31 @@ El catálogo **no está en una base de datos**: son archivos versionados en
 ```json
 [ { "slug": "argentina", "count": 129, "cover": "/stickers/argentina/1.webp" } ]
 ```
-**61 categorías**, ordenadas alfabéticamente por slug.
+**72 categorías**, ordenadas alfabéticamente por slug.
 
 ### `<categoria>.json` — diseños de una categoría
-Un archivo por categoría (61 en total):
+Un archivo por categoría (72 en total):
 ```json
-[ { "id": "argentina-1", "file": "/stickers/argentina/1.webp",
-    "sku": "000255", "stock": 50 } ]
+[ { "id": "anime-20", "file": "/stickers/anime/20.webp",
+    "sku": "000020", "stock": 50,
+    "nombre": "Goku Niño Silueta Dragon Ball",
+    "slug": "goku-nino-silueta-dragon-ball",
+    "tags": ["dragon ball", "dbz", "anime", "manga"],
+    "alt": "Calco de Goku Niño Silueta Dragon Ball, categoría Anime" } ]
 ```
-**3.397 diseños** en total.
+**6.757 diseños** en total.
 
 - `id` = `{slug}-{n}`. **Es la clave del sistema de precios**: el servidor deriva
   de acá la categoría (quitando el último `-{número}`) para la promo por
   categoría.
 - `sku` = SKU estable del catálogo de Meta, **append-only** (no se renumera).
+- `nombre`, `slug`, `tags` y `alt` (spec 048) son opcionales. Sin ellos el diseño
+  se ve "Anime #20", su URL es `/producto/anime/20` y no se indexa. **No se editan
+  acá**: salen de `scripts/data/nombres.json`.
+- `canonica` (solo en los 94 repetidos): la URL del original.
+- El `#20` es el número del diseño **dentro de la categoría**, y es con lo que el
+  taller busca el archivo. No cambia. Puede haber huecos: los 39 Mickey y Minnie
+  pasaron de Rosario Central (74–113) a Disney (234–272) el 26/12/2026.
 - `stock: 50` es un **valor fijo para el feed de Meta**, no un inventario real.
 
 ### Otros archivos de datos
@@ -211,6 +222,23 @@ Un archivo por categoría (61 en total):
 | `aliases.json` | alias del buscador |
 | `nuevas-catalogo.json` | lote de diseños nuevos |
 | `duplicados.json` | diseños que están en dos carpetas: `archivo duplicado → canónico` |
+| `buscador.json` | nombres y palabras clave de todos los diseños, para el buscador. Baja al tocarlo (~100 KB comprimido; tope 150) |
+| `mudados.json` | diseños que cambiaron de categoría: `clave vieja → clave nueva`. Lo lee la function `ficha`. Solo se le agregan filas |
+
+### El registro de nombres (`scripts/data/nombres.json`)
+Fuente de verdad de los nombres (spec 048). Una entrada por diseño
+(`"anime/20"`), con `estado` (`propuesto` · `aprobado` · `rechazado`), `nombre`,
+`tags`, `alt` y `marca` (si nombra algo de un tercero). **Solo lo `aprobado` llega
+al sitio.** Se maneja con `scripts/nombres.mjs`; los sinónimos de los tags están
+en `scripts/data/sinonimos.json`.
+
+**Corregir un nombre:**
+```bash
+node scripts/nombres.mjs corregir anime/20 "Nombre nuevo"
+node scripts/nombres.mjs aprobar
+node scripts/build-catalog.mjs && node scripts/build-meta-feed.mjs
+```
+La URL vieja redirige sola a la nueva: se resuelve por el número.
 
 ### Cómo se regenera
 Scripts manuales en `/scripts` (Node, no corren en el build):
@@ -218,17 +246,30 @@ Scripts manuales en `/scripts` (Node, no corren en el build):
 import-catalogo-completo.mjs → RECONSTRUYE todo el catálogo desde iCloud:
                               convierte a .webp, deduplica por contenido y
                               reescribe src/data/categories.js
-build-catalog.mjs     → genera catalog.json y los <categoria>.json
-build-duplicados.mjs  → duplicados.json (correlo después de build-catalog)
+build-duplicados.mjs  → duplicados.json
+nombres.mjs agregar   → suma los nombres de los diseños nuevos; después `aprobar`
+build-catalog.mjs     → catalog.json, los <categoria>.json y buscador.json
+build-portadas.mjs    → portadas.json (qué diseños sirven de tapa)
 build-meta-feed.mjs   → asigna SKUs estables + stock, genera el CSV de Meta
-generate-sitemap.mjs  → sitemap.xml  (este SÍ corre en el prebuild)
+generate-sitemap.mjs  → los tres sitemaps  (este SÍ corre en el prebuild)
 optimize-images.mjs   → optimización de imágenes
 
-Los tres primeros van en ese orden. `import-catalogo.mjs` e
+Van en ese orden (salvo los dos últimos). `import-catalogo.mjs` e
 `import-category-full.mjs` son los importadores viejos (una categoría por vez,
 dedupe por número de archivo): siguen ahí pero para el lote actual usá
 import-catalogo-completo.mjs.
 ```
+
+**Sumar un diseño nuevo con nombre**: dejar el `.webp` en
+`public/stickers/<categoria>/<n>.webp` con el número que sigue, y escribir los
+nombres en un JSON (`{"anime/119": "Nombre"}`):
+```bash
+node scripts/build-duplicados.mjs
+node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
+node scripts/build-catalog.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs
+npm test
+```
+Los nombres los pone Claude mirando el diseño, en la misma sesión en que se sube.
 
 **Consecuencia operativa**: agregar productos es un cambio de código + commit +
 deploy. No hay panel para cargar productos.
@@ -266,9 +307,9 @@ deploy. No hay panel para cargar productos.
 No hay schema declarado; esta es la forma real que arma el `CartContext`:
 ```js
 {
-  id: "sticker:argentina-72:6cm",   // ★ el servidor reprecia desde acá
+  id: "sticker:frases-25:6cm",      // ★ el servidor reprecia desde acá
   type: "sticker" | "pack" | "custom" | "negocio" | "fixed" | "digital",
-  name: "Argentina #72 · 6 cm",
+  name: "Positive Energy · Frases #25 · 6 cm",  // antes de la spec 048: "Frases #25 · 6 cm"
   category, categoryLabel, image,
   catalogSku: "000326",             // SKU de Meta
   size: "6cm",

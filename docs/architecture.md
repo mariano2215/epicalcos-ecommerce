@@ -88,6 +88,7 @@ Hay **tres** `package.json`:
 │   ├── abandoned-cart.js          CRON @hourly — envío del recordatorio
 │   ├── unsubscribe.js             GET/POST — baja de recordatorios
 │   ├── entregar-digital.js        GET — entrega de archivos (link firmado)
+│   ├── ficha.js                   GET — 301 de los links viejos de una ficha
 │   ├── _notion.js                 helper (el "_" evita que se despliegue)
 │   └── lib/                       pricing, notify, stores, firmas, CAPI…
 │
@@ -132,6 +133,21 @@ Definidas como redirects `status = 200` en `netlify.toml`:
 | `/api/unsubscribe` | `unsubscribe.js` |
 | `/api/entregar-digital` | `entregar-digital.js` |
 
+### Fichas sin archivo propio → `ficha.js` (spec 048)
+`/producto/*` y `/stickers/*` van a `netlify/functions/ficha.js`, pero la regla
+**no es forzada**: Netlify sirve primero el archivo si existe, así que llegan solo
+los links que no son la URL canónica.
+
+| Pedido | Respuesta |
+|---|---|
+| `/producto/anime/20`, un nombre viejo o con barra final | 301 a la ficha con nombre, con los mismos `utm`/`fbclid` |
+| Un diseño que cambió de categoría (`data/mudados.json`) | 301 a su ficha nueva (y su imagen, a la imagen nueva) |
+| Un número que no existe · una categoría que no existe | 301 a la categoría · 301 a `/categorias` |
+| La canónica, pero sin archivo (falló el prerender) | 200 con `index.html`: la resuelve el SPA |
+| Una imagen que no existe | 404 |
+
+⚠️ No ponerle `force = true` a la regla: taparía las fichas prerenderizadas.
+
 `abandoned-cart.js` no tiene ruta: se dispara por cron (`schedule: '@hourly'`,
 formato v2 de Netlify).
 
@@ -145,8 +161,10 @@ functions.directory = "../netlify/functions"
 `npm test` es una **barrera**: si falla, no se publica (ver §11).
 El `prebuild` corre `scripts/generate-sitemap.mjs`.
 
-El `postbuild` corre `scripts/prerender.mjs` (spec 023): escribe
-`dist/personalizados.html` con título, descripción, canonical, Open Graph,
+El `postbuild` corre `scripts/prerender.mjs` (specs 023 y 048): escribe un HTML
+por página para `/personalizados`, las 72 categorías y los 6.757 diseños.
+
+**`/personalizados`**: `dist/personalizados.html` con título, descripción, canonical, Open Graph,
 JSON-LD y el contenido de la página en HTML estático, para que un buscador la lea
 **sin correr JavaScript**. Netlify sirve ese archivo en `/personalizados` (un
 archivo que existe le gana al fallback del SPA) y React reemplaza el contenido de
@@ -155,9 +173,24 @@ archivo que existe le gana al fallback del SPA) y React reemplaza el contenido d
 prerender falla, copia `index.html` tal cual y el build sigue: **nunca corta un
 deploy**. Si la sección está en `HIDDEN_SECTIONS`, no genera nada.
 
-⚠️ Todas las demás rutas siguen arrancando con el `<title>` y el canonical del
-Home en el HTML inicial (`index.html` es el fallback de todas). `lib/prerender.js`
-quedó genérico para extenderlo — está propuesto como spec aparte.
+**Categorías y fichas** (spec 048): `dist/categoria/{cat}.html` y
+`dist/producto/{cat}/{nombre}-{n}.html` (~80 MB en total). Título, descripción,
+canonical, robots, datos estructurados y cuerpo salen de `lib/fichaEstatica.js`,
+que usan **también** `Producto.jsx` y `Category.jsx`: lo que lee Google en el HTML
+y lo que muestra la página son el mismo texto. Cada ficha lleva además una
+"semilla" (`<script id="ficha-datos">`) con su diseño, para pintar sin esperar el
+manifest. Cada bloque tiene su `try/catch`: una falla deja esas páginas sin archivo
+propio y el deploy sigue.
+
+Mientras baja el código de la ruta, `App.jsx` vuelve a mostrar el HTML que vino
+escrito (`lib/htmlInicial.js`) en vez de "Cargando…".
+
+El sitemap es un índice (`sitemap.xml`) de `sitemap-paginas.xml` y
+`sitemap-fichas.xml`. Estos dos no se commitean: los genera el prebuild.
+
+⚠️ Las demás rutas (landings por uso, `/mayorista`, `/negocio`…) siguen arrancando
+con el `<title>` y el canonical del Home en el HTML inicial (`index.html` es el
+fallback de todas).
 
 `ignore = "exit 1"` está puesto a propósito: sin eso, un push que solo toca
 `netlify/functions/**` (fuera de `base`) quedaba *"Canceled — no content change"*
@@ -193,7 +226,7 @@ perfil— y reescribe `src/data/instagram.js`. Requiere `magick` y `cwebp`.
 
 | Grupo | Rutas |
 |---|---|
-| Catálogo | `/`, `/categorias`, `/categoria/:slug`, `/producto/:slug/:num` |
+| Catálogo | `/`, `/categorias`, `/categoria/:slug`, `/producto/:slug/:ficha` (`ficha` = `nombre-numero`; manda el número) |
 | Productos | `/personalizados`, `/armar-pack`, `/mayorista`, `/negocio`, `/archivos-imprimibles`, `/tatuajes`, `/polaroid` |
 | Landings | `/calcos-termo`, `/calcos-notebook`, `/calcos-auto` (desde `config/landings.js`) |
 | Compra | `/carrito`, `/checkout` |
