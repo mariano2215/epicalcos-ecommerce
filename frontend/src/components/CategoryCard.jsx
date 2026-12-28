@@ -8,9 +8,8 @@ import { trackCategoryClick } from '../lib/analytics.js';
 // decide cuánto cambia: el Home la va corriendo mientras mirás, y /categorías
 // arranca en una distinta en cada visita (ver `rotacionesSinRepetir`).
 //
-// `portadas` restringe la elección a los diseños con fondo gris uniforme. Las
-// categorías que no tienen ninguno vienen sin lista y eligen entre todos: el
-// gris se los pone igual el recuadro de acá abajo.
+// `portadas` restringe la elección a una lista por categoría. El gris de fondo lo
+// pone el recuadro de acá abajo.
 //
 // `posicion` (1-based) es opcional y sólo la pasa la grilla de destacadas del
 // Home: dispara `category_click` con el lugar que ocupaba la card. Sirve para
@@ -58,11 +57,9 @@ export default function CategoryCard({ slug, name, emoji, cover, count, rotation
       data-tilt
       className="card-glass card-glass-hover overflow-hidden flex flex-col group"
     >
-      {/* El recuadro va del gris del catálogo y no del glass oscuro: los diseños
-          que vienen de un .jpg traen ESE mismo gris adentro del archivo, así que
-          el borde del cuadrado desaparece y el calco se ve flotando. Los pocos
-          recortes transparentes que quedan se apoyan sobre el mismo gris y
-          terminan igual. */}
+      {/* El recuadro va del gris del catálogo y no del glass oscuro. Los diseños son
+          recortes transparentes (spec 048, E-3): todas las portadas se apoyan sobre
+          el mismo fondo y parecen del mismo catálogo. */}
       <div
         className="relative aspect-square overflow-hidden grid place-items-center"
         style={{ background: PORTADA_BG }}
@@ -82,10 +79,10 @@ export default function CategoryCard({ slug, name, emoji, cover, count, rotation
               width={320}
               height={320}
               onError={() => { if (src !== cover) setSrc(cover); }}
-              /* Sin drop-shadow: sobre el gris, la sombra de una imagen OPACA
-                 dibuja el contorno del cuadrado del archivo y delata el recorte
-                 justo en lo que esta card quiere disimular. */
-              className="absolute inset-0 w-full h-full p-4 object-contain transition-transform duration-500 group-hover:scale-110"
+              /* La sombra separa el contorno blanco del calco del gris: antes venía
+                 dibujada en la foto. En una imagen opaca marcaría el cuadrado del
+                 archivo, pero ninguna portada lo es (portadas.test.js). */
+              className="absolute inset-0 w-full h-full p-4 object-contain drop-shadow-[0_1px_5px_rgba(0,0,0,0.28)] transition-transform duration-500 group-hover:scale-110"
             />
           </div>
         ) : (

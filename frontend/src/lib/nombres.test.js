@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -20,9 +20,10 @@ import {
   derivar,
   validar
 } from '../../../scripts/nombres.mjs';
+import { tieneFondo } from '../../../scripts/lib/webp.mjs';
 import { USOS } from './buscarDisenos.js';
 import { itemDeIndice } from './indiceBuscador.js';
-import { archivoFicha, slugDiseno, urlImagen } from './nombreDiseno.js';
+import { archivoFicha, archivoRedes, slugDiseno, urlImagen } from './nombreDiseno.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const DATA = join(ROOT, 'frontend', 'public', 'data');
@@ -42,7 +43,18 @@ describe('registro ↔ manifests', () => {
     const { c } = leer(join(DATA, 'buscador.json'));
     const enIndice = Object.entries(c).flatMap(([cat, l]) => l.filter((f) => f[4]).map(([n]) => `${cat}/${n}`));
     expect(enIndice.sort()).toEqual([...publicados].filter(([, it]) => it.fondo).map(([k]) => k).sort());
-    expect(enIndice.length).toBeGreaterThan(4000);
+    // Son recortes desde la spec 048 E-3: si vuelven a ser miles, alguien pisó
+    // `public/stickers` con los originales de fondo gris.
+    expect(enIndice.length).toBeLessThan(100);
+  });
+  // Meta y WhatsApp usan esta carpeta. Si falta un archivo, sale sin foto; y si es
+  // transparente, Netlify lo pasa a JPG sobre negro.
+  it('cada diseño tiene su imagen con fondo para redes, y ninguna sobra', () => {
+    const redes = join(ROOT, 'frontend', 'public', 'redes');
+    const hay = readdirSync(redes).flatMap((c) => readdirSync(join(redes, c)).filter((f) => f.endsWith('.webp')).map((f) => `/redes/${c}/${f}`));
+    const esperadas = [...publicados.values()].map((it) => archivoRedes(it.file));
+    expect(hay.sort()).toEqual(esperadas.sort());
+    expect(hay.filter((f) => !tieneFondo(join(ROOT, 'frontend', 'public', f)))).toEqual([]);
   });
   it('cada entrada del registro es un diseño publicado', () => {
     expect(Object.keys(registro).filter((k) => !publicados.has(k))).toEqual([]);

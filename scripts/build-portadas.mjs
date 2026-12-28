@@ -14,6 +14,11 @@
  * dataless (volver a bajarlos es lo caro del pipeline). Así que la elegibilidad
  * se detecta POR PÍXELES sobre el .webp ya publicado y se deja escrita acá.
  *
+ * Desde el 28/12/2026 (spec 048, E-3) casi todo el catálogo son recortes y el gris
+ * lo pone la card, así que cualquier recorte sirve. Las portadas ya elegidas SE
+ * CONSERVAN mientras su diseño exista: sorteadas de nuevo entre los 6.700 entraban
+ * recortes desprolijos y frases que vienen cabeza abajo.
+ *
  * Salida: frontend/public/data/portadas.json → { "<slug>": ["goku-22", …] }, el
  * nombre del archivo sin extensión. Las categorías sin ningún diseño elegible
  * llevan una selección de todos.
@@ -31,12 +36,13 @@
  *
  * Requiere `magick` (brew install imagemagick).
  */
-import { readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { PORTADA_BG } from '../frontend/src/lib/portadas.js';
 import { numDeArchivo } from '../frontend/src/lib/nombreDiseno.js';
+import { tieneFondo } from './lib/webp.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', 'frontend', 'public');
@@ -93,6 +99,8 @@ for (const slug of readdirSync(STICKERS)
 
 /** Un solo proceso de magick por imagen: el volcado de píxeles en texto. */
 function medir(tarea) {
+  // Un recorte sirve siempre: el gris se lo pone la card (spec 048, E-3).
+  if (!tieneFondo(tarea.path)) return Promise.resolve('gris');
   return new Promise((resolve) => {
     const p = spawn('magick', [tarea.path, '-resize', `${LADO}x${LADO}!`, '-depth', '8', 'txt:-']);
     let out = '';
@@ -171,6 +179,7 @@ for (const slug of new Set([...Object.keys(gris), ...Object.keys(liso)])) {
 }
 
 const salida = {};
+const previas = existsSync(SALIDA) ? JSON.parse(readFileSync(SALIDA, 'utf8')) : {};
 const totalElegibles = Object.values(elegibles).reduce((a, l) => a + l.length, 0);
 const deTodas = {};
 for (const t of tareas) (deTodas[t.slug] ||= []).push(t);
@@ -178,6 +187,13 @@ for (const slug of Object.keys(deTodas).sort()) {
   // Sin ninguna elegible van todas: desde que el archivo lleva el nombre del
   // diseño, el frontend ya no puede armar la dirección con un número al azar.
   const lista = (elegibles[slug] || deTodas[slug]).sort((a, b) => a.n - b.n);
+  // Por número y no por archivo: un nombre corregido no cambia la portada.
+  const nums = new Set((previas[slug] || []).map((a) => Number(numDeArchivo(`${a}.webp`))));
+  const siguen = deTodas[slug].filter((t) => nums.has(t.n)).sort((a, b) => a.n - b.n);
+  if (siguen.length) {
+    salida[slug] = siguen.map((t) => t.archivo);
+    continue;
+  }
   const paso = Math.max(1, lista.length / MAX_PORTADAS);
   salida[slug] = Array.from({ length: Math.min(lista.length, MAX_PORTADAS) }, (_, k) => lista[Math.floor(k * paso)].archivo);
 }

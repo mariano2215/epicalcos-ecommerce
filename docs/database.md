@@ -239,7 +239,7 @@ en `scripts/data/sinonimos.json`.
 ```bash
 node scripts/nombres.mjs corregir anime/20 "Nombre nuevo"
 node scripts/nombres.mjs aprobar
-node scripts/renombrar-stickers.mjs && node scripts/build-duplicados.mjs
+node scripts/renombrar-stickers.mjs && python3 scripts/build-redes.py && node scripts/build-duplicados.mjs
 node scripts/build-catalog.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs
 ```
 La URL vieja redirige sola a la nueva: se resuelve por el número.
@@ -257,6 +257,7 @@ nombres.mjs agregar   → suma los nombres de los diseños nuevos; después `apr
 renombrar-stickers.mjs → el archivo pasa a llamarse como el diseño
 build-duplicados.mjs  → duplicados.json
 build-catalog.mjs     → catalog.json, los <categoria>.json y buscador.json
+build-redes.py        → public/redes: cada diseño sobre gris, para Meta y WhatsApp (en JPG, un recorte sale sobre negro)
 build-portadas.mjs    → portadas.json (qué diseños sirven de tapa)
 build-meta-feed.mjs   → asigna SKUs estables + stock, genera el CSV de Meta
 generate-sitemap.mjs  → los tres sitemaps  (este SÍ corre en el prebuild)
@@ -283,7 +284,7 @@ python3 scripts/enderezar-stickers.py --sumar <categoria>/<n> <grados>   # solo 
 python3 scripts/enderezar-stickers.py
 python3 scripts/encuadrar-stickers.py
 node scripts/nombres.mjs agregar nuevos.json && node scripts/nombres.mjs aprobar
-node scripts/renombrar-stickers.mjs && node scripts/build-duplicados.mjs
+node scripts/renombrar-stickers.mjs && python3 scripts/build-redes.py && node scripts/build-duplicados.mjs
 node scripts/build-catalog.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs
 npm test
 ```

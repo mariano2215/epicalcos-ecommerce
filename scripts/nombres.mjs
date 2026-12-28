@@ -262,7 +262,7 @@ function corregir(clave, nombre) {
   }
   sincronizarCopias(reg, sin);
   guardar(reg);
-  console.log(`[nombres] ${Object.keys(lote).length} corregidos. Falta correr renombrar-stickers, build-duplicados, build-catalog, build-portadas y build-meta-feed.`);
+  console.log(`[nombres] ${Object.keys(lote).length} corregidos. Falta correr renombrar-stickers, build-redes, build-duplicados, build-catalog, build-portadas y build-meta-feed.`);
 }
 
 /** RF-G3. Semilla fija: la misma lista en cada corrida, o no se podría auditar. */

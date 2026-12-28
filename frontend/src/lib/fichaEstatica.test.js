@@ -98,6 +98,10 @@ describe('JSON-LD (RF-S6)', () => {
     expect(p).not.toHaveProperty('aggregateRating');
     expect(p).not.toHaveProperty('review');
   });
+  it('la foto para WhatsApp y Facebook es la que tiene fondo: un recorte en JPG sale sobre negro', () => {
+    expect(metaFicha('anime', GOKU, 'Anime').image).toMatch(/url=\/redes\/anime\/.+&fm=jpg/);
+    expect(producto(GOKU).image[0]).toContain('/stickers/anime/');
+  });
   it('sin SKU de Meta (Weed) usa el id interno', () => {
     expect(producto({ id: 'weed-3', file: '/stickers/weed/3.webp' }, 'weed', 'Weed').sku).toBe('weed-3');
   });

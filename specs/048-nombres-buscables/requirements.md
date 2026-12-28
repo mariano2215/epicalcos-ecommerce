@@ -442,3 +442,19 @@ Pedido de Mariano: *"enderezalos, haz los cambios en las carpetas y actualiza"*.
 | **RF-E7** | No se endereza lo que está inclinado a propósito (un avión, una mariposa, el canalla que grita) |
 | **RF-E8** | Los recortes transparentes chicos llenan la tarjeta, igual que los de fondo gris (RF-E5) |
 | **RF-E9** | Los originales de iCloud llevan el nombre del diseño y su número. No se borra ninguno y el cambio se puede deshacer |
+
+---
+
+## 15. Enmienda E-3 — diseños sin fondo en la tienda (28/12/2026)
+
+Pedido de Mariano: sacarles el fondo a los diseños para DTF UV y OPP blanco, y
+después *"actualizalos en la tienda online"*.
+
+| # | Requisito |
+|---|---|
+| **RF-E10** | La tienda muestra los diseños sin el cuadro gris: solo el contorno blanco, o la silueta si no traen contorno. No cambian de número, nombre, SKU ni precio |
+| **RF-E11** | Fuera de la tienda (catálogo de Meta, vista previa de WhatsApp y Facebook) ningún diseño sale sobre fondo negro |
+| **RF-E12** | Las portadas de categoría siguen siendo las mismas y se les distingue el contorno |
+
+**Fuera de alcance:** los 4 diseños que hay que recortar a mano y las fotos, pósters
+y cartas, que conservan su rectángulo porque es el dibujo.

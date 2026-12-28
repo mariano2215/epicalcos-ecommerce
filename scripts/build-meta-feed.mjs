@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { site } from '../frontend/src/config/site.js';
 import { SPECIALS, categoryName } from '../frontend/src/data/categories.js';
 import { textosFeed } from '../frontend/src/lib/feedDiseno.js';
+import { archivoRedes } from '../frontend/src/lib/nombreDiseno.js';
 import {
   ESCALERA,
   WHOLESALE_QTY,
@@ -106,11 +107,12 @@ const SPECIAL_IMAGES = {
  * `image_link` para el feed. Meta NO renderiza WebP en el catálogo, así que los
  * `.webp` se sirven convertidos a JPG on-the-fly con el Netlify Image CDN
  * (`/.netlify/images?...&fm=jpg`) — sin generar ni versionar archivos nuevos.
- * Los JPG/PNG van directo.
+ * Los JPG/PNG van directo. Los diseños salen de `/redes/`, que tiene fondo: un
+ * recorte transparente pasado a JPG queda sobre negro (spec 048, E-3).
  */
 function feedImage(path) {
   return /\.webp$/i.test(path)
-    ? `${SITE}/.netlify/images?url=${path}&fm=jpg&w=600`
+    ? `${SITE}/.netlify/images?url=${archivoRedes(path)}&fm=jpg&w=600`
     : `${SITE}${path}`;
 }
 

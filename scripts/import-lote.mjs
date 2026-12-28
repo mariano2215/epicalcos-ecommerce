@@ -429,4 +429,4 @@ function fusionarCategories() {
 fusionarCategories();
 
 console.log(`\nEscrito en ${DEST_BASE}`);
-console.log('Ahora: node scripts/build-catalog.mjs && node scripts/build-duplicados.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs');
+console.log('Ahora: python3 scripts/build-redes.py && node scripts/build-catalog.mjs && node scripts/build-duplicados.mjs && node scripts/build-portadas.mjs && node scripts/build-meta-feed.mjs');

@@ -6,16 +6,13 @@
 // dos categorías no muestren el mismo dibujo es resolverlas en conjunto, no
 // card por card.
 //
-// Desde la spec 011 la elección además está FILTRADA: solo entran los diseños
-// con fondo gris uniforme (los que en el catálogo fuente eran .jpg). El resto
-// son recortes transparentes y sobre la card se veían flotando, con el borde
-// blanco del troquel perdiéndose contra el fondo. Qué diseño es cuál lo
-// resuelve scripts/build-portadas.mjs y viaja en /data/portadas.json.
+// Desde la spec 011 la elección además está FILTRADA: 12 diseños por categoría que
+// quedan bien sobre el gris de la card. Los resuelve scripts/build-portadas.mjs y
+// viajan en /data/portadas.json.
 
 /**
- * Gris del catálogo. Los diseños que vienen de un .jpg traen ESTE fondo adentro
- * del archivo; la card pinta el mismo tono en su recuadro, así el borde del
- * cuadrado desaparece y el calco queda flotando sobre gris.
+ * Gris del catálogo: el recuadro de la card. Es también el de las imágenes de
+ * `/redes/` (scripts/build-redes.py).
  *
  * Lo importan las dos puntas —`CategoryCard` para pintar y
  * `scripts/build-portadas.mjs` para saber qué buscar— justamente para que no
@@ -30,8 +27,7 @@ const hashDe = (slug) => [...slug].reduce((a, ch) => a + ch.charCodeAt(0), 0);
  * Diseño que le toca a una categoría dentro de su propia carpeta.
  * `rotation` corre el índice: misma categoría + misma rotación → misma imagen.
  *
- * Se elige SIEMPRE de `portadas`: los diseños con fondo gris uniforme, o una
- * selección de todos en las categorías que no tienen ninguno. Hasta el 26/12/2026,
+ * Se elige SIEMPRE de `portadas`. Hasta el 26/12/2026,
  * sin lista se sorteaba un número entre 1 y la cantidad: ya no sirve, porque el
  * archivo lleva el nombre del diseño y la numeración tiene huecos.
  *

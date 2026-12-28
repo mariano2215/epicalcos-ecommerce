@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { numDeArchivo, slugDiseno, urlFicha } from '../frontend/src/lib/nombreDiseno.js';
 import { norm } from '../frontend/src/lib/searchCatalog.js';
+import { tieneFondo } from './lib/webp.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', 'frontend', 'public');
@@ -39,19 +40,6 @@ mkdirSync(DATA, { recursive: true });
 
 // Por el número del final (2 antes que 10), y no por el nombre del archivo.
 const byNum = (a, b) => numDeArchivo(a) - numDeArchivo(b);
-
-/**
- * ¿La imagen trae su propio fondo (foto o dibujo sobre gris) o es un recorte
- * transparente? Se lee de la cabecera del WebP. La tarjeta lo necesita: con fondo
- * va de borde a borde, y un recorte lleva aire alrededor.
- */
-function tieneFondo(ruta) {
-  const b = readFileSync(ruta);
-  const tipo = b.toString('latin1', 12, 16);
-  if (tipo === 'VP8X') return !(b[20] & 0x10);
-  if (tipo === 'VP8L') return !(b[24] & 0x10);
-  return true; // 'VP8 ': con pérdida y sin canal alfa
-}
 
 const cats = readdirSync(STICKERS)
   .filter((d) => statSync(join(STICKERS, d)).isDirectory())

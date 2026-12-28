@@ -790,3 +790,25 @@ sirve con `max-age=0, must-revalidate`. Si algún día se les pone caché larga 
 el archivo `88.png` no es el diseño 88. Se empareja por parecido de imagen contra la
 versión del catálogo anterior a E-1. Lo que no tiene pareja segura conserva su
 nombre. El CSV con el nombre anterior de cada uno queda en la misma carpeta.
+
+### Enmienda E-3 — sin fondo (RF-E10 a RF-E12)
+
+**Imágenes.** 6.038 archivos de `public/stickers` reemplazados por su recorte, con el
+mismo nombre. La marca `fondo` del manifest, que decide el margen y la sombra de cada
+tarjeta, la recalcula `build-catalog.mjs`: quedan 17 con fondo. No hay cambios en las
+tarjetas: el recorte ya era un caso previsto.
+
+**Redes.** Meta y WhatsApp reciben un JPG de Netlify Image CDN, que pinta la
+transparencia de negro (se probó: ni `bg` ni `fit` lo cambian, ni importa el color
+guardado debajo). Ya les pasaba a ~2.150 recortes. Se agrega `public/redes/`, con el
+mismo diseño sobre el gris del catálogo: los 4.585 que venían con fondo son el archivo
+anterior sin tocar (mismo blob en git) y el resto se aplanó. La usan `og:image`
+(`fichaEstatica.js`) y el feed (`build-meta-feed.mjs`) vía `archivoRedes()`.
+La mantiene `scripts/build-redes.py`; si falta una, un test frena el deploy.
+- Alternativas descartadas: PNG con transparencia (no se sabe sobre qué color lo
+  muestra cada red) y componer en una function (necesita una librería de imágenes).
+
+**Portadas.** `build-portadas.mjs` ahora conserva las ya elegidas. `CategoryCard` suma
+una sombra suave: el contorno blanco se perdía sobre el gris.
+
+**Volver atrás:** `git revert` del commit.

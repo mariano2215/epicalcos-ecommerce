@@ -13,7 +13,7 @@ import { DEFAULT_SIZE, MINIMO_CALCOS, SIZES, priceForSize } from '../config/pric
 import { formatPrice } from './formato.js';
 import { esc } from './prerender.js';
 import { norm } from './searchCatalog.js';
-import { numDeId, tituloDiseno, urlFicha } from './nombreDiseno.js';
+import { archivoRedes, numDeId, tituloDiseno, urlFicha } from './nombreDiseno.js';
 import { breadcrumbJsonLd, productJsonLd } from './seo.js';
 
 const LARGO_TITULO = 60;
@@ -40,8 +40,12 @@ export const canonicaFicha = (cat, item) => item.canonica || urlFicha(cat, item)
 export const esIndexable = (item) =>
   item.canonica ? !/\/\d+$/.test(item.canonica) : Boolean(item.nombre);
 
-/** WhatsApp y Facebook no siempre muestran WebP: la imagen para redes va en JPG. */
-const imagenRedes = (file) => `${site.url}/.netlify/images?url=${file}&fm=jpg&w=600`;
+/**
+ * WhatsApp y Facebook no siempre muestran WebP: la imagen para redes va en JPG. Y sale
+ * de `/redes/` (el diseño sobre gris), no de `/stickers/`: el JPG no tiene transparencia
+ * y Netlify la rellena de negro (spec 048, E-3).
+ */
+const imagenRedes = (file) => `${site.url}/.netlify/images?url=${archivoRedes(file)}&fm=jpg&w=600`;
 
 /** `title` va SIN el " | EPICALCOS", que lo agregan `useSeo` y el prerender. */
 export function metaFicha(cat, item, categoria) {

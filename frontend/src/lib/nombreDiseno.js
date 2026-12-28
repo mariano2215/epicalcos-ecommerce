@@ -54,6 +54,12 @@ export const archivoFicha = (item) =>
 /** Imagen del diseño: mismo nombre que su ficha (`goku-22.webp`). */
 export const urlImagen = (cat, item) => `/stickers/${cat}/${archivoFicha(item)}.webp`;
 
+/**
+ * El mismo diseño con fondo, para lo que se ve FUERA de la tienda (Meta, WhatsApp).
+ * `/stickers` son recortes transparentes; `/redes` lo mantiene scripts/build-redes.py.
+ */
+export const archivoRedes = (file) => file.replace(/^\/stickers\//, '/redes/');
+
 /** "goku-22.webp" o "22.webp" → "22"; `null` si no termina en número. */
 export const numDeArchivo = (archivo) => {
   const m = String(archivo).match(/^(?:.*-)?(\d+)\.webp$/i);

@@ -135,6 +135,15 @@ describe('portadas.json', () => {
     }
   });
 
+  // La sombra de CategoryCard dibujaría el cuadrado de una imagen opaca.
+  it('ninguna portada trae su propio fondo', () => {
+    for (const c of catalog) {
+      const items = JSON.parse(readFileSync(join(DATA, `${c.slug}.json`), 'utf8'));
+      const conFondo = new Set(items.filter((it) => it.fondo).map((it) => it.file));
+      for (const a of portadas[c.slug]) expect(conFondo.has(`/stickers/${c.slug}/${a}.webp`), `${c.slug}/${a}`).toBe(false);
+    }
+  });
+
   it('toda categoría tiene su lista: sin ella la portada no rota', () => {
     for (const c of catalog) expect(portadas[c.slug]?.length, c.slug).toBeGreaterThan(0);
   });
