@@ -9,6 +9,7 @@ import { CyberAvisoPreview } from './components/cyber/CyberBanner.jsx';
 import Home from './routes/Home.jsx'; // Home eager (LCP)
 import { isSectionHidden } from './config/site.js';
 import { LANDING_SLUGS } from './config/landings.js';
+import { FOTO_HERO } from './data/negociosFotos.js';
 import { htmlInicial } from './lib/htmlInicial.js';
 import TransicionRutas from './motion/TransicionRutas.jsx';
 
@@ -27,7 +28,19 @@ const ArmaTuPack = perezosa(() => import('./routes/ArmaTuPack.jsx'));
 const LandingUso = perezosa(() => import('./routes/LandingUso.jsx'));
 const Mayorista = perezosa(() => import('./routes/Mayorista.jsx'));
 const Epicyber = perezosa(() => import('./routes/Epicyber.jsx'));
-const Negocio = perezosa(() => import('./routes/Negocio.jsx'));
+// La foto del hero de /negocio es su LCP y se pedía recién con la página ya
+// armada, peleando la red con los logos de marcas: se pide junto con el código.
+const Negocio = perezosa(() => {
+  try {
+    const l = document.createElement('link');
+    Object.assign(l, { rel: 'preload', as: 'image', href: FOTO_HERO.src });
+    l.setAttribute('fetchpriority', 'high');
+    document.head.append(l);
+  } catch {
+    /* solo adelanta la descarga */
+  }
+  return import('./routes/Negocio.jsx');
+});
 const Imprimibles = perezosa(() => import('./routes/Imprimibles.jsx'));
 const Tatuajes = perezosa(() => import('./routes/Tatuajes.jsx'));
 const Polaroid = perezosa(() => import('./routes/Polaroid.jsx'));
