@@ -364,3 +364,18 @@ La feature está terminada **solo** cuando todo esto es cierto:
 | AC-E12 | `npm test` en verde | ✅ 1.033 |
 | AC-E13 | En producción | ✅ `0029eb98`: 40 imágenes al azar iguales a las enderezadas, dirección anterior → 301, 0 cortadas en Friends, Viajes y Disney |
 | AC-E14 | Los originales de iCloud llevan el nombre y se puede volver atrás | ✅ 3.628 de 3.632. Sin tocar: 2 PDF, 1 recorte de texto y una carita que no coincide con ninguna del catálogo. Mismos archivos y mismo peso que antes, y el CSV devuelve los nombres anteriores exactos |
+
+---
+
+## Enmienda E-3 — validación (28/12/2026)
+
+| # | Criterio | Resultado |
+|---|---|---|
+| AC-E15 | La tienda muestra los diseños sin el cuadro gris, con el mismo número, nombre, SKU y precio | ✅ 6.038 reemplazados; `skus.json`, `duplicados.json` y `portadas.json` sin cambios. Mirado a 390 y 1280 px |
+| AC-E16 | Ninguna foto de Meta o WhatsApp sale sobre negro | ✅ 6.664 filas del feed usan `/redes/`; 40 JPG al azar en producción con fondo claro |
+| AC-E17 | Portadas iguales y con el contorno visible | ✅ |
+| AC-E18 | `npm test` en verde | ✅ 1.055 |
+| AC-E19 | En producción | ✅ `8ddb9e06`: 60 imágenes al azar idénticas a las publicadas, feed idéntico. El deploy tardó 9 minutos |
+
+**Pendiente de Mariano:** recargar el feed en Commerce Manager. **Sin medir:** el
+rendimiento en un celular real, con la sombra en casi todas las tarjetas.
