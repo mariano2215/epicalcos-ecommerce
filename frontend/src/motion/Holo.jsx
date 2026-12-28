@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { MOTION } from './config.js';
 import { useEfecto } from './estado.js';
+import './escenas.css';
 
 /**
  * El tornasolado del vinilo holográfico (efecto 06), con `src` de máscara.
@@ -41,6 +42,9 @@ export default function Holo({ src, zona }) {
   }, [ef, zona]);
   return (
     <span ref={ref} className="holo" aria-hidden="true"
-      style={{ '--holo-mascara': `url("${src}")`, '--holo-fuerza': Math.min(0.85, ef.fuerza * (ef.intensidad || 1)) }} />
+      style={{ '--holo-mascara': `url("${src}")`, '--holo-fuerza': Math.min(1, ef.fuerza * (ef.intensidad || 1)) }}>
+      <i className="holo__color" />
+      <i className="holo__luz" />
+    </span>
   );
 }

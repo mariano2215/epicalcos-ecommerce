@@ -1,0 +1,118 @@
+/* Escenas, simulador, tipografía y holográfico (spec 050). Aparte de motion.css
+   porque solo baja con las secciones diferidas: el arranque no la paga. */
+/* ── 09 · Kinetic Typography ───────────────────────────────── */
+.kinetic { display: block; position: relative; overflow: hidden; }
+/* Todas las palabras ocupan la misma celda: el alto y el ancho son los de la
+   más larga y no hay salto al cambiar. */
+.kinetic__pila { display: grid; }
+.kinetic__palabra { grid-area: 1 / 1; opacity: 0; transform: translateY(105%); }
+.kinetic__palabra[data-estado='entra'] { opacity: 1; transform: none; transition: transform var(--kt, 520ms) var(--m-suave, ease-out), opacity calc(var(--kt, 520ms) * 0.6) ease-out; }
+.kinetic__palabra[data-estado='sale'] { opacity: 0; transform: translateY(-105%); transition: transform var(--kt, 520ms) var(--m-suave, ease-out), opacity calc(var(--kt, 520ms) * 0.6) ease-out; }
+
+/* ── 06 · Holographic ──────────────────────────────────────── */
+/* Va sobre la calco, con la calco como máscara: respeta silueta y
+   transparencias. Dos capas, como el vinilo de verdad: el arcoíris tiñe lo
+   claro y deja lo oscuro como está (`multiply`: el diseño se sigue leyendo), y
+   encima pasa el reflejo de la luz (`screen`). */
+.holo { position: absolute; inset: 0; pointer-events: none; }
+.holo > i {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--holo-mascara) center / contain no-repeat;
+  mask: var(--holo-mascara) center / contain no-repeat;
+}
+.holo__color {
+  opacity: var(--holo-fuerza, 0.85);
+  mix-blend-mode: multiply;
+  background: repeating-linear-gradient(112deg, #ff8fd0 0%, #ffd98a 8%, #8df5cf 16%, #86c5ff 24%, #c3a2ff 32%, #ff8fd0 40%) var(--hx, 50%) var(--hy, 50%) / 280% 280%;
+}
+.holo__luz {
+  mix-blend-mode: screen;
+  opacity: 0.75;
+  background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.75) 49%, rgba(160, 240, 255, 0.4) 53%, transparent 62%) calc(100% - var(--hx, 50%)) 50% / 240% 100%;
+}
+
+/* ── 02, 03 y 08 · Escenas ─────────────────────────────────── */
+.escena { position: relative; width: 100%; aspect-ratio: 1; }
+.escena__capa { position: absolute; inset: 0; }
+.escena svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.corte { fill: none; stroke: #ff1b8d; stroke-width: 1.4; stroke-dasharray: 3.2 2.4; stroke-linecap: round; vector-effect: none; }
+
+/* La escena: un objeto y la calco, que pasa de "en la mano" a pegada. */
+@keyframes m-objeto-entra { from { opacity: 0; transform: scale(0.9) rotate(-2deg); } }
+.escena__objeto { animation: m-objeto-entra var(--m-aparecer, 480ms) var(--m-suave, ease-out) backwards; transition: opacity var(--m-producto, 700ms) ease, filter var(--m-producto, 700ms) ease; }
+.escena__objeto[data-fondo] { opacity: 0.28; }
+.escena__calco {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transform: scaleX(var(--sx, 1));
+  transition:
+    transform var(--m-producto, 700ms) var(--m-suave, ease-out),
+    left var(--m-producto, 700ms) var(--m-suave, ease-out),
+    top var(--m-producto, 700ms) var(--m-suave, ease-out),
+    width var(--m-producto, 700ms) var(--m-suave, ease-out),
+    opacity var(--m-aparecer, 480ms) ease,
+    filter var(--m-producto, 700ms) ease;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+.escena__calco > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.escena__calco[data-etapa='0'] { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 12%)) scale(calc(var(--ds) * 1.08)); }
+.escena__calco[data-etapa='1'],
+.escena__calco[data-etapa='2'] { transform: translate(var(--dx), var(--dy)) scale(var(--ds)); filter: none; }
+.escena__calco[data-etapa='3'] { transform: translate(var(--dx), var(--dy)) scale(var(--ds)) rotate(-5deg); filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.5)); }
+.escena__corte { position: absolute; inset: 0; opacity: 0; transition: opacity 300ms ease; }
+.escena__corte .corte { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset calc(var(--m-cine, 1200ms) * 0.7) ease-in-out; }
+.escena__calco[data-etapa='2'] .escena__corte { opacity: 1; }
+.escena__calco[data-etapa='2'] .corte { stroke-dashoffset: 0; }
+.escena__brillo {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%) 130% 0 / 260% 100% no-repeat;
+  -webkit-mask: var(--holo-mascara) center / contain no-repeat;
+  mask: var(--holo-mascara) center / contain no-repeat;
+  transition: background-position var(--m-cine, 1200ms) var(--m-suave, ease-out), opacity 200ms ease;
+}
+.escena__calco[data-etapa='3'] .escena__brillo { opacity: 1; background-position: -60% 0; }
+@keyframes m-extra-entra { from { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
+.escena__extra {
+  position: absolute;
+  aspect-ratio: 1;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  animation: m-extra-entra var(--m-aparecer, 480ms) var(--m-pega, ease-out) backwards;
+}
+
+/* 03 · la pista es alta y lo de adentro queda fijo: el scroll es el de siempre. */
+.historia__fija { position: sticky; top: 0; height: 100vh; height: 100svh; padding: 88px 0 40px; overflow: hidden; }
+.historia__escena { width: min(88vw, 48svh); }
+.historia__frases { display: grid; width: 100%; text-align: center; line-height: 1.1; }
+.historia__frases > li { grid-area: 1 / 1; transition: opacity var(--m-aparecer, 480ms) ease, transform var(--m-aparecer, 480ms) var(--m-suave, ease-out); }
+.historia__frases > li[data-estado='falta'] { opacity: 0; transform: translateY(60%); }
+.historia__frases > li[data-estado='paso'] { opacity: 0; transform: translateY(-60%); }
+.historia__cta { visibility: hidden; opacity: 0; transform: translateY(10px); transition: opacity 300ms ease, transform 300ms var(--m-suave, ease-out), visibility 0s 300ms; }
+.historia__cta[data-visible] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+@media (min-width: 768px) {
+  .historia__escena { width: min(52vw, 52svh); }
+}
+
+/* 01 · simulador */
+.sim__escena { transition: transform var(--m-producto, 700ms) var(--m-suave, ease-out), transform-origin var(--m-producto, 700ms) var(--m-suave, ease-out); }
+.sim__calco { position: absolute; aspect-ratio: 1; cursor: grab; touch-action: none; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.sim__calco:active { cursor: grabbing; }
+.sim__calco:focus-visible { outline: 2px solid #ff1b8d; outline-offset: 2px; }
+.sim__calco > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.sim__calco[data-material='vinilo-blanco'] > img { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+.sim__calco[data-material='dtf-uv'] > img { filter: drop-shadow(0 -0.6px 0 rgba(255, 255, 255, 0.9)) drop-shadow(0 1.5px 0.5px rgba(0, 0, 0, 0.55)) saturate(1.12); }
+.sim__calco[data-material='vinilo-holografico'] > img { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+.sim__luz { position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--holo-mascara) center / contain no-repeat; mask: var(--holo-mascara) center / contain no-repeat; background: linear-gradient(100deg, rgba(0, 0, 0, 0.16), transparent 28%, rgba(255, 255, 255, 0.26) 45%, transparent 62%, rgba(0, 0, 0, 0.2)); }
+.sim__calco[data-material='dtf-uv'] .sim__luz { background: linear-gradient(112deg, transparent 30%, rgba(255, 255, 255, 0.6) 44%, transparent 52%, rgba(255, 255, 255, 0.28) 60%, transparent 70%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .escena__objeto, .escena__extra { animation: none !important; }
+  .sim__escena, .escena__calco, .escena__brillo, .escena__corte, .escena__corte .corte { transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) { .kinetic__palabra { transition: none !important; } }

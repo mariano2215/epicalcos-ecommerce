@@ -7,7 +7,7 @@ import { registrarCompra } from '../lib/popupEstado.js';
 import { CUSTOM_SPEC_STORAGE_KEY } from '../config/pricing.js';
 import { contact } from '../config/site.js';
 import { useSeo } from '../lib/seo.js';
-import { celebrar } from '../motion/vuelo.js';
+import { celebrar } from '../motion/vueloDiferido.js';
 
 /** Sustantivo plural según el contenido: solo personalizados → "diseños", solo fotos → "fotos", mezcla → "archivos". */
 function designNoun(items) {

@@ -3,7 +3,7 @@ import { ESCALERA, ahorroVsInicial, proximoEscalon } from '../config/pricing.js'
 import { formatPrice } from '../lib/formato.js';
 import { trackPackProgress } from '../lib/analytics.js';
 import { useAlCruzar, useListaAnimada } from './hooks.js';
-import { celebrar } from './vuelo.js';
+import { celebrar } from './vueloDiferido.js';
 import NumeroVivo from './NumeroVivo.jsx';
 
 /** Qué hito acaba de pasar (25, 50 o 75), o 0. Puro. */
@@ -51,7 +51,7 @@ export default function ProgresoArmado({ elegidas, total, meta, min, cot, calcos
         {ultimas.map((s) => (
           <img key={s.id} data-linea={s.id} src={s.image} alt="" width={52} height={52} decoding="async" />
         ))}
-        {!ultimas.length && <span className="!w-auto !h-auto !ml-0 !rotate-0 text-sm text-white/40">Acá van tus calcos</span>}
+        {!ultimas.length && <span className="text-sm text-white/40">Acá van tus calcos</span>}
       </div>
 
       <div className="mt-2 flex items-baseline gap-2">

@@ -66,7 +66,7 @@ export default function Personalizados() {
       {!hayTrios && <Testimonios />}
       <DeImagenACalco />
       <QuePodesConvertir />
-      <AlAcercarse alto={860}><SimuladorPersonalizados /></AlAcercarse>
+      <AlAcercarse alto={[924, 1116]}><SimuladorPersonalizados /></AlAcercarse>
       <Editorial />
       <Beneficios />
       <Galeria />

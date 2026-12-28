@@ -197,7 +197,7 @@ export default function LandingUso({ slug }) {
         </section>
 
         {slug in ARRANQUE && (
-          <AlAcercarse alto={680}><VitrinaConsumo pagina={slug} arranque={ARRANQUE[slug]} /></AlAcercarse>
+          <AlAcercarse alto={[830, 716]}><VitrinaConsumo pagina={slug} arranque={ARRANQUE[slug]} /></AlAcercarse>
         )}
 
         {/* 6-7. Prueba social + envíos y métodos de pago */}

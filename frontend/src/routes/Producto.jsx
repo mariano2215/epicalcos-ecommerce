@@ -25,7 +25,7 @@ import { shipping } from '../config/site.js';
 import { useSeo } from '../lib/seo.js';
 import { trackViewItem, trackStickerPeel } from '../lib/analytics.js';
 import CalcoDespegable from '../motion/CalcoDespegable.jsx';
-import { volarAlCarrito } from '../motion/vuelo.js';
+import { volarAlCarrito } from '../motion/vueloDiferido.js';
 import NumeroVivo from '../motion/NumeroVivo.jsx';
 import { useEfecto } from '../motion/estado.js';
 import { registrarVista } from '../lib/recientes.js';

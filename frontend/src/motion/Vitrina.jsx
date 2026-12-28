@@ -68,7 +68,7 @@ export default function Vitrina({
     <div ref={caja} className="grid gap-6 lg:grid-cols-2 lg:gap-12 lg:items-center">
       <div className="order-2 lg:order-1 text-center lg:text-left">
         <Kinetic id={id} as={as} fijo={fijo} frase={frase} palabras={escenas.map((e) => e.palabra)} indice={i}
-          className="font-display font-black text-[2.1rem] sm:text-5xl lg:text-[2.7rem] xl:text-[3.3rem] leading-[1.05]" />
+          className="font-display font-black text-[clamp(1.75rem,9vw,2.1rem)] sm:text-5xl lg:text-[2.7rem] xl:text-[3.3rem] leading-[1.05]" />
         <p className="text-white/70 mt-4 text-base md:text-lg max-w-md mx-auto lg:mx-0">{bajada}</p>
         <div className="mt-6 flex justify-center lg:justify-start">{cta}</div>
       </div>

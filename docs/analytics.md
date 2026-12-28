@@ -686,3 +686,25 @@ Todos salen de `lib/analytics.js`, envueltos en `try/catch` donde se llaman.
 - El 10 % por transferencia vuelve a tener umbral ($29.900), pero **no** se
   agregó un `promo_unlock` para él: el desbloqueo que importa es el del
   escalón x25, que coincide.
+
+---
+
+## Eventos de las animaciones (spec 050, 27/12/2026)
+
+Salen por una ACCIÓN, nunca por movimiento de puntero ni por cuadro. Ninguno
+lleva nombre de archivo ni datos de la persona.
+
+| Evento | Cuándo | Parámetros |
+|---|---|---|
+| `product_preview_interaction` | elige una superficie en el simulador, o mueve la calco (una vez por superficie) | `preview_action`: `superficie` · `mover`, `surface`, `preview_origin` |
+| `material_preview` | mira un material en el comparador (no lo elige) | `material`, `preview_origin` |
+| `product_size_change` | cambia el tamaño desde el simulador | `size`, `preview_origin` |
+| `sticker_peel_interaction` | despega la punta en la ficha (una vez por ficha) | `item_id`, `peel_mode`: `arrastre` · `toque` |
+| `pack_progress` | el pack en armado pasa el 25, 50 o 75 % (una vez cada uno) | `pack_size`, `progress` |
+
+`preview_origin`: `personalizados` (con su archivo), `personalizados_muestra`,
+`negocio_logo`, `negocio_muestra`.
+
+Ya existían y **no se duplicaron**: el comienzo del pack es `pack_builder_start`,
+el final `pack_completed` y el envío gratis alcanzado `promo_unlock`. En
+`personalized_preview`, `termo` es hoy la vista "En tus cosas".

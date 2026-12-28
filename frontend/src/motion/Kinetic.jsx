@@ -1,3 +1,5 @@
+import './escenas.css';
+
 /**
  * Kinetic Typography (efecto 09): una parte fija y una palabra que cambia.
  *

@@ -64,7 +64,7 @@ export const EFECTOS = {
   scroll: { n: 3, nombre: 'Scroll-Driven', activo: true, simple: false, altoDesktop: 300, altoMobile: 220 },
   carrito: { n: 4, nombre: 'Add to Cart', activo: true, simple: true, ms: 620, arco: 90, maxVuelos: 4 },
   tilt: { n: 5, nombre: '3D Hover', activo: true, simple: false, rotX: 6, rotY: 8, escala: 1.03, escalaCalco: 1.05 },
-  holo: { n: 6, nombre: 'Holographic', activo: true, simple: true, fuerza: 0.62 },
+  holo: { n: 6, nombre: 'Holographic', activo: true, simple: true, fuerza: 0.85 },
   progreso: { n: 7, nombre: 'Progress', activo: true, simple: true, papelitos: 16, celebracionMs: 900 },
   morph: { n: 8, nombre: 'Product Morphing', activo: true, simple: true, pausaMs: 2300, vueltas: 2 },
   kinetic: { n: 9, nombre: 'Kinetic Typography', activo: true, simple: true, ms: 520 },

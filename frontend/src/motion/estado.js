@@ -10,6 +10,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { MOTION, EFECTOS, IDS_EFECTOS } from './config.js';
+import { precargarVuelo } from './vueloDiferido.js';
 
 const hayWindow = typeof window !== 'undefined';
 const mqReducido = hayWindow ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
@@ -137,6 +138,7 @@ export function iniciarMotion() {
   // reposo, así no compite con el LCP.
   const enReposo = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
   const cargar = () => {
+    precargarVuelo();
     import('./parallax.js').then((m) => m.iniciarParallax()).catch(() => {});
     if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
       import('./puntero.js').then((m) => m.iniciarPuntero()).catch(() => {});

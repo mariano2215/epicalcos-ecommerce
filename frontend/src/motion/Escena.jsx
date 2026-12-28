@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { leerAlfa } from './alfa.js';
 import { trazarContorno, aPath } from './contorno.js';
 import { OBJETOS, DibujoObjeto, ubicar, angostar } from './objetos.jsx';
+import './escenas.css';
 
 const paths = new Map();
 /** La línea de corte de una imagen (un `path` de 100 × 100), o '' mientras no está. */

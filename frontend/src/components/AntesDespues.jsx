@@ -30,9 +30,11 @@ export default function AntesDespues() {
     <section className="seccion">
       <div className="container-app">
         <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-center">
+          {/* Se corre el marco entero y no la foto adentro: la foto va sin
+              recortar y moverla sola dejaría una franja vacía. */}
+          <div data-parallax="0.04">
           <Reveal className="rounded-3xl overflow-hidden border border-white/10">
             <img
-              data-parallax="0.04"
               src={ANTES_DESPUES.src}
               alt={ANTES_DESPUES.alt}
               loading="lazy"
@@ -42,6 +44,7 @@ export default function AntesDespues() {
               className="w-full h-auto"
             />
           </Reveal>
+          </div>
 
           <Reveal delay={120}>
             {/* ⚠️ ESTE TÍTULO ERA "Tu termo. Pero más vos." y se cambió en la

@@ -292,7 +292,7 @@ un DM) y en un **Android (Chrome)**:
 
 - [ ] "Elegir archivo" abre la galería; una foto del carrete (HEIC en iPhone)
       entra y se ve la vista previa al instante
-- [ ] Elegir 6 cm pasa la vista a "Vista calco"; "En un termo" muestra la escala
+- [ ] Elegir 6 cm pasa la vista a "Vista calco"; "En tus cosas" muestra la escala (spec 050)
 - [ ] Cambiar la cantidad actualiza el total sin saltos; con 10, "Ahorrás 30 %"
 - [ ] "Agregar al carrito" → se abre el carrito lateral con una línea por diseño
 - [ ] La barra de abajo no tapa nada y el botón de WhatsApp queda arriba de ella

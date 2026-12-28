@@ -499,3 +499,21 @@ Ordenada por impacto, con lo verificado en el código.
 12. `deno.lock` sin trackear en la raíz, sin uso aparente de Deno.
 13. Tres `package.json` con `mercadopago` en dos versiones distintas
     (`^3.2.0` en raíz, `^3.1.0` en frontend, `^2.0.15` en backend).
+
+---
+
+## Motion Design (spec 050)
+
+Todo vive en `frontend/src/motion/`, sin librerías: CSS, Web Animations, View
+Transitions y canvas 2D.
+
+| Quiero… | Dónde |
+|---|---|
+| Ajustar, apagar o prender una animación | `motion/config.js` (el único archivo a tocar) |
+| Saber si un efecto corre en este equipo | `useEfecto('<id>')` / `efecto('<id>')` en `motion/estado.js` |
+| Probarlas todas | `/motion-lab` con `npm run dev`. No existe en producción |
+| Dar inclinación, punta o imán a un elemento | atributos `data-tilt`, `data-peel`, `data-magnetico`, `data-parallax` |
+
+Reglas: la acción comercial va PRIMERO y la animación después, en `try/catch`;
+con movimiento reducido se ve el estado final; checkout y pago no llevan ni
+transición ni imán; un efecto por elemento.

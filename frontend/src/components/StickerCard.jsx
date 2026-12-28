@@ -4,7 +4,7 @@ import { precioVidriera, sizeLabel } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { trackSelectItem } from '../lib/analytics.js';
 import { urlFicha } from '../lib/nombreDiseno.js';
-import { volarAlCarrito } from '../motion/vuelo.js';
+import { volarAlCarrito } from '../motion/vueloDiferido.js';
 import NumeroVivo from '../motion/NumeroVivo.jsx';
 
 /**

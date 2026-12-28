@@ -59,8 +59,8 @@ export default function Negocio() {
         </div>
       </section>
 
-      <AlAcercarse alto={760}><SimuladorNegocio logo={logo} /></AlAcercarse>
-      <AlAcercarse alto={620}><VitrinaNegocio /></AlAcercarse>
+      <AlAcercarse alto={[900, 1092]}><SimuladorNegocio logo={logo} /></AlAcercarse>
+      <AlAcercarse alto={[885, 766]}><VitrinaNegocio /></AlAcercarse>
       <ComoFunciona />
       <CtaFinalNegocio />
     </div>

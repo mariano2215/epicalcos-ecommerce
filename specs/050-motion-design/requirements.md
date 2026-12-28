@@ -55,7 +55,7 @@ en el Home, scroll fluido, Helvetica (decisiones ya cerradas).
 | RF-7 | Progress | El armador muestra cuántas van, cuánto falta, el ahorro y el próximo pack; celebra una vez al completar y deshace al quitar. La barra de envío gratis se anima |
 | RF-8 | Morphing | Consumo: termo, notebook, celular, botella, valija. Negocio: bolsa, caja, vaso, packaging, pedido terminado |
 | RF-9 | Kinetic Typography | "Personalizá tu…" y "Tu marca en cada…", con texto completo para lectores y buscadores, repeticiones limitadas y pausa |
-| RF-10 | Parallax | Hero, antes/después y portadas; más suave en celular |
+| RF-10 | Parallax | Hero (desde 1280 px) y antes/después; más suave en celular. Las portadas de categoría ya tienen inclinación: no se suma otro efecto sobre el mismo elemento |
 | RF-11 | Page Transitions | 250 a 450 ms, sin tocar URL, historial, "atrás" ni scroll. Nunca hacia o desde checkout y pago |
 | RF-12 | Magnetic | Solo CTA destacados, 8 px como máximo, con el área de clic quieta |
 | RF-13 | Sticker Peel | Nivel 1 en el catálogo, nivel 2 con arrastre en la ficha, nivel 3 en las demos |

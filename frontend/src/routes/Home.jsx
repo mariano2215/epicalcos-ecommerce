@@ -24,6 +24,7 @@ import { useReducedMotion } from '../lib/motion.js';
 import { usePacksCyber } from '../lib/promo.js';
 import { separarPacks } from '../config/epicyber.js';
 import AlAcercarse from '../motion/AlAcercarse.jsx';
+import { useEfecto } from '../motion/estado.js';
 
 // Escenas de la spec 050: se bajan recién cuando están por entrar en pantalla.
 const VitrinaConsumo = lazy(() => import('../motion/SeccionVitrina.jsx').then((m) => ({ default: m.VitrinaConsumo })));
@@ -120,6 +121,7 @@ export default function Home() {
     return () => io.disconnect();
   }, [reducedMotion]);
 
+  const historia = useEfecto('scroll');
   const featured = CATEGORIES.filter((c) => FEATURED_SLUGS.includes(c.slug) && catalog[c.slug]).slice(0, 10);
 
   return (
@@ -202,7 +204,7 @@ export default function Home() {
       </section>
 
       {/* La misma calco pasando por tus cosas (spec 050). */}
-      <AlAcercarse alto={680}><VitrinaConsumo /></AlAcercarse>
+      <AlAcercarse alto={[811, 716]}><VitrinaConsumo /></AlAcercarse>
 
       {/* ── CONFIANZA ────────────────────────────────────────────────────── */}
       <AntesDespues />
@@ -223,7 +225,7 @@ export default function Home() {
       <MarcasConfiaron />
 
       {/* ── ACCIÓN ───────────────────────────────────────────────────────── */}
-      <AlAcercarse alto="100svh"><HistoriaScroll /></AlAcercarse>
+      <AlAcercarse {...(historia.activo ? { className: 'historia' } : { alto: [760, 560] })}><HistoriaScroll /></AlAcercarse>
       <HowToBuy />
       <FAQ />
       <CtaFinal />

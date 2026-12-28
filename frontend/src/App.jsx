@@ -73,8 +73,10 @@ function RouteFallback() {
   const html = htmlInicial(pathname);
   // HTML propio, generado y escapado en el build (lib/fichaEstatica.js).
   if (html) return <div dangerouslySetInnerHTML={{ __html: html }} />;
+  // Una pantalla entera: con 60vh el footer se veía mientras bajaba la ruta y
+  // después saltaba (CLS 0,14 en /personalizados y /negocio).
   return (
-    <div className="min-h-[60vh] grid place-items-center text-white/40 text-sm">
+    <div className="min-h-screen grid place-items-center text-white/40 text-sm">
       Cargando…
     </div>
   );

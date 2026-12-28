@@ -7,6 +7,7 @@ import { OBJETOS, SUPERFICIES, DibujoObjeto, acotar, angostar, encuadre, ubicar 
 import { useCalcoDibujada } from './useCalcoDibujada.js';
 import { useContorno } from './Escena.jsx';
 import Holo from './Holo.jsx';
+import './escenas.css';
 
 const chip = (activo) =>
   `shrink-0 min-h-[44px] px-3.5 rounded-full border text-sm font-semibold transition-colors ${
@@ -37,6 +38,7 @@ export default function Simulador({
   const [mat, setMat] = useState(material || MATERIAL_POR_DEFECTO);
   const [verCorte, setVerCorte] = useState(false);
   const [cerca, setCerca] = useState(false);
+  const [moviendo, setMoviendo] = useState(null); // dónde empezó el arrastre
   const [pos, setPos] = useState(() => OBJETOS[sup].centro);
   const escena = useRef(null);
   const arrastre = useRef(null);
@@ -54,10 +56,15 @@ export default function Simulador({
   const cm = tam.cm / (lista ? 1 : 0.88);
   const xy = acotar(o, pos, tam.cm);
   const p = ubicar(o, xy, cm);
-  // El punto fijo del acercamiento sale del centro del objeto y no de la calco:
-  // si siguiera a la calco, arrastrarla correría el objeto por debajo del dedo.
-  const c0 = ubicar(o, o.centro, cm);
-  const foco = { x: 50 + (c0.left - 50) * 1.6, y: Math.max(0, Math.min(100, 50 + (c0.top - 50) * 1.6)) };
+  // El acercamiento sigue a la calco, pero no MIENTRAS se arrastra: ahí el
+  // objeto se correría por debajo del dedo. Al soltar, se acomoda.
+  const f = ubicar(o, moviendo || xy, cm);
+  const acotado = (v) => Math.max(0, Math.min(100, 50 + (v - 50) * (ZOOM / (ZOOM - 1))));
+  const foco = { x: acotado(f.left), y: acotado(f.top) };
+
+  // Con un configurador atrás, "elegido" es lo que se eligió ALLÁ: sin tamaño
+  // todavía se dibuja en 6 cm, pero ningún botón figura marcado y tocar 6 lo elige.
+  const tamElegido = onTamano ? tamano : tam.id;
 
   const elegirSup = (id) => {
     if (id === sup) return;
@@ -66,7 +73,7 @@ export default function Simulador({
     trackProductPreview({ accion: 'superficie', superficie: id, origen });
   };
   const elegirTam = (id) => {
-    if (id === tam.id) return;
+    if (id === tamElegido) return;
     setTamLocal(id);
     onTamano?.(id);
     trackProductSizeChange({ size: id, origen });
@@ -89,6 +96,7 @@ export default function Simulador({
     const r = escena.current.getBoundingClientRect();
     arrastre.current = { x: e.clientX, y: e.clientY, de: xy, k: encuadre(o).lado / r.width };
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    setMoviendo(xy);
   };
   const onMove = (e) => {
     const a = arrastre.current;
@@ -97,6 +105,10 @@ export default function Simulador({
     const dy = (e.clientY - a.y) * a.k;
     if (Math.hypot(dx, dy) < 1.5) return;
     mover([a.de[0] + dx, a.de[1] + dy]);
+  };
+  const onUp = () => {
+    arrastre.current = null;
+    setMoviendo(null);
   };
   const onKey = (e) => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -122,8 +134,8 @@ export default function Simulador({
               aria-label={`Tu calco sobre: ${o.nombre}. Movela con las flechas del teclado`}
               onPointerDown={onDown}
               onPointerMove={onMove}
-              onPointerUp={() => { arrastre.current = null; }}
-              onPointerCancel={() => { arrastre.current = null; }}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
               onKeyDown={onKey}
               style={{
                 left: `${p.left}%`, top: `${p.top}%`, width: `${p.width}%`,
@@ -158,7 +170,7 @@ export default function Simulador({
       <div className="mt-2 flex flex-wrap gap-1.5">
         <div role="group" aria-label="Tamaño" className="flex gap-1.5">
           {TAMANOS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={t.id === tam.id} onClick={() => elegirTam(t.id)} className={chip(t.id === tam.id)}>
+            <button key={t.id} type="button" aria-pressed={t.id === tamElegido} onClick={() => elegirTam(t.id)} className={chip(t.id === tamElegido)}>
               {t.label}
             </button>
           ))}

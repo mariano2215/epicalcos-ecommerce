@@ -19,7 +19,7 @@ import NumeroVivo from '../motion/NumeroVivo.jsx';
 import SubidaArchivo from './personalizados/SubidaArchivo.jsx';
 import ProgresoArmado from '../motion/ProgresoArmado.jsx';
 import BarraPack from '../motion/BarraPack.jsx';
-import { volarA } from '../motion/vuelo.js';
+import { volarA } from '../motion/vueloDiferido.js';
 
 const CUSTOM_IMG =
   'data:image/svg+xml;utf8,' +
@@ -441,7 +441,9 @@ export default function PackBuilder({
           />
 
           {/* Grilla de stickers */}
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+          {/* Mientras cargan los diseños se reserva una pantalla: sin eso, "Tu pack"
+              aparecía arriba y saltaba al llegar la grilla (CLS 0,16). */}
+          <div className={`mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 ${catItems.length ? '' : 'min-h-screen'}`}>
             {catItems.slice(0, visible).map((it) => {
               const id = it.id;
               const name = nombreLinea(it, categoryName(activeCat));
