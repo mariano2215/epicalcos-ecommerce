@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { formatPrice } from '../context/CartContext.jsx';
 import { shipping } from '../config/site.js';
 import { useAvisoDesbloqueo } from '../lib/promoUnlock.js';
+import { useAlCruzar } from '../motion/hooks.js';
 
 /**
  * Progreso hacia el envío gratis, en el carrito.
@@ -39,6 +41,11 @@ export default function FreeShippingProgress({ subtotal, className = '', compact
   // todavía no se sabe: reportarlo sería contar desbloqueos que quizás no lo son.
   useAvisoDesbloqueo('envio_gratis', nacional, alcanzado);
 
+  // El destello es del MOMENTO en que se consigue, no de tenerlo: abrir el
+  // carrito con el envío ya gratis no lo repite.
+  const [destello, setDestello] = useState(false);
+  useAlCruzar(alcanzado, () => setDestello(true));
+
   return (
     <div
       className={`rounded-xl border border-white/10 bg-white/5 ${compacto ? 'p-2.5' : 'p-3.5'} ${className}`}
@@ -73,7 +80,7 @@ export default function FreeShippingProgress({ subtotal, className = '', compact
         aria-label="Progreso hacia el envío gratis"
       >
         <div
-          className="h-full rounded-full transition-[width] duration-500"
+          className="barra-progreso h-full rounded-full" data-completa={destello ? '' : undefined}
           style={{
             width: `${alcanzado ? 100 : pct}%`,
             background: alcanzado

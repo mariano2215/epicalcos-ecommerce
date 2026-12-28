@@ -41,7 +41,7 @@ export default function ProgresoPack({ compacto = false, id, origen = 'carrito',
       aria-label={label}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-500"
+        className="barra-progreso h-full rounded-full"
         style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#FF1B8D,#FF5A1F)' }}
       />
     </div>

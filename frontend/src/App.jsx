@@ -10,31 +10,55 @@ import Home from './routes/Home.jsx'; // Home eager (LCP)
 import { isSectionHidden } from './config/site.js';
 import { LANDING_SLUGS } from './config/landings.js';
 import { htmlInicial } from './lib/htmlInicial.js';
+import TransicionRutas from './motion/TransicionRutas.jsx';
+
+/**
+ * `lazy` que además se puede pedir antes de mostrarla: la transición de página
+ * (spec 050) espera el código de la ruta en vez de pasar por "Cargando…".
+ */
+const perezosa = (cargar) => Object.assign(lazy(cargar), { cargar });
 
 // Resto lazy: bajan el initial bundle
-const Categorias = lazy(() => import('./routes/Categorias.jsx'));
-const Category = lazy(() => import('./routes/Category.jsx'));
-const Producto = lazy(() => import('./routes/Producto.jsx'));
-const Personalizados = lazy(() => import('./routes/Personalizados.jsx'));
-const ArmaTuPack = lazy(() => import('./routes/ArmaTuPack.jsx'));
-const LandingUso = lazy(() => import('./routes/LandingUso.jsx'));
-const Mayorista = lazy(() => import('./routes/Mayorista.jsx'));
-const Epicyber = lazy(() => import('./routes/Epicyber.jsx'));
-const Negocio = lazy(() => import('./routes/Negocio.jsx'));
-const Imprimibles = lazy(() => import('./routes/Imprimibles.jsx'));
-const Tatuajes = lazy(() => import('./routes/Tatuajes.jsx'));
-const Polaroid = lazy(() => import('./routes/Polaroid.jsx'));
-const Cart = lazy(() => import('./routes/Cart.jsx'));
-const Checkout = lazy(() => import('./routes/Checkout.jsx'));
-const PaymentSuccess = lazy(() => import('./routes/PaymentSuccess.jsx'));
-const PaymentTransfer = lazy(() => import('./routes/PaymentTransfer.jsx'));
-const PaymentPending = lazy(() => import('./routes/PaymentPending.jsx'));
-const PaymentError = lazy(() => import('./routes/PaymentError.jsx'));
-const Contact = lazy(() => import('./routes/Contact.jsx'));
-const Envios = lazy(() => import('./routes/legal/Envios.jsx'));
-const Cambios = lazy(() => import('./routes/legal/Cambios.jsx'));
-const Privacidad = lazy(() => import('./routes/legal/Privacidad.jsx'));
-const Terminos = lazy(() => import('./routes/legal/Terminos.jsx'));
+const Categorias = perezosa(() => import('./routes/Categorias.jsx'));
+const Category = perezosa(() => import('./routes/Category.jsx'));
+const Producto = perezosa(() => import('./routes/Producto.jsx'));
+const Personalizados = perezosa(() => import('./routes/Personalizados.jsx'));
+const ArmaTuPack = perezosa(() => import('./routes/ArmaTuPack.jsx'));
+const LandingUso = perezosa(() => import('./routes/LandingUso.jsx'));
+const Mayorista = perezosa(() => import('./routes/Mayorista.jsx'));
+const Epicyber = perezosa(() => import('./routes/Epicyber.jsx'));
+const Negocio = perezosa(() => import('./routes/Negocio.jsx'));
+const Imprimibles = perezosa(() => import('./routes/Imprimibles.jsx'));
+const Tatuajes = perezosa(() => import('./routes/Tatuajes.jsx'));
+const Polaroid = perezosa(() => import('./routes/Polaroid.jsx'));
+const Cart = perezosa(() => import('./routes/Cart.jsx'));
+const Checkout = perezosa(() => import('./routes/Checkout.jsx'));
+const PaymentSuccess = perezosa(() => import('./routes/PaymentSuccess.jsx'));
+const PaymentTransfer = perezosa(() => import('./routes/PaymentTransfer.jsx'));
+const PaymentPending = perezosa(() => import('./routes/PaymentPending.jsx'));
+const PaymentError = perezosa(() => import('./routes/PaymentError.jsx'));
+const Contact = perezosa(() => import('./routes/Contact.jsx'));
+const Envios = perezosa(() => import('./routes/legal/Envios.jsx'));
+const Cambios = perezosa(() => import('./routes/legal/Cambios.jsx'));
+const Privacidad = perezosa(() => import('./routes/legal/Privacidad.jsx'));
+const Terminos = perezosa(() => import('./routes/legal/Terminos.jsx'));
+
+/** Qué componente pide cada ruta. Las que faltan no se precargan y listo. */
+const POR_RUTA = [
+  [/^\/categorias$/, Categorias],
+  [/^\/categoria\//, Category],
+  [/^\/producto\//, Producto],
+  [/^\/personalizados$/, Personalizados],
+  [/^\/armar-pack$/, ArmaTuPack],
+  [/^\/negocio$/, Negocio],
+  [/^\/mayorista$/, Mayorista],
+  [/^\/tatuajes$/, Tatuajes],
+  [/^\/polaroid$/, Polaroid],
+  [/^\/carrito$/, Cart],
+  [/^\/contacto$/, Contact],
+  [new RegExp(`^/(${LANDING_SLUGS.join('|')})$`), LandingUso]
+];
+const precargar = (pathname) => POR_RUTA.find(([re]) => re.test(pathname))?.[1].cargar();
 
 function RouteFallback() {
   const { pathname } = useLocation();
@@ -78,7 +102,9 @@ export default function App() {
       <WelcomePopup />
       <main className="flex-1">
         <Suspense fallback={<RouteFallback />}>
-          <Routes>
+          <TransicionRutas precargar={precargar}>
+          {(ubicacion) => (
+          <Routes location={ubicacion}>
             <Route path="/" element={<Home />} />
             <Route path="/categorias" element={<Categorias />} />
             <Route path="/categoria/:slug" element={<Category />} />
@@ -125,6 +151,8 @@ export default function App() {
             <Route path="/producto/:id" element={<Navigate to="/categorias" replace />} />
             <Route path="*" element={<Home />} />
           </Routes>
+          )}
+          </TransicionRutas>
         </Suspense>
       </main>
       <Footer />

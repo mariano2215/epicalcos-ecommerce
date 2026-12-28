@@ -1,0 +1,184 @@
+/* ============================================================
+   Motion Design (spec 050)
+
+   Duraciones y curvas llegan de motion/config.js como variables `--m-*`
+   (las pone estado.js al arrancar). El segundo valor de cada var() es solo por
+   si este CSS se pinta antes que el JS: para ajustar algo, config.js.
+   ============================================================ */
+
+/* ── 05 · 3D Hover ─────────────────────────────────────────── */
+[data-tilt] { position: relative; }
+[data-tilt].tilt-on {
+  transform: perspective(var(--m-perspectiva, 950px)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  /* El giro ya viene suavizado cuadro a cuadro: con transición iría con retraso. */
+  transition-property: scale, box-shadow, border-color;
+  will-change: transform;
+  z-index: 2;
+}
+/* La luz que acompaña al cursor. */
+[data-tilt]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--m-hover, 240ms) ease;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, 0.16), transparent 55%);
+}
+[data-tilt].tilt-on:hover::after { opacity: 1; }
+
+/* ── 13 · Sticker Peel ─────────────────────────────────────── */
+.pelado,
+.pelado__vuelo,
+.pelado__soporte,
+.pelado__solapa { position: absolute; inset: 0; pointer-events: none; }
+.pelado__soporte,
+.pelado__solapa {
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-origin: content-box;
+  mask-origin: content-box;
+  -webkit-mask-clip: border-box;
+  mask-clip: border-box;
+}
+.pelado__solapa { transform-origin: 0 0; }
+.despegar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.despegar:active { cursor: grabbing; }
+.despegar:focus-visible { outline: 3px solid #ff1b8d; outline-offset: -4px; }
+[data-despegando] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+
+/* ── 04 · Add to Cart y celebración ────────────────────────── */
+.calco-vuelo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  object-fit: contain;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+.papelitos { position: fixed; inset: 0; z-index: 95; pointer-events: none; overflow: hidden; }
+.papelitos i { position: absolute; width: 14px; height: 14px; border: 2px solid #fff; background: #ff1b8d; border-radius: 4px; }
+.papelitos i[data-f='1'] { border-radius: 999px; background: #111; }
+.papelitos i[data-f='2'] { width: 20px; height: 10px; background: #fff; border-color: #ff1b8d; }
+.papelitos i[data-f='3'] { border-radius: 999px 999px 999px 2px; background: #ff5a1f; }
+
+/* Carrito lateral: entra y sale. */
+@keyframes m-panel-entra { from { transform: translateX(100%); } }
+@keyframes m-panel-sale { to { transform: translateX(100%); } }
+@keyframes m-aparece { from { opacity: 0; } }
+@keyframes m-desaparece { to { opacity: 0; } }
+.panel-lateral { animation: m-panel-entra calc(var(--m-hover, 240ms) + 60ms) var(--m-suave, ease-out) backwards; }
+.panel-velo { animation: m-aparece var(--m-hover, 240ms) ease-out backwards; }
+[data-saliendo] { pointer-events: none; }
+[data-saliendo] .panel-lateral { animation: m-panel-sale var(--m-hover, 240ms) var(--m-corta, ease-in) forwards; }
+[data-saliendo] .panel-velo { animation: m-desaparece var(--m-hover, 240ms) ease-in forwards; }
+
+/* ── 07 · Progress ─────────────────────────────────────────── */
+.barra-progreso { transition: width var(--m-producto, 700ms) var(--m-suave, ease-out), background-color 300ms ease; position: relative; }
+@keyframes m-destello { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.barra-progreso[data-completa] { overflow: hidden; }
+.barra-progreso[data-completa]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: translateX(-100%);
+  animation: m-destello var(--m-cine, 1200ms) var(--m-suave, ease-out) 1;
+}
+.bandeja { display: flex; align-items: center; min-height: 60px; }
+.bandeja > * { width: 52px; height: 52px; flex: none; margin-left: -14px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45)); }
+.bandeja > *:first-child { margin-left: 0; }
+.bandeja > *:nth-child(3n + 1) { rotate: -7deg; }
+.bandeja > *:nth-child(3n + 2) { rotate: 5deg; }
+.bandeja > *:nth-child(3n) { rotate: -2deg; }
+@keyframes m-sube { from { transform: translateY(110%); } }
+.barra-pack { animation: m-sube var(--m-aparecer, 480ms) var(--m-suave, ease-out) backwards; }
+
+/* ── 12 · Magnetic Buttons y presión de todos los botones ──── */
+.magnetico { display: inline-flex; -webkit-tap-highlight-color: transparent; }
+.magnetico__cara { width: 100%; will-change: auto; }
+.magnetico:active .magnetico__cara,
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled) { scale: var(--m-presion, 0.97); }
+.magnetico:focus-visible { outline: none; }
+.magnetico:focus-visible .magnetico__cara { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* ── 11 · Page Transitions ─────────────────────────────────── */
+/* La página de abajo sigue recibiendo toques: una transición no puede frenar a
+   quien ya sabe adónde va. */
+::view-transition { pointer-events: none; }
+html[data-vt] .cabecera { view-transition-name: cabecera; }
+@keyframes m-pag-sale { to { opacity: 0; } }
+@keyframes m-pag-entra { from { opacity: 0; transform: translateY(10px); } }
+::view-transition-old(root) { animation: m-pag-sale calc(var(--m-pagina, 280ms) * 0.6) ease-out both; }
+::view-transition-new(root) { animation: m-pag-entra var(--m-pagina, 280ms) var(--m-suave, ease-out) both; }
+::view-transition-group(cabecera),
+::view-transition-old(cabecera),
+::view-transition-new(cabecera) { animation-duration: 1ms; }
+::view-transition-group(calco) { animation-duration: calc(var(--m-pagina, 280ms) + 120ms); animation-timing-function: var(--m-suave, ease-out); }
+
+/* ── 09 · Kinetic Typography ───────────────────────────────── */
+.kinetic { display: block; position: relative; overflow: hidden; }
+/* Todas las palabras ocupan la misma celda: el alto y el ancho son los de la
+   más larga y no hay salto al cambiar. */
+.kinetic__pila { display: grid; }
+.kinetic__palabra { grid-area: 1 / 1; opacity: 0; transform: translateY(105%); }
+.kinetic__palabra[data-estado='entra'] { opacity: 1; transform: none; transition: transform var(--kt, 520ms) var(--m-suave, ease-out), opacity calc(var(--kt, 520ms) * 0.6) ease-out; }
+.kinetic__palabra[data-estado='sale'] { opacity: 0; transform: translateY(-105%); transition: transform var(--kt, 520ms) var(--m-suave, ease-out), opacity calc(var(--kt, 520ms) * 0.6) ease-out; }
+
+/* ── 06 · Holographic ──────────────────────────────────────── */
+/* Va sobre la calco, con la calco como máscara: respeta silueta y
+   transparencias. `color-dodge` ilumina los claros y deja legible lo oscuro. */
+.holo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--holo-fuerza, 0.62);
+  mix-blend-mode: color-dodge;
+  background:
+    linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.55) 48%, transparent 62%) var(--hx, 50%) var(--hy, 50%) / 260% 260%,
+    repeating-linear-gradient(
+      105deg,
+      rgba(255, 27, 141, 0.55) 0%,
+      rgba(255, 216, 77, 0.5) 9%,
+      rgba(64, 224, 190, 0.5) 18%,
+      rgba(58, 134, 255, 0.55) 27%,
+      rgba(139, 92, 246, 0.55) 36%,
+      rgba(255, 27, 141, 0.55) 45%
+    ) var(--hx, 50%) var(--hy, 50%) / 300% 300%;
+  -webkit-mask: var(--holo-mascara) center / contain no-repeat;
+  mask: var(--holo-mascara) center / contain no-repeat;
+}
+
+/* ── 02, 03 y 08 · Escenas ─────────────────────────────────── */
+.escena { position: relative; width: 100%; aspect-ratio: 1; }
+.escena__capa { position: absolute; inset: 0; }
+.escena svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.corte { fill: none; stroke: #ff1b8d; stroke-width: 1.4; stroke-dasharray: 3.2 2.4; stroke-linecap: round; vector-effect: none; }
+
+/* ── Movimiento reducido: se ve el estado final ────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .panel-lateral, .panel-velo, .barra-pack, .barra-progreso::after { animation: none !important; }
+  .barra-progreso, .kinetic__palabra { transition: none !important; }
+  [data-tilt]::after { display: none; }
+  .magnetico:active .magnetico__cara, .btn-primary:active, .btn-secondary:active { scale: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

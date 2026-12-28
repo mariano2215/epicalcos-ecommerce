@@ -118,7 +118,7 @@ a { color: inherit; text-decoration: none; }
     border: none;
     cursor: pointer;
     box-shadow: 0 12px 40px rgba(255, 27, 141, 0.35);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    transition: transform var(--m-boton, 200ms) ease, scale var(--m-micro, 160ms) var(--m-corta, ease), box-shadow var(--m-boton, 200ms) ease, filter var(--m-boton, 200ms) ease;
   }
   .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
   .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -136,7 +136,7 @@ a { color: inherit; text-decoration: none; }
     border: 1px solid rgba(255, 255, 255, 0.18);
     cursor: pointer;
     backdrop-filter: blur(10px);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition: border-color var(--m-boton, 200ms) ease, background var(--m-boton, 200ms) ease, scale var(--m-micro, 160ms) var(--m-corta, ease);
   }
   .btn-secondary:hover { border-color: rgba(255, 27, 141, 0.6); background: rgba(32, 32, 32, 0.85); }
 
@@ -1010,8 +1010,8 @@ a { color: inherit; text-decoration: none; }
 /* Reveal al hacer scroll */
 .reveal {
   opacity: 0;
-  transform: translateY(26px);
-  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: translateY(var(--m-desplazamiento, 22px));
+  transition: opacity var(--m-aparecer, 480ms) ease-out, transform var(--m-aparecer, 480ms) var(--m-suave, ease-out);
 }
 .reveal--in { opacity: 1; transform: none; }
 
@@ -1020,7 +1020,11 @@ a { color: inherit; text-decoration: none; }
   from { opacity: 0; transform: translateY(20px); }
   to   { opacity: 1; transform: none; }
 }
-.grid-rise > * { animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* `backwards` y no `both` (spec 050): `both` deja aplicado para siempre el
+   `transform: none` del último cuadro, y un valor de animación le gana a
+   cualquier `:hover`. Así murió en silencio el "sube 4 px" de las grillas, y así
+   moriría la inclinación. El estado final es el natural de la tarjeta. */
+.grid-rise > * { animation: rise var(--m-aparecer, 480ms) var(--m-suave, ease-out) backwards; }
 .grid-rise > *:nth-child(1)  { animation-delay: 0.02s; }
 .grid-rise > *:nth-child(2)  { animation-delay: 0.06s; }
 .grid-rise > *:nth-child(3)  { animation-delay: 0.10s; }
@@ -1033,37 +1037,33 @@ a { color: inherit; text-decoration: none; }
 .grid-rise > *:nth-child(10) { animation-delay: 0.38s; }
 .grid-rise > *:nth-child(n+11) { animation-delay: 0.42s; }
 
-/* Card de calco que crece al pasarle el cursor (StickerCard, spec 024).
+/* Card de calco que crece al pasarle el cursor (StickerCard, specs 024 y 050).
 
-   ⚠️ Con la propiedad `scale`, NUNCA con `transform: scale()`. La entrada de
-   `.grid-rise` de acá arriba tiene `fill-mode: both`: deja aplicado su último
-   keyframe (`transform: none`) para siempre, y un valor de animación le gana en
-   la cascada a cualquier `:hover`. Así murió en silencio el "sube 4 px" de
-   `card-glass-hover` en la grilla de categoría y en las landings por uso: solo
-   se veía en el Home, que no usa `grid-rise` (verificado el 18/9/2026). `scale`
-   es otra propiedad, `rise` no la toca, y funciona en las tres grillas.
+   Crece con la propiedad `scale` y no con `transform`: el `transform` es de la
+   inclinación (motion/motion.css), y las dos corren a la vez.
 
    El hover va dentro de `(hover: hover) and (pointer: fine)` porque en un
    celular el `:hover` se queda pegado después de tocar: la card quedaba
    agrandada después de cada "+".
 
-   7,5 % y no 8 % redondo: el peor caso es el Home a ≥ 1200 px, con cards de
-   281 px y `gap-3` (12 px) entre ellas. Al 8 % crecen 11,2 px por lado y quedan
-   a 0,8 px de la vecina —borde contra borde—; al 7,5 % crecen 10,5 px y queda
-   aire. En la grilla de categoría (≤ 190 px) sobra lugar. Si se agranda el
-   `max-width` de `.container-app` o se achica el `gap`, rehacer esta cuenta.
-   El `z-index` es para que la sombra quede arriba de las cards de al lado y no
-   debajo. */
+   El tope es 7,5 %: el peor caso es el Home a ≥ 1200 px, con cards de 281 px y
+   `gap-3` (12 px) entre ellas; más que eso toca a la vecina. Hoy es 5 %
+   (`EFECTOS.tilt.escalaCalco`), porque además se inclina. El `z-index` es para
+   que la sombra quede arriba de las cards de al lado y no debajo.
+
+   Sin `backdrop-filter`: detrás hay un fondo liso, no se notaba, y un desenfoque
+   por tarjeta es lo más caro de pintar en una grilla de 48. */
 .sticker-card {
   position: relative;
+  backdrop-filter: none;
   transition:
-    scale 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.25s ease,
-    border-color 0.25s ease;
+    scale var(--m-hover, 240ms) var(--m-suave, ease-out),
+    box-shadow var(--m-hover, 240ms) ease,
+    border-color var(--m-hover, 240ms) ease;
 }
 @media (hover: hover) and (pointer: fine) {
   .sticker-card:hover {
-    scale: 1.075;
+    scale: var(--m-escala-calco, 1.05);
     z-index: 2;
     border-color: rgba(255, 27, 141, 0.4);
     box-shadow: 0 32px 90px rgba(255, 27, 141, 0.18);
@@ -1074,7 +1074,7 @@ a { color: inherit; text-decoration: none; }
    también el hover. Con teclado la card crece igual; con el foco que deja un
    click de mouse, no (`:focus-visible`). */
 .sticker-card:has(:focus-visible) {
-  scale: 1.075;
+  scale: var(--m-escala-calco, 1.05);
   z-index: 2;
   border-color: rgba(255, 27, 141, 0.4);
   box-shadow: 0 32px 90px rgba(255, 27, 141, 0.18);

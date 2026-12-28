@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Spec** | `045-motion-del-carrito` |
-| **Estado** | `READY FOR REVIEW` — ⛔ **no autoriza la implementación** |
+| **Estado** | `SUPERSEDED` — absorbida por la [spec 050](../050-motion-design/requirements.md) (27/12/2026) |
 | **Fecha** | 20/11/2026 |
 | **Autor** | Claude, a partir del Plan de conversión del 20/11/2026 (sección Motion, con demos) |
 

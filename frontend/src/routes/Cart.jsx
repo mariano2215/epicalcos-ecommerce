@@ -14,6 +14,8 @@ import { esPedidoVolumen } from '../lib/plazoProduccion.js';
 import SocialProof from '../components/SocialProof.jsx';
 import SuggestedStickers from '../components/SuggestedStickers.jsx';
 import { useCuponEnCarrito, CuponEnCarritoLinea } from '../components/popup/CuponEnCarrito.jsx';
+import { useListaAnimada } from '../motion/hooks.js';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
 import { TRANSFER_PAYMENT_METHOD, TRANSFER_PCT, TRANSFER_MIN_SUBTOTAL, MINIMO_CALCOS, PROMO_3X2 } from '../config/pricing.js';
 
 // `custom` = una línea por diseño personalizado: la cantidad son las copias de
@@ -57,6 +59,8 @@ export default function Cart() {
     if (items.length > 0) trackViewCart(items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const lista = useListaAnimada(items.map((i) => i.id));
 
   if (items.length === 0) {
     return (
@@ -102,9 +106,9 @@ export default function Cart() {
         <CyberUpsellCarrito className="mt-3" />
 
         <div className="grid lg:grid-cols-3 gap-6 mt-6">
-          <div className="lg:col-span-2 space-y-4">
+          <div ref={lista} className="relative lg:col-span-2 space-y-4">
             {items.map((it) => (
-              <div key={it.id} className="card-glass p-4 flex gap-4">
+              <div key={it.id} data-linea={it.id} className="card-glass p-4 flex gap-4">
                 <img
                   src={it.image}
                   alt={it.name}
@@ -151,7 +155,7 @@ export default function Cart() {
                     {EDITABLE.has(it.type) ? (
                       <div className="flex items-center gap-2">
                         <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(it.id, it.quantity - 1)} aria-label="Restar">–</button>
-                        <span className="w-10 text-center font-semibold">{it.quantity}</span>
+                        <NumeroVivo valor={it.quantity} className="w-10 text-center font-semibold" />
                         <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(it.id, it.quantity + 1)} aria-label="Sumar">+</button>
                       </div>
                     ) : (

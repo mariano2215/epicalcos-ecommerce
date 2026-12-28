@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import AnnouncementBar from './AnnouncementBar.jsx';
 import BuscadorModal from './BuscadorModal.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
 import PromoBanner, { endLabel } from './PromoBanner.jsx';
 import { usePromoActive, useMayoristaPromoActive, useArgentinaPromoActive, useCyberActive } from '../lib/promo.js';
 import {
@@ -119,7 +120,7 @@ export default function Header() {
        anuncios. La barra va ÚLTIMA y no entre el nav y el menú: el menú
        desplegable cuelga pegado al nav, y meterle una tira de color en el medio
        lo parte al abrirlo. */}
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-black/40 border-b border-white/10">
+    <header className="cabecera sticky top-0 z-40 backdrop-blur-md bg-black/40 border-b border-white/10">
       {cyberActive ? (
         // EPICYBER (spec 036) gana a todas: es la campaña de la semana. Se oculta
         // sola al vencer y el if/else vuelve a lo de siempre. Va SIN contador: el
@@ -221,13 +222,13 @@ export default function Header() {
             contenedorClassName="hidden lg:block"
             className="btn-primary !py-2 !px-4 min-h-[44px] whitespace-nowrap"
           />
-          <button onClick={openDrawer} className="btn-secondary !py-2 !px-3 relative min-h-[44px] min-w-[44px]" aria-label="Abrir carrito">
+          <button onClick={openDrawer} data-carrito-destino className="btn-secondary !py-2 !px-3 relative min-h-[44px] min-w-[44px]" aria-label="Abrir carrito">
             <span aria-hidden>🛒</span>
             <span className="hidden lg:inline">Carrito</span>
             {totalItems > 0 && (
               <span className="absolute -top-1 -right-1 grid place-items-center min-w-[20px] h-5 px-1 text-xs font-bold rounded-full"
                 style={{ background: 'linear-gradient(135deg,#FF1B8D,#FF5A1F)' }}>
-                {totalItems}
+                <NumeroVivo valor={totalItems} />
               </span>
             )}
           </button>

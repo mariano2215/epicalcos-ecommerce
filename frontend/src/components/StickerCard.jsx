@@ -4,6 +4,8 @@ import { precioVidriera, sizeLabel } from '../config/pricing.js';
 import { useTamanoElegido } from '../lib/tamanoElegido.js';
 import { trackSelectItem } from '../lib/analytics.js';
 import { urlFicha } from '../lib/nombreDiseno.js';
+import { volarAlCarrito } from '../motion/vuelo.js';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
 
 /**
  * Card de un calco en la grilla. Compacta a propósito.
@@ -53,15 +55,23 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
   // Click desde la grilla a la ficha: cierra el par view_item_list → select_item.
   const onSelect = () => trackSelectItem({ ...sticker, price: unit }, listName);
 
+  // Primero se agrega; la calco que vuela es solo la confirmación (spec 050).
+  const sumar = (e) => {
+    addSticker(sticker, size, 1, { openDrawer: false });
+    volarAlCarrito(e.currentTarget.closest('article')?.querySelector('[data-peel] img'));
+  };
+
   return (
     // `sticker-card` y no `card-glass-hover`: el hover de la card crece con la
-    // propiedad `scale`, que es la única que sobrevive a la animación de entrada
-    // de las grillas (`grid-rise`). El porqué completo está en index.css.
-    <article className="card-glass sticker-card overflow-hidden flex flex-col">
+    // propiedad `scale` y deja el `transform` para la inclinación. El porqué
+    // completo está en index.css. `data-tilt` y `data-peel` los lee
+    // motion/puntero.js: la tarjeta no carga ningún listener.
+    <article data-tilt="calco" className="card-glass sticker-card overflow-hidden flex flex-col">
       <Link
         to={href}
         onClick={onSelect}
         aria-label={`Ver ${titulo}`}
+        data-peel
         className="relative block aspect-square overflow-hidden bg-white/[0.03]"
       >
         <img
@@ -97,7 +107,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
             className="absolute top-1.5 left-1.5 min-w-[22px] h-[22px] px-1.5 grid place-items-center rounded-full bg-brand-fuchsia text-white text-[11px] font-bold tabular-nums shadow-lg"
             aria-hidden
           >
-            {enCarrito}
+            <NumeroVivo valor={enCarrito} />
           </span>
         )}
       </Link>
@@ -142,7 +152,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
           {!botonSumar && (
           <button
             type="button"
-            onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
+            onClick={sumar}
             aria-label={
               enCarrito > 0
                 ? `Agregar otro ${titulo} de ${sizeLabel(size)} (llevás ${enCarrito})`
@@ -162,7 +172,7 @@ export default function StickerCard({ sticker, listName = 'catalog', mostrarTama
         {botonSumar && (
           <button
             type="button"
-            onClick={() => addSticker(sticker, size, 1, { openDrawer: false })}
+            onClick={sumar}
             aria-label={
               enCarrito > 0
                 ? `Sumar otro ${titulo} de ${sizeLabel(size)} al pack (llevás ${enCarrito})`

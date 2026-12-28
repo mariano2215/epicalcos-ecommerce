@@ -6,6 +6,8 @@ import ProgresoPack from './ProgresoPack.jsx';
 import { MINIMO_CALCOS } from '../config/pricing.js';
 import OrderBump from './OrderBump.jsx';
 import { CyberUpsellCarrito } from './cyber/CyberAvisos.jsx';
+import { useMontaje, useListaAnimada } from '../motion/hooks.js';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
 import { useCuponEnCarrito, CuponEnCarritoLinea } from './popup/CuponEnCarrito.jsx';
 
 // `custom`: cada línea es UN diseño personalizado y su cantidad son las copias.
@@ -31,7 +33,12 @@ export default function CartDrawer() {
   // Antes del `return null`: es un hook y tiene que correr en todos los renders.
   const cupon = useCuponEnCarrito({ totalActual: totalSinCupon });
 
-  if (!drawerOpen) return null;
+  // Sigue montado lo que tarda en irse (spec 050). `saliendo` lo deja sin
+  // clics: un toque de más no puede sumar en un carrito que ya se cerró.
+  const { montado, saliendo } = useMontaje(drawerOpen);
+  const lista = useListaAnimada(montado ? items.map((i) => i.id) : []);
+
+  if (!montado) return null;
 
   const goCheckout = () => {
     if (bloqueadoPorMinimo) return;
@@ -40,15 +47,15 @@ export default function CartDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeDrawer} />
-      <aside className="absolute right-0 top-0 h-full w-full sm:w-[420px] bg-bg-deep border-l border-white/10 flex flex-col">
+    <div className="fixed inset-0 z-50 overflow-hidden" data-saliendo={saliendo ? '' : undefined}>
+      <div className="panel-velo absolute inset-0 bg-black/70" onClick={closeDrawer} />
+      <aside data-drawer className="panel-lateral absolute right-0 top-0 h-full w-full sm:w-[420px] bg-bg-deep border-l border-white/10 flex flex-col">
         <div className="p-5 border-b border-white/10 flex items-center justify-between">
           <h3 className="font-display font-extrabold text-xl">Tu carrito</h3>
           <button onClick={closeDrawer} className="btn-ghost text-2xl">✕</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div ref={lista} className="relative flex-1 overflow-y-auto overflow-x-hidden p-5 space-y-4">
           {items.length === 0 && (
             <div className="text-center text-white/60 py-10">
               <div className="text-5xl mb-2">🛒</div>
@@ -60,7 +67,7 @@ export default function CartDrawer() {
           )}
 
           {items.map((item) => (
-            <div key={item.id} className="card-glass p-3 flex gap-3">
+            <div key={item.id} data-linea={item.id} className="card-glass p-3 flex gap-3">
               <img
                 src={item.image}
                 alt={item.name}
@@ -83,7 +90,7 @@ export default function CartDrawer() {
                   {EDITABLE.has(item.type) ? (
                     <>
                       <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(item.id, item.quantity - 1)} aria-label="Restar">–</button>
-                      <span className="w-8 text-center text-sm">{item.quantity}</span>
+                      <NumeroVivo valor={item.quantity} className="w-8 text-center text-sm" />
                       <button className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10" onClick={() => setQty(item.id, item.quantity + 1)} aria-label="Sumar">+</button>
                     </>
                   ) : (

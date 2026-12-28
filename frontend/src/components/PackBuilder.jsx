@@ -15,7 +15,11 @@ import { categoryName } from '../data/categories.js';
 import { trackPackBuilderStart, trackPackCompleted } from '../lib/analytics.js';
 import { nombreLinea, tituloDiseno } from '../lib/nombreDiseno.js';
 import CategoryMenu from './CategoryMenu.jsx';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
 import SubidaArchivo from './personalizados/SubidaArchivo.jsx';
+import ProgresoArmado from '../motion/ProgresoArmado.jsx';
+import BarraPack from '../motion/BarraPack.jsx';
+import { volarA } from '../motion/vuelo.js';
 
 const CUSTOM_IMG =
   'data:image/svg+xml;utf8,' +
@@ -96,6 +100,7 @@ export default function PackBuilder({
    * idempotente: el doble efecto de StrictMode lo mandaría dos veces y el
    * denominador de `pack_completed / pack_builder_start` quedaría a la mitad.
    */
+  const resumen = useRef(null);
   const inicioEnviado = useRef(false);
   useEffect(() => {
     if (inicioEnviado.current) return;
@@ -180,14 +185,24 @@ export default function PackBuilder({
   const offLabel = promoOn ? promoOff : Math.round(discount * 100);
   const valid = effTarget ? totalSelected === effTarget : totalSelected >= (min || 1);
 
-  const addOne = (item) => {
+  /** Dónde cae la calco: la bandeja si se ve; si no, la barra fija del celular. */
+  const bandejaALaVista = () =>
+    [...document.querySelectorAll('[data-pack-bandeja] .bandeja, [data-pack-barra]')].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.top < window.innerHeight && r.bottom > 0;
+    });
+
+  const addOne = (item, origen) => {
     if (totalSelected >= cap) return;
+    if (origen) volarA(origen, bandejaALaVista);
     setSelection((sel) => {
       const cur = sel[item.id];
       return { ...sel, [item.id]: { ...item, qty: (cur?.qty || 0) + 1 } };
     });
   };
-  const bump = (id, delta) => {
+  const bump = (id, delta, origen) => {
+    // Al quitar, el viaje al revés: de la bandeja a su lugar en la grilla.
+    if (delta < 0 && origen) volarA(origen.closest('[data-fila]'), () => document.querySelector(`[data-pack-item="${CSS.escape(id)}"]`));
     setSelection((sel) => {
       const cur = sel[id];
       if (!cur) return sel;
@@ -236,6 +251,14 @@ export default function PackBuilder({
       return next;
     });
   };
+
+  /** Por qué todavía no se puede agregar. Lo dicen el botón y la barra del celular. */
+  const motivo =
+    excess > 0
+      ? `Quitá ${excess} calco${excess === 1 ? '' : 's'}`
+      : effTarget
+      ? `Faltan ${remaining} calcos`
+      : `Mínimo ${min} calcos`;
 
   const confirm = () => {
     if (!valid) return;
@@ -426,7 +449,8 @@ export default function PackBuilder({
               return (
                 <button
                   key={id}
-                  onClick={() => addOne({ id, sku: it.sku, image: it.file, name, category: activeCat })}
+                  data-pack-item={id}
+                  onClick={(e) => addOne({ id, sku: it.sku, image: it.file, name, category: activeCat }, e.currentTarget)}
                   disabled={totalSelected >= cap && !qty}
                   className={`relative rounded-xl border bg-white/[0.03] aspect-square transition-colors ${
                     qty ? 'border-brand-fuchsia' : 'border-white/10 hover:border-white/25'
@@ -444,7 +468,7 @@ export default function PackBuilder({
                   />
                   {qty > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 grid place-items-center min-w-[20px] h-5 px-1 text-[11px] font-bold rounded-full bg-brand-fuchsia">
-                      {qty}
+                      <NumeroVivo valor={qty} />
                     </span>
                   )}
                 </button>
@@ -511,16 +535,19 @@ export default function PackBuilder({
       </div>
 
       {/* Resumen / bandeja */}
-      <aside className="card-glass p-5 h-fit lg:sticky lg:top-24 space-y-4">
+      <aside ref={resumen} className="card-glass p-5 h-fit scroll-mt-20 lg:sticky lg:top-24 space-y-4">
         <h3 className="font-display font-extrabold text-lg">Tu pack</h3>
 
-        <div className="flex items-end justify-between">
-          <div>
-            <div className="text-3xl font-display font-extrabold">{totalSelected}</div>
-            <div className="text-xs text-white/50">
-              {effTarget ? `de ${effTarget} calcos` : `calcos (mín. ${min})`}
-            </div>
-          </div>
+        <ProgresoArmado
+          elegidas={Object.values(selection)}
+          total={totalSelected}
+          meta={effTarget}
+          min={min}
+          cot={cotPack}
+          calcosEnCarrito={calcosEnCarrito}
+          packLabel={packSizeLabel || (effTarget ? `x${effTarget}` : packType)}
+        />
+        <div className="flex justify-end empty:hidden">
           {effTarget && remaining > 0 && Object.keys(selection).length > 0 && (
             <button onClick={fillRemaining} className="btn-secondary !py-1.5 !px-3 text-xs">
               Completar {remaining}
@@ -535,7 +562,7 @@ export default function PackBuilder({
 
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
           {Object.values(selection).map((s) => (
-            <div key={s.id} className="flex items-center gap-2 text-sm">
+            <div key={s.id} data-fila className="flex items-center gap-2 text-sm">
               <img
                 src={s.image}
                 alt={s.name}
@@ -547,14 +574,14 @@ export default function PackBuilder({
               />
               <span className="flex-1 truncate text-white/80">{s.name}</span>
               <div className="flex items-center gap-1">
-                <button onClick={() => bump(s.id, -1)} className="w-6 h-6 rounded bg-white/5 border border-white/10">–</button>
+                <button onClick={(e) => bump(s.id, -1, e.currentTarget)} aria-label={`Quitar una de ${s.name}`} className="w-6 h-6 rounded bg-white/5 border border-white/10">–</button>
                 <QtyInput
                   value={s.qty}
                   onChange={(n) => setQtyExact(s.id, n)}
                   max={cap === Infinity ? Infinity : Math.max(1, cap - (totalSelected - s.qty))}
                   ariaLabel={`Cantidad de ${s.name}`}
                 />
-                <button onClick={() => bump(s.id, +1)} className="w-6 h-6 rounded bg-white/5 border border-white/10">+</button>
+                <button onClick={() => bump(s.id, +1)} aria-label={`Sumar una de ${s.name}`} className="w-6 h-6 rounded bg-white/5 border border-white/10">+</button>
               </div>
             </div>
           ))}
@@ -631,13 +658,7 @@ export default function PackBuilder({
         </div>
 
         <button onClick={confirm} disabled={!valid} className="btn-primary w-full">
-          {valid
-            ? 'Agregar al carrito →'
-            : excess > 0
-            ? `Quitá ${excess} calco${excess === 1 ? '' : 's'}`
-            : effTarget
-            ? `Faltan ${remaining} calcos`
-            : `Mínimo ${min} calcos`}
+          {valid ? 'Agregar al carrito →' : motivo}
         </button>
         {allowCustom && (
           <p className="text-xs text-white/50 text-center">
@@ -645,6 +666,7 @@ export default function PackBuilder({
           </p>
         )}
       </aside>
+      <BarraPack total={totalSelected} meta={effTarget} resumen={resumen} listo={valid} onConfirmar={confirm} falta={motivo} />
     </div>
   );
 }

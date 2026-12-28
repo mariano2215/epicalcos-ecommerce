@@ -6,6 +6,10 @@ import App from './App.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { getStoredAdvancedMatching } from './lib/advancedMatching.js';
 import './styles/index.css';
+import './motion/motion.css';
+import { iniciarMotion } from './motion/estado.js';
+
+iniciarMotion(); // antes del primer render: pone las variables `--m-*`
 
 // ─── Analytics bootstrap (solo si hay IDs en .env) ───────────────────────────
 const GTM_ID = import.meta.env.VITE_GTM_ID;

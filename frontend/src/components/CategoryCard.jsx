@@ -55,6 +55,7 @@ export default function CategoryCard({ slug, name, emoji, cover, count, rotation
     <Link
       to={`/categoria/${slug}`}
       onClick={posicion ? () => trackCategoryClick(name, posicion) : undefined}
+      data-tilt
       className="card-glass card-glass-hover overflow-hidden flex flex-col group"
     >
       {/* El recuadro va del gris del catálogo y no del glass oscuro: los diseños

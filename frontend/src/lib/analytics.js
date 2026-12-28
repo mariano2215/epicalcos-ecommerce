@@ -321,6 +321,44 @@ export function trackPackCompleted({ packSize, units, designs, value }) {
   debug('pack_completed', packSize, units, 'calcos /', designs, 'diseños');
 }
 
+/**
+ * Cuánto avanzó el pack (spec 050): 25, 50 y 75 %, una vez cada uno. El 0 y el
+ * 100 ya existen (`pack_builder_start` y `pack_completed`): repetirlos partiría
+ * la serie en dos.
+ */
+export function trackPackProgress({ packSize, progress }) {
+  pushDataLayer({ event: 'pack_progress', pack_size: packSize, progress });
+  debug('pack_progress', packSize, progress);
+}
+
+// ─── Simulador y calco que se despega (spec 050) ──────────────────────────────
+// Salen de una ELECCIÓN (una superficie, un material, un tamaño) o del primer
+// gesto, nunca de cada movimiento. Sin nombre de archivo ni datos de la persona.
+
+/** `accion`: 'superficie' o 'mover' (la primera vez en cada superficie). */
+export function trackProductPreview({ accion, superficie, origen }) {
+  pushDataLayer({ event: 'product_preview_interaction', preview_action: accion, surface: superficie, preview_origin: origen });
+  debug('product_preview_interaction', accion, superficie, origen);
+}
+
+/** Miró un material en el comparador. Elegirlo para comprar es `personalized_material_selected`. */
+export function trackMaterialPreview({ material, origen }) {
+  pushDataLayer({ event: 'material_preview', material, preview_origin: origen });
+  debug('material_preview', material, origen);
+}
+
+/** Cambió el tamaño DENTRO del simulador. */
+export function trackProductSizeChange({ size, origen }) {
+  pushDataLayer({ event: 'product_size_change', size, preview_origin: origen });
+  debug('product_size_change', size, origen);
+}
+
+/** Despegó la punta en una ficha. `como`: 'arrastre' o 'toque'. Una vez por ficha. */
+export function trackStickerPeel({ id, como }) {
+  pushDataLayer({ event: 'sticker_peel_interaction', item_id: id, peel_mode: como });
+  debug('sticker_peel_interaction', id, como);
+}
+
 // ─── A/B testing ──────────────────────────────────────────────────────────────
 
 /**

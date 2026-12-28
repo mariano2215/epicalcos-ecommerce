@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useLocation, Navigate, Link, useNavigate } from 'react-router-dom';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import DiscountNote from '../components/DiscountNote.jsx';
@@ -23,7 +23,11 @@ import {
 } from '../config/pricing.js';
 import { shipping } from '../config/site.js';
 import { useSeo } from '../lib/seo.js';
-import { trackViewItem } from '../lib/analytics.js';
+import { trackViewItem, trackStickerPeel } from '../lib/analytics.js';
+import CalcoDespegable from '../motion/CalcoDespegable.jsx';
+import { volarAlCarrito } from '../motion/vuelo.js';
+import NumeroVivo from '../motion/NumeroVivo.jsx';
+import { useEfecto } from '../motion/estado.js';
 import { registrarVista } from '../lib/recientes.js';
 import { archivoFicha, aSticker, parseFicha, tituloDiseno, urlFicha } from '../lib/nombreDiseno.js';
 import { jsonLdFicha, metaFicha, referencia, siguientes, textoDescripcion } from '../lib/fichaEstatica.js';
@@ -75,6 +79,8 @@ export default function Producto() {
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  const foto = useRef(null);
+  const peel = useEfecto('peel');
 
   // Cargar el manifest de la categoría
   useEffect(() => {
@@ -197,7 +203,10 @@ export default function Producto() {
     );
   }
 
-  const addToCart = () => addSticker(sticker, size, qty);
+  const addToCart = () => {
+    addSticker(sticker, size, qty);
+    volarAlCarrito(foto.current, `sticker:${sticker.id}:${size}`);
+  };
   const buyNow = () => {
     addSticker(sticker, size, qty);
     navigate('/carrito');
@@ -234,16 +243,20 @@ export default function Producto() {
         <div className="grid lg:grid-cols-2 gap-6 lg:gap-8 items-start">
           {/* Galería */}
           <div>
-            <div className="relative overflow-hidden rounded-3xl bg-white aspect-square shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
-              <img
+            <div ref={foto} className="relative overflow-hidden rounded-3xl bg-white aspect-square shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
+              {/* `key`: cada diseño arma su propio doblez (spec 050). */}
+              <CalcoDespegable
+                key={sticker.images[activeImg] || sticker.image}
                 src={sticker.images[activeImg] || sticker.image}
                 alt={sticker.alt}
-                width={600}
-                height={600}
-                fetchpriority="high"
-                className={`absolute inset-0 w-full h-full object-contain ${sticker.fondo ? '' : 'p-6 sm:p-10 drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)]'}`}
+                imgProps={{ width: 600, height: 600, fetchpriority: 'high', 'data-vt-calco': '' }}
+                imgClassName={sticker.fondo ? '' : 'p-6 sm:p-10 drop-shadow-[0_10px_24px_rgba(0,0,0,0.18)]'}
+                onUso={(como) => trackStickerPeel({ id: sticker.id, como })}
               />
             </div>
+            {peel.activo && (
+              <p className="mt-2 text-center text-xs text-white/50">Arrastrá la punta para despegarla</p>
+            )}
 
             {/* Miniaturas — se llenan cuando un diseño tenga varias fotos */}
             {sticker.images.length > 1 && (
@@ -355,7 +368,7 @@ export default function Producto() {
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                       aria-label="Restar"
                     >–</button>
-                    <span className="w-12 text-center text-base font-semibold tabular-nums">{qty}</span>
+                    <NumeroVivo valor={qty} className="w-12 text-center text-base font-semibold tabular-nums" />
                     <button
                       type="button"
                       className="w-11 h-11 grid place-items-center rounded-r-xl text-xl leading-none text-white/70 hover:text-white hover:bg-white/5"

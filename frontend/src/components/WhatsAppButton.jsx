@@ -15,6 +15,9 @@ import { OCULTO_CON_MENU_MOVIL } from './MenuPrincipal.jsx';
  * lg:hidden) y la ficha de producto (StickyMobileBar, sm:hidden). El botón se
  * eleva exactamente mientras esa barra existe y vuelve a su lugar después.
  *
+ * El armador (/armar-pack y /mayorista) tiene la suya desde la spec 050
+ * (motion/BarraPack.jsx, lg:hidden).
+ *
  * En /personalizados la barra mide 4,25 rem + safe-area (spec 023) y aparece
  * solo a mitad de página, pero el botón se eleva en toda la ruta: así nunca
  * salta de lugar mientras el cliente scrollea.
@@ -26,7 +29,7 @@ export default function WhatsAppButton() {
   const { pathname } = useLocation();
 
   const bottom =
-    pathname === '/personalizados'
+    pathname === '/personalizados' || pathname === '/armar-pack' || pathname === '/mayorista'
       ? `${ELEVADO} lg:bottom-6`
       : /^\/producto\//.test(pathname)
       ? `${ELEVADO} sm:bottom-6`
