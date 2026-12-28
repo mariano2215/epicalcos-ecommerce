@@ -17,7 +17,7 @@
  * Desde el 28/12/2026 (spec 048, E-3) casi todo el catálogo son recortes y el gris
  * lo pone la card, así que cualquier recorte sirve. Las portadas ya elegidas SE
  * CONSERVAN mientras su diseño exista: sorteadas de nuevo entre los 6.700 entraban
- * recortes desprolijos y frases que vienen cabeza abajo.
+ * recortes desprolijos.
  *
  * Salida: frontend/public/data/portadas.json → { "<slug>": ["goku-22", …] }, el
  * nombre del archivo sin extensión. Las categorías sin ningún diseño elegible
