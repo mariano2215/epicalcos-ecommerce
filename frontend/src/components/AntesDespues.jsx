@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Reveal from './Reveal.jsx';
+import BotonMagnetico from '../motion/BotonMagnetico.jsx';
 import { isSectionHidden } from '../config/site.js';
 import { ANTES_DESPUES } from '../data/ugc.js';
 
@@ -31,6 +32,7 @@ export default function AntesDespues() {
         <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-center">
           <Reveal className="rounded-3xl overflow-hidden border border-white/10">
             <img
+              data-parallax="0.04"
               src={ANTES_DESPUES.src}
               alt={ANTES_DESPUES.alt}
               loading="lazy"
@@ -63,9 +65,9 @@ export default function AntesDespues() {
               Nadie más va a tener ese termo.
             </p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
-              <Link to="/categorias" className="btn-primary">
+              <BotonMagnetico to="/categorias" className="btn-primary">
                 Ver diseños
-              </Link>
+              </BotonMagnetico>
               {personalizadosVisible && (
                 <Link to="/personalizados" className="btn-secondary">
                   Subir el mío

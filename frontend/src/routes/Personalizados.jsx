@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { useSeo, abs } from '../lib/seo.js';
 import { trackPersonalizedView, trackViewItem } from '../lib/analytics.js';
 import { priceForSize } from '../config/pricing.js';
@@ -7,6 +7,7 @@ import { SEO, TAMANO_MAS_ELEGIDO } from '../config/personalizadosLanding.js';
 import { FOTOS } from '../data/personalizadosFotos.js';
 import { jsonLdPersonalizados } from '../lib/personalizadosEstatico.js';
 import { CyberAvisoPagina } from '../components/cyber/CyberAvisos.jsx';
+import AlAcercarse from '../motion/AlAcercarse.jsx';
 import HeroConfigurador from '../components/personalizados/HeroConfigurador.jsx';
 import BarraFijaMovil from '../components/personalizados/BarraFijaMovil.jsx';
 import BarraConfianza from '../components/personalizados/secciones/BarraConfianza.jsx';
@@ -34,6 +35,8 @@ import { DeImagenACalco, QuePodesConvertir, Galeria, Calidad } from '../componen
  * los mismos datos (`lib/personalizadosEstatico.js`). Si se agrega o saca una
  * sección acá, se refleja allá.
  */
+const SimuladorPersonalizados = lazy(() => import('../motion/SeccionSimulador.jsx').then((m) => ({ default: m.SimuladorPersonalizados })));
+
 const JSON_LD = jsonLdPersonalizados();
 
 export default function Personalizados() {
@@ -63,6 +66,7 @@ export default function Personalizados() {
       {!hayTrios && <Testimonios />}
       <DeImagenACalco />
       <QuePodesConvertir />
+      <AlAcercarse alto={860}><SimuladorPersonalizados /></AlAcercarse>
       <Editorial />
       <Beneficios />
       <Galeria />

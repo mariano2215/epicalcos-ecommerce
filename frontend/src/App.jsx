@@ -43,6 +43,14 @@ const Cambios = perezosa(() => import('./routes/legal/Cambios.jsx'));
 const Privacidad = perezosa(() => import('./routes/legal/Privacidad.jsx'));
 const Terminos = perezosa(() => import('./routes/legal/Terminos.jsx'));
 
+/**
+ * Laboratorio de animaciones (spec 050): solo en desarrollo, o en un build hecho
+ * a propósito con VITE_MOTION_LAB=1. En producción la condición es `false` al
+ * compilar, así que ni la ruta ni su código llegan al bundle.
+ */
+const MotionLab =
+  import.meta.env.DEV || import.meta.env.VITE_MOTION_LAB === '1' ? lazy(() => import('./motion/lab/MotionLab.jsx')) : null;
+
 /** Qué componente pide cada ruta. Las que faltan no se precargan y listo. */
 const POR_RUTA = [
   [/^\/categorias$/, Categorias],
@@ -136,6 +144,7 @@ export default function App() {
             <Route path="/tatuajes" element={<Tatuajes />} />
             <Route path="/polaroid" element={<Polaroid />} />
             <Route path="/carrito" element={<Cart />} />
+            {MotionLab && <Route path="/motion-lab" element={<MotionLab />} />}
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/pago-exitoso" element={<PaymentSuccess />} />
             <Route path="/pago-transferencia" element={<PaymentTransfer />} />

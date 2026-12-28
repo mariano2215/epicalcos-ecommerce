@@ -68,7 +68,7 @@ function rectRedondeado(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function sombra(ctx, lado) {
+function pintarSombra(ctx, lado) {
   ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
   ctx.shadowBlur = Math.round(lado * 0.03);
   ctx.shadowOffsetY = Math.round(lado * 0.012);
@@ -93,9 +93,12 @@ const sinSombra = (ctx) => {
  *
  * @param {HTMLCanvasElement} canvas
  * @param {CanvasImageSource & { width: number, height: number }} img
- * @param {{ corte: 'silueta'|'cuadrado'|'circulo', transparencia: boolean|null, lado?: number, dpr?: number }} opts
+ * @param {{ corte: 'silueta'|'cuadrado'|'circulo', transparencia: boolean|null, lado?: number, dpr?: number, conSombra?: boolean }} opts
+ *   `conSombra: false` = solo la calco, sin sombra: el simulador la usa también
+ *   de máscara (spec 050) y la sombra le agregaría un halo a la silueta.
  */
-export function dibujarVistaCalco(canvas, img, { corte, transparencia, lado = LADO_VISTA, dpr = 1 }) {
+export function dibujarVistaCalco(canvas, img, { corte, transparencia, lado = LADO_VISTA, dpr = 1, conSombra = true }) {
+  const sombra = conSombra ? pintarSombra : () => {};
   const escala = Math.min(2, Math.max(1, dpr));
   canvas.width = Math.round(lado * escala);
   canvas.height = Math.round(lado * escala);

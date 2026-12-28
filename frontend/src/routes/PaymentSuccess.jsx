@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
 import { trackPurchase } from '../lib/analytics.js';
@@ -7,6 +7,7 @@ import { registrarCompra } from '../lib/popupEstado.js';
 import { CUSTOM_SPEC_STORAGE_KEY } from '../config/pricing.js';
 import { contact } from '../config/site.js';
 import { useSeo } from '../lib/seo.js';
+import { celebrar } from '../motion/vuelo.js';
 
 /** Sustantivo plural según el contenido: solo personalizados → "diseños", solo fotos → "fotos", mezcla → "archivos". */
 function designNoun(items) {
@@ -58,6 +59,7 @@ function buildWhatsappMessage(spec, orderId) {
 
 export default function PaymentSuccess() {
   const { clear } = useCart();
+  const tarjeta = useRef(null);
   const [params] = useSearchParams();
   const orderId = params.get('external_reference') || params.get('preference_id') || 'unknown';
   const [customSpec, setCustomSpec] = useState(null);
@@ -78,6 +80,12 @@ export default function PaymentSuccess() {
     // 10% que ya tenga activo NO se toca: sigue valiendo (P-3).
     registrarCompra();
     const paid = consumePurchase();
+    // Se festeja UNA vez y solo un pago confirmado (spec 050): el pedido que dejó
+    // el checkout —que se lee y se borra— y el "approved" con el que vuelve
+    // Mercado Pago. Abrir la URL a mano o refrescar no festeja nada.
+    if (paid && [params.get('status'), params.get('collection_status')].includes('approved')) {
+      setTimeout(() => celebrar(tarjeta.current), 350);
+    }
     if (paid) {
       setTieneDigital(paid.items.some((i) => String(i.id).startsWith('digital:')));
       trackPurchase({
@@ -113,7 +121,7 @@ export default function PaymentSuccess() {
   return (
     <div className="hero-gradient min-h-screen grid place-items-center">
       <div className="container-app py-20">
-        <div className="card-glass p-10 max-w-xl mx-auto text-center">
+        <div ref={tarjeta} className="card-glass p-10 max-w-xl mx-auto text-center">
           <div className="text-6xl mb-4">🎉</div>
           <h1 className="font-display font-extrabold text-3xl md:text-4xl">Pago recibido</h1>
 

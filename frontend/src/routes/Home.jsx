@@ -23,6 +23,11 @@ import { useSeo } from '../lib/seo.js';
 import { useReducedMotion } from '../lib/motion.js';
 import { usePacksCyber } from '../lib/promo.js';
 import { separarPacks } from '../config/epicyber.js';
+import AlAcercarse from '../motion/AlAcercarse.jsx';
+
+// Escenas de la spec 050: se bajan recién cuando están por entrar en pantalla.
+const VitrinaConsumo = lazy(() => import('../motion/SeccionVitrina.jsx').then((m) => ({ default: m.VitrinaConsumo })));
+const HistoriaScroll = lazy(() => import('../motion/HistoriaScroll.jsx'));
 
 // Lazy: el Home es eager por LCP y estas secciones solo existen una semana.
 const seccionesCyber = () => import('../components/cyber/CyberSecciones.jsx');
@@ -196,6 +201,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* La misma calco pasando por tus cosas (spec 050). */}
+      <AlAcercarse alto={680}><VitrinaConsumo /></AlAcercarse>
+
       {/* ── CONFIANZA ────────────────────────────────────────────────────── */}
       <AntesDespues />
       <MetricasConfianza />
@@ -215,6 +223,7 @@ export default function Home() {
       <MarcasConfiaron />
 
       {/* ── ACCIÓN ───────────────────────────────────────────────────────── */}
+      <AlAcercarse alto="100svh"><HistoriaScroll /></AlAcercarse>
       <HowToBuy />
       <FAQ />
       <CtaFinal />

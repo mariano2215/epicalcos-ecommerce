@@ -196,7 +196,10 @@ export default function ZonaSubida({ estado, store, tamano }) {
             vista={estado.vista}
             corte={estado.corte}
             tamano={tamano}
+            material={estado.material}
             onVista={(v) => store.setVista(v)}
+            onTamano={(id) => store.setTamano(id)}
+            onMaterial={(id) => store.setMaterial(id)}
           />
 
           <div id={IDS.lista} className="mt-3 scroll-mt-28" data-clarity-mask="true">

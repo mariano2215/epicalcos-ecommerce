@@ -96,11 +96,19 @@ export const CTA = {
 export const VISTAS = [
   { id: 'original', label: 'Original' },
   { id: 'calco', label: 'Vista calco' },
-  { id: 'termo', label: 'En un termo' }
+  // El id quedó de cuando era solo un termo: viaja en el borrador guardado y en
+  // `personalized_preview`, así que no se renombra (spec 050).
+  { id: 'termo', label: 'En tus cosas' }
 ];
 
 /** Rótulo de la vista calco: es un dibujo aproximado, no una prueba de producción. */
 export const ROTULO_VISTA = 'Vista aproximada';
+
+/** Sección del simulador con una calco de muestra (spec 050). */
+export const SIMULADOR = {
+  titulo: 'Mirala puesta antes de pedirla',
+  bajada: 'Elegí dónde la vas a pegar, el tamaño y el material. Es una simulación aproximada, a escala.'
+};
 
 export const TAMANO = {
   titulo: 'Elegí el tamaño',

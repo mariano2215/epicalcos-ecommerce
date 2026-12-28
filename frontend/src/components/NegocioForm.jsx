@@ -33,7 +33,7 @@ const MUESTRA_SRC = '/images/negocio-muestra.webp';
  * y repetida dos pantallas más abajo no suma nada. El título es `h2` porque el
  * `h1` de la página es el del hero.
  */
-export default function NegocioForm({ conFoto = true }) {
+export default function NegocioForm({ conFoto = true, onLogo }) {
   const { addCustom, calcos } = useCart();
   const navigate = useNavigate();
   const [business, setBusiness] = useState('');
@@ -128,6 +128,7 @@ export default function NegocioForm({ conFoto = true }) {
           preset={import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET_NEGOCIO || undefined}
           descripcion="PNG, JPG, PDF, SVG o AI, hasta 10 MB cada uno. Si tenés el vectorial (AI, SVG, PDF), mejor: el corte sale más preciso. También podés mandarlo por WhatsApp después de pagar."
           onChange={onArchivosChange}
+          onVista={onLogo}
         />
 
         <form onSubmit={submit} className="card-glass p-6 md:p-8 space-y-5">

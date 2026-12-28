@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HERO_SELECTOR, TARJETAS_HERO } from '../config/selectorCompra.js';
+import CapasHero from '../motion/CapasHero.jsx';
 import { trackSelectorCompra, trackWholesaleClick, trackPackElegido } from '../lib/analytics.js';
 
 /**
@@ -29,6 +30,7 @@ export default function HeroSelector() {
 
   return (
     <section className="hero-gradient relative">
+      <CapasHero />
       <div className="container-app relative pt-10 pb-12 sm:pt-14 md:pt-20 md:pb-20 text-center">
         <h1 className="font-display font-black text-[2rem] sm:text-5xl lg:text-6xl leading-[1.05] tracking-tight text-balance max-w-4xl mx-auto">
           {inicioH1} <span className="gradient-text">{resaltadoH1}</span>

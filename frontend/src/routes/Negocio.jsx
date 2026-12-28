@@ -1,3 +1,4 @@
+import { lazy, useState } from 'react';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import MarcasConfiaron from '../components/MarcasConfiaron.jsx';
 import { CyberAvisoPagina } from '../components/cyber/CyberAvisos.jsx';
@@ -9,6 +10,10 @@ import CtaFinalNegocio from '../components/negocios/CtaFinalNegocio.jsx';
 import { useSeo, abs } from '../lib/seo.js';
 import { SEO } from '../config/negocios.js';
 import { FOTO_HERO } from '../data/negociosFotos.js';
+import AlAcercarse from '../motion/AlAcercarse.jsx';
+
+const VitrinaNegocio = lazy(() => import('../motion/SeccionVitrina.jsx').then((m) => ({ default: m.VitrinaNegocio })));
+const SimuladorNegocio = lazy(() => import('../motion/SeccionSimulador.jsx').then((m) => ({ default: m.SimuladorNegocio })));
 
 /**
  * /negocio — calcos para negocios (spec 031, Fase 1).
@@ -29,6 +34,7 @@ import { FOTO_HERO } from '../data/negociosFotos.js';
  * siguen sirviendo.
  */
 export default function Negocio() {
+  const [logo, setLogo] = useState(null);
   useSeo({ title: SEO.negocio.title, description: SEO.negocio.description, image: abs(FOTO_HERO.src) });
 
   return (
@@ -49,10 +55,12 @@ export default function Negocio() {
           abajo, y con los dos el formulario quedaba flotando. */}
       <section id="cotizar" className="container-app pb-10 scroll-mt-24">
         <div id="precios" className="scroll-mt-24">
-          <NegocioForm conFoto={false} />
+          <NegocioForm conFoto={false} onLogo={setLogo} />
         </div>
       </section>
 
+      <AlAcercarse alto={760}><SimuladorNegocio logo={logo} /></AlAcercarse>
+      <AlAcercarse alto={620}><VitrinaNegocio /></AlAcercarse>
       <ComoFunciona />
       <CtaFinalNegocio />
     </div>

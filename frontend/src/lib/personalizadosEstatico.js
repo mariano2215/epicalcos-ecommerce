@@ -25,6 +25,7 @@ import {
   HERO,
   CTA,
   CONFIANZA,
+  SIMULADOR,
   EDITORIAL,
   BENEFICIOS,
   PROCESO,
@@ -107,6 +108,8 @@ export function cuerpoPersonalizados() {
     testimonio
       ? `${h2(TESTIMONIO.titulo)}<blockquote class="text-white/85 mt-3">“${esc(testimonio.text)}” — ${esc(testimonio.name)} · ${esc(testimonio.label)}</blockquote>`
       : '',
+    h2(SIMULADOR.titulo),
+    `<p class="text-white/65 mt-2">${esc(SIMULADOR.bajada)}</p>`,
     h2(EDITORIAL.titulo),
     `<p class="text-white/65 mt-2">${esc(EDITORIAL.bajada)}</p>`,
     lista(EDITORIAL.lista.map(esc), 'mt-3 text-sm text-white/80'),

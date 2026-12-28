@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import Breadcrumbs from '../components/Breadcrumbs.jsx';
 import StickerCard from '../components/StickerCard.jsx';
@@ -9,6 +9,7 @@ import SizeGuide from '../components/SizeGuide.jsx';
 import SocialProof from '../components/SocialProof.jsx';
 import TrustBadges from '../components/TrustBadges.jsx';
 import Reveal from '../components/Reveal.jsx';
+import AlAcercarse from '../motion/AlAcercarse.jsx';
 import { getLanding } from '../config/landings.js';
 import { isSectionHidden } from '../config/site.js';
 import { categoryName } from '../data/categories.js';
@@ -18,6 +19,10 @@ import { priceForSize, sizeLabel, TRANSFER_PCT, TRANSFER_DESDE, MINIMO_CALCOS, P
 import { useSeo } from '../lib/seo.js';
 import { trackViewItemList } from '../lib/analytics.js';
 import { aSticker } from '../lib/nombreDiseno.js';
+
+const VitrinaConsumo = lazy(() => import('../motion/SeccionVitrina.jsx').then((m) => ({ default: m.VitrinaConsumo })));
+/** Con qué objeto arranca la vitrina de cada landing. La de auto no tiene. */
+const ARRANQUE = { 'calcos-termo': 0, 'calcos-notebook': 1 };
 
 /**
  * Landing por caso de uso (/calcos-termo, /calcos-notebook, /calcos-auto).
@@ -190,6 +195,10 @@ export default function LandingUso({ slug }) {
             <Link to="/categorias" className="btn-secondary">Ver las {CATEGORY_COUNT} categorías →</Link>
           </div>
         </section>
+
+        {slug in ARRANQUE && (
+          <AlAcercarse alto={680}><VitrinaConsumo pagina={slug} arranque={ARRANQUE[slug]} /></AlAcercarse>
+        )}
 
         {/* 6-7. Prueba social + envíos y métodos de pago */}
         <section className="grid md:grid-cols-2 gap-4 mb-8">

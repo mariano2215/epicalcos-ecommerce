@@ -154,6 +154,7 @@ export default function SubidaArchivo({
   bloqueo,
   vista = 'lista',
   estirar = false,
+  onVista,
   apiRef,
   onChange,
   onAdd
@@ -169,6 +170,14 @@ export default function SubidaArchivo({
     onChange(archivos.map((a) => ({ id: a.id, nombre: a.nombre, pesoMB: a.pesoMB, url: a.url || null })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [archivos]);
+
+  // La vista previa va APARTE de `onChange`: lo de `onChange` termina en la línea
+  // del carrito, y ahí no puede entrar una URL `blob:` que muere al recargar.
+  const primera = archivos.find((a) => a.preview)?.preview || null;
+  useEffect(() => {
+    onVista?.(primera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primera]);
 
   const patch = (id, cambios) =>
     setArchivos((list) => list.map((a) => (a.id === id ? { ...a, ...cambios } : a)));
