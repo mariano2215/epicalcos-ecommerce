@@ -4,7 +4,7 @@
 |---|---|
 | **Spec** | `050-motion-design` |
 | **Requirements** | [`requirements.md`](requirements.md) |
-| **Validado el** | 27/12/2026 (local; producción al pie) |
+| **Validado el** | 27/12/2026 (local y producción) |
 
 Medido en Chrome headless sobre el build de producción. ✅ cumple · 🟡 cumple en
 parte · ❌ no cumple · ⏭️ no aplica o no se probó, con el motivo.
@@ -77,3 +77,18 @@ persona. ⏭️ Falta verlos llegar en GA4 DebugView.
 ## 5. Paridad de precios
 
 ⏭️ No aplica: no se tocó ningún precio, promo, cupón ni envío.
+
+## 6. Producción (27/12/2026, commit `12e67624`)
+
+En https://epicalcos.com, a 375 y 1280 px, con el tracking y las functions
+bloqueados para no ensuciar métricas ni crear pedidos.
+
+| Criterio | Resultado |
+|---|---|
+| Ocho direcciones (Home, categoría, ficha, negocio, armador, carrito, termo, sitemap) responden 200 | ✅ |
+| Vitrina, historia y simulador presentes | ✅ |
+| Agregar desde la grilla suma una línea y la calco vuela al carrito | ✅ |
+| El checkout carga sus 6 campos (no se envió ningún pedido) | ✅ |
+| `/motion-lab` no muestra el lab ni figura en el sitemap | ✅ |
+| Consola sin errores propios | ✅ |
+| Rendimiento medido sobre el dominio real | ⏭️ no se midió: los números de arriba son del build local |

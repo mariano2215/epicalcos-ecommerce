@@ -31,6 +31,7 @@ completa").
 | `/#faq` no llega a la pregunta: queda corto por las secciones que cargan al bajar (ya pasaba antes) | `ScrollToHash` en `App.jsx` | Volver a alinear cuando termina el scroll |
 | El LCP de `/negocio` ronda los 3 s (ya era así): foto de 131 KB y el logo del header, que se baja dos veces (74 KB) | `Header.jsx`, `negociosFotos.js` | Logo en un archivo chico y una versión de la foto para celular |
 | La ficha tiene su LCP en 2,6 a 2,7 s con 4G lenta (ya era así) | `Producto.jsx` | Anticipar la foto desde el HTML prerenderizado |
+| En celular, el aviso de "agregado" con nombre largo se parte en cinco líneas y queda como un globo (ya era así) | `CartContext.jsx` | Nombre corto o esquinas menos redondas |
 | El botón flotante "10% OFF" tapa parte de los CTA en celular | `WelcomePopup` | Esconderlo mientras haya un CTA debajo |
 | No hay fotos propias de notebook, celular, botella ni packaging con calcos | — | Con fotos reales, el simulador puede reemplazar los dibujos |
 
